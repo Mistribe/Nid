@@ -1,3 +1,4 @@
+using System.Globalization;
 using Microsoft.Extensions.DependencyInjection;
 using Nid.Core.Contracts;
 using Nid.RealEstate.Contracts;
@@ -56,7 +57,9 @@ public class ExpectedChargesTests(PostgresFixture fixture) : IClassFixture<Postg
             (insurance.Kind.Page, insurance.Key, insurance.Amount.Amount, insurance.DueOn, insurance.Item));
 
         var read = await DetailAsync(app, id);
-        Assert.Equal([false, true], read.GetProperty("contract").GetProperty("insurances").EnumerateArray().Select(i => i.GetProperty("paidApart").GetBoolean()));
+        // Two insurances of one start date come in no set order.
+        Assert.Equal([(15m, true), (20m, false)], read.GetProperty("contract").GetProperty("insurances").EnumerateArray()
+            .Select(i => (decimal.Parse(i.GetProperty("monthlyAmount").GetString()!, CultureInfo.InvariantCulture), i.GetProperty("paidApart").GetBoolean())).Order());
     }
 
     [Fact]
