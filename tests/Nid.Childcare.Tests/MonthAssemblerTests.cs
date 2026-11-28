@@ -61,11 +61,12 @@ public class MonthAssemblerTests
     public void A_revision_taking_effect_mid_month_splits_the_base_pay_at_its_date()
     {
         var terms = Revised(D(2026, 7, 16), new YearMonth(2026, 7), 4.50m);
-        // The 16th goes home two hours late and Monday the 13th is an unpaid absence: each at its own day's rate.
+        // Monday the 20th goes home two hours late and Monday the 13th is an unpaid absence: each at its own day's rate. (The week of
+        // the 16th has 14 July off, paid, which would offset two hours late that week.)
         var days = MonthAssembler.Prepared(terms).Select(d => d.Date.Day switch
         {
             13 => d with { Present = false, Arrival = null, Departure = null, Absence = AbsenceReason.ChildSick },
-            16 => d with { Departure = d.Departure!.Value.PlusHours(2) },
+            20 => d with { Departure = d.Departure!.Value.PlusHours(2) },
             _ => d,
         }).ToList();
         var plan = terms.Plan;
@@ -159,6 +160,27 @@ public class MonthAssemblerTests
         var evaluation = MonthAssembler.Evaluate(terms, MonthAssembler.Prepared(terms), [], [], null, 0m, 0m);
         Assert.Null(evaluation.Figures);
         Assert.NotEmpty(evaluation.Missing);
+    }
+
+    /// <summary>Code du travail L3141-24: the tenth of June 2027 is taken on the reference period's pay, the leave paid in June 2026 included.</summary>
+    [Fact]
+    public void The_tenth_counts_last_junes_leave_pay()
+    {
+        var validated = new List<Statement>();
+        for (var m = new YearMonth(2025, 9); m.CompareTo(new YearMonth(2027, 6)) < 0; m = m.PlusMonths(1))
+        {
+            var t = TermsOf(m);
+            var d = MonthAssembler.Prepared(t);
+            validated.Add(new Statement(Item, m, true, 0m, 0m, d, MonthAssembler.Evaluate(t, d, [], validated, validated.LastOrDefault(), 0m, 0m).Figures!, 1));
+        }
+        var terms = TermsOf(new YearMonth(2027, 6));
+        var june = MonthAssembler.Evaluate(terms, MonthAssembler.Prepared(terms), [], validated, validated[^1], 0m, 0m).Figures!;
+
+        var lastJune = validated.Single(s => s.Month == new YearMonth(2026, 6)).Figures!.PaidLeavePay;
+        var reference = validated.Where(s => s.Month.CompareTo(new YearMonth(2026, 6)) >= 0)
+            .Sum(s => s.Figures!.BasePay - s.Figures.Deduction + s.Figures.ExtraPay + s.Figures.PaidLeavePay);
+        Assert.True(lastJune > 0m);
+        Assert.Equal(Mensualisation.Round(reference / 10m), june.PaidLeavePay);
     }
 
     private static IReadOnlyList<WeekdaySlot> Days(LocalTime tuesdayDeparture)

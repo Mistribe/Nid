@@ -89,7 +89,8 @@ public static class MonthAssembler
         IReadOnlyList<YearMonth> missing = [];
         if (terms.Month.Month == 6)
             (june, missing) = StatementContext.June(terms.Month, terms.Contract, terms.Plan, terms.Gaps,
-                validated.Select(s => (s.Month, s.Figures!.BasePay - s.Figures.Deduction + s.Figures.ExtraPay, s.Days)).ToList());
+                // Code du travail L3141-24: the leave pay of the period (last June's) is part of the pay its tenth is taken on.
+                validated.Select(s => (s.Month, s.Figures!.BasePay - s.Figures.Deduction + s.Figures.ExtraPay + s.Figures.PaidLeavePay, s.Days)).ToList());
         EndingInput? ending = null;
         if (IsLast(terms, end))
         {
@@ -139,7 +140,7 @@ public static class MonthAssembler
             net += f.Declaration.NetPay;
             if (month.Month.CompareTo(leaveFrom.ToYearMonth()) >= 0)
             {
-                leavePay += f.BasePay - f.Deduction + f.ExtraPay;
+                leavePay += f.BasePay - f.Deduction + f.ExtraPay + f.PaidLeavePay;
                 leaveDays.AddRange(inContract.Where(d => d.Date >= leaveFrom));
             }
         }
