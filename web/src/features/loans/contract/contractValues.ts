@@ -26,7 +26,7 @@ export function contractValuesOf(c: Contract): ContractValues {
     // A stored insurance keeps its start (3B2 design §4.3).
     insurances: c.insurances.map((i) => ({
       mode: i.mode as InsuranceLine['mode'], amount: toFieldAmount(i.monthlyAmount ?? ''), rate: i.annualRate ? fractionToPercent(i.annualRate) : '',
-      startsOn: i.startsOn, endsOn: i.endsOn ?? '', note: i.note ?? '', follows: false,
+      startsOn: i.startsOn, endsOn: i.endsOn ?? '', note: i.note ?? '', paidApart: i.paidApart, follows: false,
     })),
   };
 }

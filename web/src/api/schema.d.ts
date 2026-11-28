@@ -43999,6 +43999,7 @@ export interface components {
             startsOn?: null | string;
             endsOn?: null | string;
             note?: null | string;
+            paidApart?: null | boolean;
         };
         LoanInsuranceComparisonBody: {
             on?: null | string;
@@ -44022,6 +44023,8 @@ export interface components {
             /** Format: date */
             endsOn?: null | string;
             note?: null | string;
+            /** @default false */
+            paidApart: boolean;
         };
         LoanList: {
             items: components["schemas"]["LoanSummary"][];

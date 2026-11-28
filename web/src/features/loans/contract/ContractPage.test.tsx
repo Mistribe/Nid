@@ -47,7 +47,7 @@ const PHASED = loanDetail({
       { seq: 1, mode: 'deferred_partial', annualRate: '0.035', rateType: 'fixed', payments: 24, paymentOverride: null, openingBalanceOverride: null, note: 'travaux' },
       { seq: 2, mode: 'annuity', annualRate: '0.0412', rateType: 'variable', payments: null, paymentOverride: '1250.00', openingBalanceOverride: null, note: null },
     ],
-    insurances: [{ mode: 'rate_on_initial', monthlyAmount: null, annualRate: '0.0036', startsOn: '2025-11-15', endsOn: null, note: 'Alice' }],
+    insurances: [{ mode: 'rate_on_initial', monthlyAmount: null, annualRate: '0.0036', startsOn: '2025-11-15', endsOn: null, note: 'Alice', paidApart: false }],
   },
 });
 

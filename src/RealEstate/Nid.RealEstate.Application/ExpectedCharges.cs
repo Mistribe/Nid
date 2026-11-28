@@ -9,12 +9,14 @@ namespace Nid.RealEstate.Application;
 
 /// <summary>
 /// 5C spec §6.1, over the loans and properties the reader sees in the scope: a loan's instalment with its insurance, a planned cost's
-/// occurrences, and the rent of each month a tenancy covers (a credit, one per property and month).
+/// occurrences, and the rent of each month a tenancy covers (a credit, one per property and month). An insurance paid apart (a delegated
+/// one) is left out of the instalment and expected on its own, the same day, keyed <c>insurance:</c> and the day.
 /// </summary>
 public sealed class RealEstateExpectedCharges(IVisibleItems visible, IItemRegistry items, IPropertyStore properties, ILoanStore loans) : IExpectedCharges
 {
     /// <summary>Issue #514: the kinds of charge of the loans and properties, each on its page.</summary>
     public static readonly ChargeKind LoanInstalment = new(ChargeKinds.LoanInstalment, CalendarModules.Loans);
+    public static readonly ChargeKind LoanInsurance = new(ChargeKinds.LoanInsurance, CalendarModules.Loans);
     public static readonly ChargeKind PropertyCost = new(ChargeKinds.PropertyCost, CalendarModules.Properties);
     public static readonly ChargeKind Rent = new(ChargeKinds.Rent, CalendarModules.Properties);
 
@@ -33,9 +35,20 @@ public sealed class RealEstateExpectedCharges(IVisibleItems visible, IItemRegist
             if (!accesses.TryGetValue(loan.ItemId, out var item))
                 continue;
             var terms = LoanReading.Terms(LoanReading.CurrencyOf(item), loan.Contract, loan.Fees, loan.Repayments);
-            foreach (var row in LoanReading.Schedule(terms, loan).Rows.Where(r => r.DueDate >= from && r.DueDate <= to && r.Payment + r.Insurance != 0m))
-                charges.Add(new ExpectedCharge("realestate", loan.ItemId, item.DisplayName, LoanInstalment, Day(row.DueDate), row.DueDate,
-                    PropertyFacts.MoneyOf(row.Payment + row.Insurance, terms.Currency), false, 5, loan.Lender is { } lender ? [lender] : []));
+            var apart = loan.Contract.Insurances.Where(i => i.PaidApart).Select(i => i.Insurance).ToList();
+            IReadOnlyList<string> hints = loan.Lender is { } lender ? [lender] : [];
+            foreach (var row in LoanReading.Schedule(terms, loan).Rows.Where(r => r.DueDate >= from && r.DueDate <= to))
+            {
+                // The balance before the payment, which a rate on the remaining balance reads.
+                var before = row.Balance + row.Principal + (row.EarlyRepayment ?? 0m);
+                var separate = Math.Min(row.Insurance, apart.Sum(i => LoanScheduleBuilder.InsuranceDue(i, terms.Principal, row.DueDate, before)));
+                if (row.Payment + row.Insurance - separate != 0m)
+                    charges.Add(new ExpectedCharge("realestate", loan.ItemId, item.DisplayName, LoanInstalment, Day(row.DueDate), row.DueDate,
+                        PropertyFacts.MoneyOf(row.Payment + row.Insurance - separate, terms.Currency), false, 5, hints));
+                if (separate != 0m)
+                    charges.Add(new ExpectedCharge("realestate", loan.ItemId, item.DisplayName, LoanInsurance, $"insurance:{Day(row.DueDate)}",
+                        row.DueDate, PropertyFacts.MoneyOf(separate, terms.Currency), false, 5, []));
+            }
         }
 
         foreach (var property in found)

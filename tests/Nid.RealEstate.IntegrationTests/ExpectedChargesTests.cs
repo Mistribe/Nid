@@ -36,6 +36,30 @@ public class ExpectedChargesTests(PostgresFixture fixture) : IClassFixture<Postg
     }
 
     [Fact]
+    public async Task An_insurance_paid_apart_is_expected_on_its_own()
+    {
+        await using var app = await NidApp.StartAsync(fixture);
+        var body = Short(app); // 1 000 a month from 2025-01-15, no interest
+        body["insurances"] = new object[]
+        {
+            new { mode = "fixed_monthly", monthlyAmount = "20", startsOn = "2025-01-15" },
+            new { mode = "fixed_monthly", monthlyAmount = "15", startsOn = "2025-01-15", paidApart = true },
+        };
+        var id = await NewAsync(app, body);
+
+        var charges = await ChargesAsync(app, new LocalDate(2025, 3, 1), new LocalDate(2025, 3, 31));
+
+        var instalment = Assert.Single(charges, c => c.Kind.Name == ChargeKinds.LoanInstalment);
+        Assert.Equal(("2025-03-15", 1020m), (instalment.Key, instalment.Amount.Amount));
+        var insurance = Assert.Single(charges, c => c.Kind.Name == ChargeKinds.LoanInsurance);
+        Assert.Equal(("loans", "insurance:2025-03-15", 15m, new LocalDate(2025, 3, 15), instalment.Item),
+            (insurance.Kind.Page, insurance.Key, insurance.Amount.Amount, insurance.DueOn, insurance.Item));
+
+        var read = await DetailAsync(app, id);
+        Assert.Equal([false, true], read.GetProperty("contract").GetProperty("insurances").EnumerateArray().Select(i => i.GetProperty("paidApart").GetBoolean()));
+    }
+
+    [Fact]
     public async Task A_property_cost_and_a_rent()
     {
         await using var app = await NidApp.StartAsync(fixture);

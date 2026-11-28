@@ -583,7 +583,8 @@ public static class RealEstateEndpoints
     public sealed record LoanPhaseBody(
         int? Seq, string? Mode, string? AnnualRate, string? RateType, int? Payments, string? PaymentOverride, string? OpeningBalanceOverride, string? Note);
 
-    public sealed record LoanInsuranceBody(string? Mode, string? MonthlyAmount, string? AnnualRate, string? StartsOn, string? EndsOn, string? Note);
+    /// <summary><c>PaidApart</c>: the insurance is debited on its own (a delegated insurance), not with the loan's payment.</summary>
+    public sealed record LoanInsuranceBody(string? Mode, string? MonthlyAmount, string? AnnualRate, string? StartsOn, string? EndsOn, string? Note, bool? PaidApart = null);
 
     /// <summary>A fee (precision 13): the <c>PUT</c> reads <c>version</c>, the <c>POST</c> ignores it.</summary>
     public sealed record LoanFeeBody(string? Kind, string? Amount, string? OnDate, string? Note, uint? Version)
@@ -1030,7 +1031,7 @@ public static class RealEstateEndpoints
             var endsOn = reader.Date(body.EndsOn, path + ".endsOn", required: false);
             return mode is null || startsOn is null
                 ? null
-                : new LoanInsuranceEntry(new LoanInsurance(mode.Value, monthly, rate, startsOn.Value, endsOn), body.Note);
+                : new LoanInsuranceEntry(new LoanInsurance(mode.Value, monthly, rate, startsOn.Value, endsOn), body.Note, body.PaidApart == true);
         }
     }
 }

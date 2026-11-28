@@ -17,7 +17,7 @@ partial class RealEstateDbContextModelSnapshot : ModelSnapshot
     // If you encounter a merge conflict in the line below, it means you need to
     // discard one of the migration branches and recreate its migrations on top of
     // the other branch. See https://aka.ms/efcore-docs-migrations-conflicts for more info.
-    public override string LastMigrationId => "20261125161315_LoanAsset";
+    public override string LastMigrationId => "20261128162556_LoanInsurancePaidApart";
 
     protected override void BuildModel(ModelBuilder modelBuilder)
     {
@@ -466,6 +466,10 @@ partial class RealEstateDbContextModelSnapshot : ModelSnapshot
                 b.Property<string>("Note")
                     .HasColumnType("text")
                     .HasColumnName("note");
+
+                b.Property<bool>("PaidApart")
+                    .HasColumnType("boolean")
+                    .HasColumnName("paid_apart");
 
                 b.Property<LocalDate>("StartsOn")
                     .HasColumnType("date")

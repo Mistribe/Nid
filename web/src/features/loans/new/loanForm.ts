@@ -50,6 +50,8 @@ const insuranceLine = (t: TFunction) => z.object({
   startsOn: z.string().regex(ISO_DATE, t('edit.required')),
   endsOn: z.string().refine((v) => v === '' || ISO_DATE.test(v), t('edit.invalid_date')),
   note: z.string().max(2000, t('investments_form.note_too_long')),
+  // Debited on its own (a delegated insurance), not with the loan's payment: the bank links it to its own charge.
+  paidApart: z.boolean(),
   // 3B2 design §4.3: a line added on the form follows the first payment date until its start is typed in; a stored one does not.
   follows: z.boolean(),
 });
@@ -136,7 +138,7 @@ export function newPhase(): PhaseLine {
 
 /** An insurance added on the form: it starts with the loan's first payment and follows it (3B2 design §4.3). */
 export function newInsurance(startsOn: string): InsuranceLine {
-  return { mode: 'fixed_monthly', amount: '', rate: '', startsOn, endsOn: '', note: '', follows: true };
+  return { mode: 'fixed_monthly', amount: '', rate: '', startsOn, endsOn: '', note: '', paidApart: false, follows: true };
 }
 
 /** The contract as both requests send it: rates as fractions by moving the point, amounts as typed with a dot, empty fields left out. */
@@ -157,6 +159,7 @@ export function toContractBody(v: ContractValues): Omit<components['schemas']['L
       startsOn: ins.startsOn,
       ...(ins.endsOn ? { endsOn: ins.endsOn } : {}),
       ...(ins.note.trim() ? { note: ins.note } : {}),
+      ...(ins.paidApart ? { paidApart: true } : {}),
     })),
   };
 }

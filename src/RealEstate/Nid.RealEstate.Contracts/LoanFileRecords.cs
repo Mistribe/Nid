@@ -71,6 +71,9 @@ public sealed record LoanInsuranceRecord
     public required string StartsOn { get; init; }
     public string? EndsOn { get; init; }
     public string? Note { get; init; }
+
+    /// <summary>Debited apart from the loan's payment; left out when false.</summary>
+    public bool? PaidApart { get; init; }
 }
 
 public sealed record LoanFeeRecord

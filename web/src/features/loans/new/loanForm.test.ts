@@ -94,7 +94,7 @@ describe('the wire', () => {
       ],
       insurances: [
         { ...newInsurance('2026-10-12'), amount: '20,5' },
-        { ...newInsurance('2026-10-12'), mode: 'rate_on_remaining', rate: '0,36', endsOn: '2036-10-12', note: 'Alice' },
+        { ...newInsurance('2026-10-12'), mode: 'rate_on_remaining', rate: '0,36', endsOn: '2036-10-12', note: 'Alice', paidApart: true },
       ],
     }));
     expect(body).toMatchObject({ principal: '200000.50', note: 'résidence', rounding: 'truncate', firstPeriod: 'prorata_actual_365' });
@@ -104,7 +104,7 @@ describe('the wire', () => {
     ]);
     expect(body.insurances).toEqual([
       { mode: 'fixed_monthly', monthlyAmount: '20.5', startsOn: '2026-10-12' },
-      { mode: 'rate_on_remaining', annualRate: '0.0036', startsOn: '2026-10-12', endsOn: '2036-10-12', note: 'Alice' },
+      { mode: 'rate_on_remaining', annualRate: '0.0036', startsOn: '2026-10-12', endsOn: '2036-10-12', note: 'Alice', paidApart: true },
     ]);
   });
 });

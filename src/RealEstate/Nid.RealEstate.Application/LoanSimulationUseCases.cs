@@ -116,7 +116,7 @@ public sealed class CompareLoanInsuranceHandler(ILoanStore loans, IItemRegistry 
         var entries = loan.Contract.Insurances;
         var prepared = loan.Contract with
         {
-            Insurances = c!.Insurances.Select(p => new LoanInsuranceEntry(p.Insurance, p.Line is { } i ? entries[i].Note : null)).ToList(),
+            Insurances = c!.Insurances.Select(p => new LoanInsuranceEntry(p.Insurance, p.Line is { } i ? entries[i].Note : null, p.Line is { } j && entries[j].PaidApart)).ToList(),
         };
         return Result.Success(new LoanInsuranceComparisonView(c.On,
             c.Lines.Select(l => new InsuranceLineView(l.Index, View(l.Current, entries[l.Index].Note), Amount(l.CurrentLeft),

@@ -190,7 +190,7 @@ public sealed class LoanStore(RealEstateDbContext db) : ILoanStore
             {
                 Id = Guid.CreateVersion7(), LoanItemId = item.Value, Mode = LoanWire.Of(insurance.Mode),
                 MonthlyAmount = insurance.MonthlyAmount, AnnualRate = insurance.AnnualRate, StartsOn = insurance.StartsOn,
-                EndsOn = insurance.EndsOn, Note = entry.Note,
+                EndsOn = insurance.EndsOn, Note = entry.Note, PaidApart = entry.PaidApart,
             };
             RealEstateImports.Mark(row, entry.Import);
             db.Insurances.Add(row);
@@ -229,7 +229,7 @@ public sealed class LoanStore(RealEstateDbContext db) : ILoanStore
             r.PaymentOverride, r.OpeningBalanceOverride), r.Note) { Import = RealEstateImports.MarkOf(r), Id = r.Id };
 
     private static LoanInsuranceEntry ToInsurance(LoanInsuranceRow r)
-        => new(new LoanInsurance(Parse<InsuranceMode>(r.Mode), r.MonthlyAmount, r.AnnualRate, r.StartsOn, r.EndsOn), r.Note)
+        => new(new LoanInsurance(Parse<InsuranceMode>(r.Mode), r.MonthlyAmount, r.AnnualRate, r.StartsOn, r.EndsOn), r.Note, r.PaidApart)
             { Import = RealEstateImports.MarkOf(r), Id = r.Id };
 
     private static StoredFee ToFee(LoanFeeRow r) => new(r.Id, new LoanFee(Parse<FeeKind>(r.Kind), r.Amount, r.OnDate), r.Note, r.Version);

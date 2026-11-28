@@ -162,8 +162,8 @@ describe('LoanDetailPage', () => {
         { seq: 2, mode: 'annuity', annualRate: '0.0412', rateType: 'variable', payments: null, paymentOverride: '1250.00', openingBalanceOverride: '150000.00', note: null },
       ],
       insurances: [
-        { mode: 'fixed_monthly', monthlyAmount: '20.00', annualRate: null, startsOn: '2025-11-15', endsOn: null, note: null },
-        { mode: 'rate_on_initial', monthlyAmount: null, annualRate: '0.0036', startsOn: '2025-11-15', endsOn: '2035-11-15', note: 'Alice' },
+        { mode: 'fixed_monthly', monthlyAmount: '20.00', annualRate: null, startsOn: '2025-11-15', endsOn: null, note: null, paidApart: false },
+        { mode: 'rate_on_initial', monthlyAmount: null, annualRate: '0.0036', startsOn: '2025-11-15', endsOn: '2035-11-15', note: 'Alice', paidApart: false },
       ],
     };
     serve(loanDetail({ contract }));

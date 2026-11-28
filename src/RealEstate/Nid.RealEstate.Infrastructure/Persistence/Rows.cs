@@ -60,6 +60,7 @@ public sealed class LoanInsuranceRow : IImportMarked
     public LocalDate StartsOn { get; set; }
     public LocalDate? EndsOn { get; set; }
     public string? Note { get; set; }
+    public bool PaidApart { get; set; }
     public string? ImportRef { get; set; }
     public string? ImportHash { get; set; }
     public Guid? ImportedBy { get; set; }

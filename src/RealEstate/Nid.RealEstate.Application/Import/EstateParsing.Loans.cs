@@ -68,7 +68,7 @@ internal static partial class EstateParsing
                  & TryDate(r.EndsOn, path + ".ends_on", issues, out var endsOn);
         if (!ok)
             return false;
-        var parsed = new LoanInsuranceEntry(new LoanInsurance(mode, monthly, r.AnnualRate, startsOn!.Value, endsOn), r.Note);
+        var parsed = new LoanInsuranceEntry(new LoanInsurance(mode, monthly, r.AnnualRate, startsOn!.Value, endsOn), r.Note, r.PaidApart == true);
         if (!Check(LoanRules.Contract(Alone([], [parsed])), path, issues, strip: "insurances[0]."))
             return false;
         entry = parsed;

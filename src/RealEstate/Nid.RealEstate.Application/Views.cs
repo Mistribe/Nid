@@ -41,7 +41,8 @@ public sealed record LoanList(IReadOnlyList<LoanSummary> Items, IReadOnlyList<Lo
 public sealed record LoanPhaseView(
     int Seq, string Mode, string AnnualRate, string RateType, int? Payments, string? PaymentOverride, string? OpeningBalanceOverride, string? Note);
 
-public sealed record LoanInsuranceView(string Mode, string? MonthlyAmount, string? AnnualRate, LocalDate StartsOn, LocalDate? EndsOn, string? Note);
+/// <summary><c>PaidApart</c>: debited on its own, not with the loan's payment (<see cref="LoanInsuranceEntry.PaidApart"/>).</summary>
+public sealed record LoanInsuranceView(string Mode, string? MonthlyAmount, string? AnnualRate, LocalDate StartsOn, LocalDate? EndsOn, string? Note, bool PaidApart = false);
 
 /// <summary>The contract as its <c>PUT</c> sends it back, and the <c>version</c> it carries.</summary>
 public sealed record LoanContractView(
@@ -214,7 +215,7 @@ internal static class LoanViews
                 LoanWire.Of(p.Phase.RateType), p.Phase.Payments, Amount(p.Phase.PaymentOverride), Amount(p.Phase.OpeningBalanceOverride),
                 p.Note)).ToList(),
             c.Insurances.Select(i => new LoanInsuranceView(LoanWire.Of(i.Insurance.Mode), Amount(i.Insurance.MonthlyAmount),
-                Rate(i.Insurance.AnnualRate), i.Insurance.StartsOn, i.Insurance.EndsOn, i.Note)).ToList(),
+                Rate(i.Insurance.AnnualRate), i.Insurance.StartsOn, i.Insurance.EndsOn, i.Note, i.PaidApart)).ToList(),
             loan.Version);
     }
 

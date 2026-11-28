@@ -438,6 +438,7 @@ public sealed partial class RealEstateImportSection
                 Id = insuranceIds[i.Entry.Id], Loan = fileIds[i.Loan], Mode = LoanWire.Of(i.Entry.Insurance.Mode),
                 MonthlyAmount = Money(i.Entry.Insurance.MonthlyAmount, currencies[i.Loan]), AnnualRate = Rate(i.Entry.Insurance.AnnualRate),
                 StartsOn = Iso(i.Entry.Insurance.StartsOn), EndsOn = Iso(i.Entry.Insurance.EndsOn), Note = i.Entry.Note,
+                PaidApart = i.Entry.PaidApart ? true : null,
             })
             .OrderBy(r => r.Loan, StringComparer.Ordinal).ThenBy(r => r.StartsOn, StringComparer.Ordinal).ThenBy(r => r.Id, StringComparer.Ordinal));
 
