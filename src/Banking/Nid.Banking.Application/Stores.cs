@@ -366,8 +366,11 @@ public interface IRuleStore
 
     Task<IReadOnlyList<BankRule>> ByAsync(PersonId creator, CancellationToken ct);
 
-    /// <summary>Creates the rule, or replaces the target of the creator's rule for (<paramref name="account"/>, <paramref name="stem"/>).</summary>
-    Task<BankRule> UpsertAsync(Guid account, string stem, string module, ItemId target, PersonId by, CancellationToken ct);
+    /// <summary>
+    /// Creates the rule, or replaces the target of the creator's rule for (<paramref name="account"/>, <paramref name="stem"/>). A null
+    /// <paramref name="charge"/> keeps the one the rule has for the same target.
+    /// </summary>
+    Task<BankRule> UpsertAsync(Guid account, string stem, string module, ItemId target, PersonId by, CancellationToken ct, string? charge = null);
 
     Task<bool> DeleteAsync(Guid id, PersonId creator, CancellationToken ct);
 

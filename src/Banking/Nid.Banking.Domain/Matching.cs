@@ -43,6 +43,16 @@ public static class ChargeMatch
     }
 }
 
+/// <summary>
+/// #851: which of an item's charges a key names, without its date: « cost:{id} », « insurance », « rent »; "" for the item's plain
+/// charge (a loan's instalment, a subscription's price), which a pack already paid (« purchase:{id} ») counts as.
+/// </summary>
+public static class ChargeFamily
+{
+    public static string Of(string key)
+        => key.StartsWith("purchase:", StringComparison.Ordinal) ? "" : key.LastIndexOf(':') is >= 0 and var end ? key[..end] : "";
+}
+
 /// <summary>Spec §6.3 step 1: a debit and a credit on two accounts are one transfer.</summary>
 public static class InternalTransfers
 {

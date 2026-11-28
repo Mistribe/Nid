@@ -101,7 +101,7 @@ public class LinkTests(PostgresFixture fixture) : IClassFixture<PostgresFixture>
 
         await using var scope = app.Services.CreateAsyncScope();
         var rule = Assert.Single(await scope.ServiceProvider.GetRequiredService<IRuleStore>().ByAsync(app.AdultA, TestContext.Current.CancellationToken));
-        Assert.Equal(("NETFLIX", account, netflix), (rule.LabelStem, rule.Account, rule.TargetItem));
+        Assert.Equal(("NETFLIX", account, netflix, ""), (rule.LabelStem, rule.Account, rule.TargetItem, rule.TargetCharge));
         var linked = (await LinkOfAsync(app, line))!;
         Assert.Equal((LinkOutcome.AsExpected, "2026-04-05", $"person:{app.AdultA.Value:D}"), (linked.Outcome, linked.TargetKey, linked.DecidedBy));
         var byRule = (await LinkOfAsync(app, older))!;
@@ -128,6 +128,57 @@ public class LinkTests(PostgresFixture fixture) : IClassFixture<PostgresFixture>
         Assert.Equal($"rule:{rule.Id:D}", (await LinkOfAsync(app, older))!.DecidedBy);
         Assert.Null(await LinkOfAsync(app, other));
         Assert.Null(await LinkOfAsync(app, otherOlder));
+    }
+
+    /// <summary>A links the line to the charge of <paramref name="key"/> and approves it.</summary>
+    private static async Task LinkToChargeAsync(NidApp app, Guid line, Guid item, string key)
+    {
+        var proposed = await app.RawAsync(app.AdultA, HttpMethod.Post, Proposals, new
+        {
+            kind = "banking.link_transaction", targetItemId = item, payload = new { transactionId = line, module = "realestate", itemId = item, key },
+        });
+        Assert.True(proposed.StatusCode == HttpStatusCode.Created, await proposed.Content.ReadAsStringAsync());
+        var approved = await ApproveAsync(app, await JsonOf(proposed));
+        Assert.True(approved.StatusCode == HttpStatusCode.OK, await approved.Content.ReadAsStringAsync());
+    }
+
+    private static async Task<Guid> CostAsync(NidApp app, Guid property, string category, string amount, string startsOn)
+        => await LoanApi.CreatedAsync(await app.RawAsync(app.AdultA, HttpMethod.Post, $"{PropertyApi.Properties}/{property}/recurring-costs",
+            new { category, amount, every = new { count = 1, unit = "month" }, startsOn }));
+
+    [Fact]
+    public async Task A_rule_made_from_an_insurance_paid_apart_never_links_the_instalment()
+    {
+        // #851: the instalment (1 000) and the insurance (30) fall due the same day on the same loan.
+        var (app, account) = await StartAsync(fixture);
+        await using var _ = app;
+        var body = LoanApi.Short(app);
+        body["insurances"] = new[] { new { mode = "fixed_monthly", monthlyAmount = "30", startsOn = "2025-01-15", paidApart = true } };
+        var loan = await LoanApi.NewAsync(app, body);
+        var older = await AddAsync(app, account, "a", new(2025, 3, 15), -14m, "PRLV SEPA ASSUREUR");
+        var line = await AddAsync(app, account, "b", new(2025, 4, 15), -16m, "PRLV SEPA ASSUREUR");
+
+        await LinkToChargeAsync(app, line, loan, "insurance:2025-04-15");
+
+        Assert.Equal("insurance:2025-04-15", (await LinkOfAsync(app, line))!.TargetKey);
+        Assert.Equal("insurance:2025-03-15", (await LinkOfAsync(app, older))!.TargetKey);
+    }
+
+    [Fact]
+    public async Task A_rule_links_the_cost_it_was_made_from_not_the_nearest_one()
+    {
+        // #851: the lines are debited on the energy's day, the insurance is due four days before.
+        var (app, account) = await StartAsync(fixture);
+        await using var _ = app;
+        var home = await PropertyApi.NewPropertyAsync(app, PropertyApi.Home(app));
+        var insurance = await CostAsync(app, home, "insurance", "30", "2026-01-01");
+        await CostAsync(app, home, "energy", "200", "2026-01-05");
+        var older = await AddAsync(app, account, "a", D(3, 5), -30m, "PRLV SEPA ASSUREUR");
+        var line = await AddAsync(app, account, "b", D(4, 5), -30m, "PRLV SEPA ASSUREUR");
+
+        await LinkToChargeAsync(app, line, home, $"cost:{insurance:N}:2026-04-01");
+
+        Assert.Equal($"cost:{insurance:N}:2026-03-01", (await LinkOfAsync(app, older))!.TargetKey);
     }
 
     [Fact]

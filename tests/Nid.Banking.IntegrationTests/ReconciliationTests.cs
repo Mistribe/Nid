@@ -461,6 +461,40 @@ public class ReconciliationTests(PostgresFixture fixture) : IClassFixture<Postgr
     }
 
     [Fact]
+    public async Task A_rule_without_its_charge_does_not_guess_between_two_costs()
+    {
+        // #851: a rule made before rules kept their charge.
+        await using var app = await StartAsync(fixture);
+        var courant = await CourantAsync(app);
+        var home = await PropertyApi.NewPropertyAsync(app, PropertyApi.Home(app));
+        foreach (var (category, amount, startsOn) in new[] { ("insurance", "30", "2026-01-01"), ("energy", "200", "2026-01-05") })
+            await LoanApi.CreatedAsync(await app.RawAsync(app.AdultA, HttpMethod.Post, $"{PropertyApi.Properties}/{home}/recurring-costs",
+                new { category, amount, every = new { count = 1, unit = "month" }, startsOn }));
+        await RuleAsync(app, courant, "ASSUREUR", "realestate", new ItemId(home), app.AdultA);
+        var line = await AddAsync(app, courant, "a", D(10, 5), -30m, "PRLV SEPA ASSUREUR");
+
+        Assert.Equal(0, (await PassAsync(app)).Linked);
+        Assert.Null(await LinkOfAsync(app, line));
+    }
+
+    [Fact]
+    public async Task A_rule_without_its_charge_links_a_loan_s_instalment()
+    {
+        await using var app = await StartAsync(fixture);
+        var courant = await CourantAsync(app);
+        var body = LoanApi.Short(app);
+        (body["principal"], body["totalPayments"]) = ("24000", 24);
+        body["insurances"] = new[] { new { mode = "fixed_monthly", monthlyAmount = "30", startsOn = "2025-01-15", paidApart = true } };
+        var loan = await LoanApi.NewAsync(app, body);
+        await RuleAsync(app, courant, "ECH PRET", "realestate", new ItemId(loan), app.AdultA);
+        var line = await AddAsync(app, courant, "a", D(10, 15), -1000m, "ECH PRET 111111A");
+
+        Assert.Equal(1, (await PassAsync(app)).Linked);
+        var link = (await LinkOfAsync(app, line))!;
+        Assert.Equal(("2026-10-15", LinkOutcome.AsExpected), (link.TargetKey, link.Outcome));
+    }
+
+    [Fact]
     public async Task The_depositor_writes_the_target()
     {
         await using var app = await StartAsync(fixture);

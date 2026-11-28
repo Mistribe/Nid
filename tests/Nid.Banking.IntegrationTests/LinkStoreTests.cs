@@ -116,6 +116,12 @@ public class LinkStoreTests(PostgresFixture fixture) : IClassFixture<PostgresFix
         var created = await rules.UpsertAsync(account, "NETFLIX", "subscriptions", first, app.AdultA, TestContext.Current.CancellationToken);
         var replaced = await rules.UpsertAsync(account, "NETFLIX", "subscriptions", second, app.AdultA, TestContext.Current.CancellationToken);
 
+        // #851: the charge stays for the same target, another target drops it.
+        Assert.Equal("cost", (await rules.UpsertAsync(account, "NETFLIX", "subscriptions", second, app.AdultA, TestContext.Current.CancellationToken, "cost")).TargetCharge);
+        Assert.Equal("cost", (await rules.UpsertAsync(account, "NETFLIX", "subscriptions", second, app.AdultA, TestContext.Current.CancellationToken)).TargetCharge);
+        Assert.Null((await rules.UpsertAsync(account, "NETFLIX", "subscriptions", first, app.AdultA, TestContext.Current.CancellationToken)).TargetCharge);
+        await rules.UpsertAsync(account, "NETFLIX", "subscriptions", second, app.AdultA, TestContext.Current.CancellationToken);
+
         Assert.Equal(created.Id, replaced.Id);
         Assert.Equal(second, Assert.Single(await rules.ForAccountAsync(account, TestContext.Current.CancellationToken)).TargetItem);
         Assert.Single(await rules.ByAsync(app.AdultA, TestContext.Current.CancellationToken));
