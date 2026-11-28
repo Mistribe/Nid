@@ -181,3 +181,62 @@ test('alice categorises two lines by hand, sees the suggestion for the third and
 
   await bankSync(page, { bankingEnabled: false, enableBankingAppId: '' });
 });
+
+/**
+ * #853: a batch of categories is decided from what the screen shows. One label is a reference longer than the screen: it must not push the
+ * proposed category out of sight. One line carries a category alice chose: approving leaves it alone, apart from the others.
+ */
+test('alice reads every proposed category of a batch without scrolling sideways, and approves it', async ({ page }) => {
+  const stamp = Date.now();
+  await signIn(page, 'alice', '/admin/banking');
+  await bankSync(page, { bankingEnabled: true, enableBankingAppId: '' });
+  const session = (await (await page.request.get('/auth/session')).json()) as { csrf: string; person: { id: string } };
+  const headers = { 'X-Nid-Csrf': session.csrf };
+  const created = await page.request.post('/api/v1/investments/envelopes', {
+    headers,
+    data: { displayName: `Compte ${stamp}`, kind: 'checking', currency: 'EUR', visibility: 'private', owners: [{ personId: session.person.id, shareBp: 10000 }],
+      firstValuation: { asOf: '2026-01-01', amount: { amount: '1000', currency: 'EUR' } } },
+  });
+  expect(created.status()).toBe(201);
+  const { id } = (await created.json()) as { id: string };
+  const line = (day: number, label: string) => `<STMTTRN><TRNTYPE>DEBIT</TRNTYPE><DTPOSTED>202610${day}</DTPOSTED><TRNAMT>-4.${day}</TRNAMT><FITID>${stamp}-${day}</FITID><NAME>${label}</NAME></STMTTRN>`;
+  const ofx = `<OFX><BANKMSGSRSV1><STMTTRNRS><STMTRS><CURDEF>EUR</CURDEF><BANKACCTFROM><ACCTID>${stamp}</ACCTID><ACCTTYPE>CHECKING</ACCTTYPE></BANKACCTFROM>`
+    + `<BANKTRANLIST><DTSTART>20261001</DTSTART><DTEND>20261028</DTEND>${line(12, `LIBRAIRIE ${stamp}`)}${line(19, `PRLV ${stamp} ${'X1Y2Z3'.repeat(30)}`)}${line(26, `EPICERIE ${stamp}`)}</BANKTRANLIST></STMTRS></STMTTRNRS></BANKMSGSRSV1></OFX>`;
+  const imported = await page.request.post('/api/v1/banking/statements', {
+    headers, multipart: { file: { name: 'releve.ofx', mimeType: 'application/x-ofx', buffer: Buffer.from(ofx) }, envelopeId: id, confirm: 'true', keepProbablyKnown: 'false' },
+  });
+  expect(imported.ok()).toBe(true);
+
+  const lines = ((await (await page.request.get(`/api/v1/banking/operations?q=${stamp}`)).json()) as { items: { id: string; label: string }[] }).items;
+  expect(lines).toHaveLength(3);
+  const categories = (await (await page.request.get('/api/v1/banking/categories')).json()) as { id: string; key: string | null }[];
+  const groceries = categories.find((c) => c.key === 'food.groceries')!.id;
+  const chosen = await page.request.put(`/api/v1/banking/transactions/${lines.find((l) => l.label.startsWith('EPICERIE'))!.id}/category`, { headers, data: { categoryId: groceries } });
+  expect(chosen.ok()).toBe(true);
+  // By alice's session, not a token: proposals.spec.ts, which runs alongside, revokes hers.
+  const submitted = await page.request.post('/api/v1/core/proposals', {
+    headers, data: { kind: 'banking.categorise_transactions', payload: { lines: lines.map((l) => ({ transactionId: l.id, categoryId: groceries })) } },
+  });
+  expect(submitted.status()).toBe(201);
+
+  await page.goto(`/proposals/${((await submitted.json()) as { id: string }).id}`);
+  await expect(page.getByText('2 catégories seront appliquées. 1 opération ne sera pas modifiée.')).toBeVisible();
+  const fits = `[...document.querySelectorAll('[data-slot=table-container]')].every((t) => t.scrollWidth <= t.clientWidth + 1) && document.documentElement.scrollWidth <= window.innerWidth`;
+  for (const width of [1280, 1000, 800]) {
+    await page.setViewportSize({ width, height: 900 });
+    const proposed = page.getByRole('table', { name: 'Catégories à appliquer' }).getByRole('cell', { name: 'Courses' });
+    await expect(proposed).toHaveCount(2);
+    await proposed.first().scrollIntoViewIfNeeded();
+    await expect(proposed.first()).toBeInViewport({ ratio: 1 });
+    await expect.poll(() => page.evaluate<boolean>(fits), `the tables fit at ${width} px`).toBe(true);
+  }
+  await page.setViewportSize({ width: 375, height: 900 });
+  await expect(page.getByRole('list', { name: 'Catégories à appliquer' }).getByText(/Catégorie proposée : Courses/)).toHaveCount(2);
+  await expect.poll(() => page.evaluate<boolean>(fits), 'the lists fit on a phone').toBe(true);
+  await expect(page.getByRole('region', { name: 'Opérations non modifiées' })).toContainText(`EPICERIE ${stamp}`);
+
+  await page.getByRole('button', { name: 'Approuver' }).click();
+  await expect(toasts(page)).toContainText('Proposition approuvée.');
+
+  await bankSync(page, { bankingEnabled: false, enableBankingAppId: '' });
+});

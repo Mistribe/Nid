@@ -39,14 +39,17 @@ export type KindUi = {
   link: (p: ProposalView) => LinkTarget | undefined;
   /** The kind names no item, now or once approved: no « Élément » line. */
   targetless?: true;
+  /** Never edited (`notEditable`): its fields are one sentence, which invites to approve. */
+  uneditable?: true;
   /** What an approved proposal changed, told under its decision. */
   outcome?: (t: TFunction, p: ProposalView) => string;
-  /** True when approving would record nothing: the approval is then disabled. */
-  nothing?: (values: FieldValues, original: unknown) => boolean;
+  /** The sentence shown when approving would record nothing: the approval is then disabled, and an uneditable kind's own sentence left out. */
+  nothing?: (t: TFunction, values: FieldValues, original: unknown, preview: unknown) => string | undefined;
 };
 
 /** For a kind approved as proposed or rejected, never edited (the server refuses an edit): no field, this sentence instead. */
-export const notEditable = (text: (t: TFunction) => string): Pick<KindUi, 'schema' | 'toForm' | 'toPayload' | 'field' | 'Fields'> => ({
+export const notEditable = (text: (t: TFunction) => string): Pick<KindUi, 'schema' | 'toForm' | 'toPayload' | 'field' | 'Fields' | 'uneditable'> => ({
+  uneditable: true,
   schema: () => z.object({}),
   toForm: () => ({}),
   toPayload: () => null,
@@ -85,7 +88,7 @@ export function Row({ label, children }: { label: string; children: ReactNode })
   return (
     <TableRow>
       <TableHead scope="row" className="font-normal">{label}</TableHead>
-      <TableCell className="text-right">{children}</TableCell>
+      <TableCell className="text-right whitespace-normal">{children}</TableCell>
     </TableRow>
   );
 }
