@@ -51,7 +51,7 @@ public static class StatementContext
 
     /// <summary>
     /// Decision 16: the reference period June N−1 … May N within the contract's dates, with the validated months' pay
-    /// (base − deductions + extra hours) and the leave their days acquire. No input while a month of it is not validated.
+    /// (base − deductions + extra hours + the leave pay of June N−1, L3141-24) and the leave their days acquire. No input while a month of it is not validated.
     /// </summary>
     public static (PaidLeaveInput? Input, IReadOnlyList<YearMonth> Missing) June(
         YearMonth june, ContractTerms contract, WeekPlan plan, IReadOnlyList<CareGap> gaps,

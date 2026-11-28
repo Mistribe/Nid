@@ -4,9 +4,11 @@ using NodaTime;
 namespace Nid.Childcare.Domain;
 
 /// <summary>
-/// Childcare spec §3: hours worked beyond each day's planned hours, complementary while the week's planned hours and
-/// these stay within 45 h, overtime beyond. Each day's extra hours count in the month of that day, as the payroll tools
-/// declare them: a week across two months is split, its 45 h still reckoned over the whole week, in day order. Pure.
+/// Childcare spec §3: the hours worked in a week beyond its planned hours, complementary up to 45 h worked, overtime beyond
+/// (service-public F12812: hours « au-delà de la durée hebdomadaire prévue au contrat », those « travaillées au-delà de 45 heures »
+/// majorées). An hour short on one day, paid, offsets one past the plan on another. Each day's extra hours count in the month of
+/// that day, as the payroll tools declare them: a week across two months is split, its totals still reckoned over the whole week,
+/// the complementary hours first in day order. Pure.
 /// </summary>
 public static class ExtraHours
 {
@@ -24,11 +26,16 @@ public static class ExtraHours
             var planned = week.Where(d => d.Planned).Sum(d => d.Absence is { } r && (reasons.Contains(r) || AbsenceCodes.AlwaysUnpaid.Contains(r))
                 ? d.Present ? Math.Min(plan.HoursOn(d.Date), Mensualisation.Hours(d.Arrival!.Value, d.Departure!.Value)) : 0m
                 : plan.HoursOn(d.Date));
-            // Day by day: an hour short on one day (paid, so not made up) does not offset an hour past the plan on another.
-            var left = Math.Max(0m, ChildcareRules.OvertimeThresholdHours - planned);
-            foreach (var d in week.Where(d => d.Present).OrderBy(d => d.Date))
+            var present = week.Where(d => d.Present).OrderBy(d => d.Date).ToList();
+            var worked = present.Sum(d => Mensualisation.Hours(d.Arrival!.Value, d.Departure!.Value));
+            // Over the week: what was worked past the plan, the part past 45 h worked being overtime.
+            var pool = Math.Max(0m, worked - planned);
+            var left = pool - Math.Min(pool, Math.Max(0m, worked - ChildcareRules.OvertimeThresholdHours));
+            // The days past their own plan carry the week's extra hours, in day order, so each month takes its own.
+            foreach (var d in present)
             {
-                var extra = Math.Max(0m, Mensualisation.Hours(d.Arrival!.Value, d.Departure!.Value) - (d.Planned ? plan.HoursOn(d.Date) : 0m));
+                var extra = Math.Min(pool, Math.Max(0m, Mensualisation.Hours(d.Arrival!.Value, d.Departure!.Value) - (d.Planned ? plan.HoursOn(d.Date) : 0m)));
+                pool -= extra;
                 var under = Math.Min(extra, left);
                 left -= under;
                 if (!InMonth(d.Date, month) || counts?.Invoke(d.Date) == false) continue;

@@ -3,7 +3,7 @@ using NodaTime;
 
 namespace Nid.Childcare.Domain;
 
-/// <summary>June only: the leave days acquired over the reference period (<see cref="PaidLeave.Accrued"/>), and its net pay (base − deductions + extra pay).</summary>
+/// <summary>June only: the leave days acquired over the reference period (<see cref="PaidLeave.Accrued"/>), and its net pay (base − deductions + extra pay + leave pay).</summary>
 public sealed record PaidLeaveInput(int AccruedDays, decimal ReferenceNetPay);
 
 /// <summary>
