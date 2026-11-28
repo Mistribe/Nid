@@ -101,7 +101,7 @@ public class LinkTests(PostgresFixture fixture) : IClassFixture<PostgresFixture>
 
         await using var scope = app.Services.CreateAsyncScope();
         var rule = Assert.Single(await scope.ServiceProvider.GetRequiredService<IRuleStore>().ByAsync(app.AdultA, TestContext.Current.CancellationToken));
-        Assert.Equal(("NETFLIX 123", account, netflix), (rule.LabelStem, rule.Account, rule.TargetItem));
+        Assert.Equal(("NETFLIX", account, netflix), (rule.LabelStem, rule.Account, rule.TargetItem));
         var linked = (await LinkOfAsync(app, line))!;
         Assert.Equal((LinkOutcome.AsExpected, "2026-04-05", $"person:{app.AdultA.Value:D}"), (linked.Outcome, linked.TargetKey, linked.DecidedBy));
         var byRule = (await LinkOfAsync(app, older))!;

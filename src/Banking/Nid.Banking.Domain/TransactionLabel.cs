@@ -70,8 +70,11 @@ public static partial class TransactionLabel
     {
         var stem = Stem(normalizedLabel);
         var seen = earlier.Where(l => Stem(l) == stem).SelectMany(Tokens).ToHashSet(StringComparer.Ordinal);
-        return string.Join(' ', Tokens(normalizedLabel).Where(t => !t.Any(char.IsDigit) || (!DateToken().IsMatch(t) && seen.Contains(t))));
+        return string.Join(' ', Tokens(normalizedLabel).Where(t => !t.Any(char.IsDigit) || (!DatePart(t) && seen.Contains(t))));
     }
+
+    // A date written with slashes (05/11/26) or with spaces (« DU 05 11 26 », OFX): a short number is a day, a month or a year.
+    private static bool DatePart(string token) => DateToken().IsMatch(token) || (token.Length <= 4 && token.All(char.IsAsciiDigit));
 
     /// <summary>Whether a link rule of <paramref name="ruleStem"/> (<see cref="RuleStem"/>) reads the line: the same stem, and every number it keeps.</summary>
     public static bool RuleMatches(string ruleStem, string normalizedLabel)
