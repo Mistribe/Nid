@@ -141,6 +141,9 @@ public interface IAccountStore
 
     Task<BankAccount?> ForEnvelopeAsync(ItemId envelope, CancellationToken ct);
 
+    /// <summary>Whether <paramref name="account"/> holds an IBAN and <paramref name="iban"/> (a statement file's) is another one.</summary>
+    Task<bool> HasOtherIbanAsync(Guid account, string? iban, CancellationToken ct);
+
     Task<IReadOnlyList<BankAccount>> ForConnectionAsync(Guid connection, CancellationToken ct);
 
     /// <summary>Every account of the installation: two adults' few, filtered by the caller's access rules.</summary>

@@ -254,6 +254,24 @@ public class StatementImportTests(PostgresFixture fixture) : IClassFixture<Postg
     }
 
     [Fact]
+    public async Task Dropped_on_an_envelope_whose_synced_account_has_no_iban_the_file_goes_into_that_account()
+    {
+        var (app, _) = await StartAsync(fixture, D(10, 29));
+        await using var _app = app;
+        await BankingApi.ConnectAsync(app, app.AdultA, "code-a", BankingApi.Account("uid-1", "hash-1", null, "Compte joint"));
+        var envelope = await app.NewEnvelopeAsync("Courant", app.AdultA, Visibility.Private);
+        var synced = Assert.Single((await BankingApi.AccountsAsync(app, app.AdultA)).EnumerateArray()).GetProperty("id").GetGuid();
+        await AssociateAsync(app, app.AdultA, synced, envelope);
+
+        var view = await ImportedAsync(app, app.AdultA, October_(), confirm: true, envelope);
+
+        Assert.Equal((synced, false), (view.GetProperty("accountId").GetGuid(), view.GetProperty("newAccount").GetBoolean()));
+        await using var db = Db(app);
+        Assert.Equal((1, 3), (await db.Accounts.CountAsync(cancellationToken: TestContext.Current.CancellationToken),
+            await db.Transactions.CountAsync(t => t.AccountId == synced, cancellationToken: TestContext.Current.CancellationToken)));
+    }
+
+    [Fact]
     public async Task Dropped_on_an_envelope_with_no_account_the_new_account_is_associated()
     {
         var (app, _) = await StartAsync(fixture, D(10, 29));
@@ -556,6 +574,8 @@ public class StatementImportTests(PostgresFixture fixture) : IClassFixture<Postg
         public Task<bool> ClaimFromFileAsync(Guid account, PersonId person, CancellationToken ct) => inner.ClaimFromFileAsync(account, person, ct);
 
         public Task<BankAccount?> ForEnvelopeAsync(ItemId envelope, CancellationToken ct) => inner.ForEnvelopeAsync(envelope, ct);
+
+        public Task<bool> HasOtherIbanAsync(Guid account, string? iban, CancellationToken ct) => inner.HasOtherIbanAsync(account, iban, ct);
 
         public Task<IReadOnlyList<BankAccount>> ForConnectionAsync(Guid connection, CancellationToken ct) => inner.ForConnectionAsync(connection, ct);
 
