@@ -61,7 +61,7 @@ public static class McpSetup
         json.TypeInfoResolverChain.Insert(0, WriteTools.Arguments);
         services.AddMcpServer(options =>
             {
-                options.ServerInfo = new Implementation { Name = "nid", Version = "1" };
+                options.ServerInfo = new Implementation { Name = "nid", Version = PlatformEndpoints.Version };
                 options.ServerInstructions = Instructions;
             })
             .WithHttpTransport(options => options.SessionMode = HttpServerSessionMode.Stateless)
@@ -87,6 +87,7 @@ public static class McpSetup
                     return McpCalls.Refuse(services, WriteConflicts.Failure()); // #630: as the API's 409
                 }
             }))
+            .WithTools<InstanceTools>(json)
             .WithTools<PersonTools>(json)
             .WithTools<DashboardTools>(json)
             .WithTools<ProjectionTools>(json)

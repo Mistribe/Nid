@@ -49,6 +49,8 @@ public static class AssistantCatalogue
     [
         // Always: files in or out, and a decision the person takes in the browser.
         "upload_document", "request_document_upload", "read_document", "delete_proposal",
+        // #843: for an outside client; the in-app assistant runs in the instance, so it cannot meet another version.
+        "get_instance",
         // Documents wait for the household's allowed_kinds (§6.1); the proposals copied from one need it read.
         "list_documents", "search_documents", "propose_statement", "propose_holdings_snapshot", "propose_breakdown", "propose_payslip", "propose_invoice",
         "propose_amortization",
