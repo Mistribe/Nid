@@ -86,6 +86,11 @@ public sealed class ImportStatementHandler(
         // First, for its lock: two imports of one person run one after the other.
         var fileConnection = await connections.FileConnectionAsync(access.Person, ct);
         var found = await accounts.FindFromFileAsync(file.Iban, file.AccountId, ct);
+        // A file not found by its keys (an OFX gives the bank's account number, a session may give no IBAN) goes into the chosen
+        // envelope's account, unless their IBANs differ.
+        if (found is null && command.Envelope is { } chosen && await accounts.ForEnvelopeAsync(chosen, ct) is { } held
+            && !await accounts.HasOtherIbanAsync(held.Id, file.Iban, ct))
+            found = held;
         if (found is not null && !(await access.AccountAsync(found.Id, AccessKind.Write, ct)).IsSuccess)
             return Mismatch();
         if (found is not null && found.Currency != currency)

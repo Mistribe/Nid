@@ -128,6 +128,14 @@ public sealed class AccountStore(BankingDbContext db) : IAccountStore
     public async Task<BankAccount?> ForEnvelopeAsync(ItemId envelope, CancellationToken ct)
         => await db.Accounts.AsNoTracking().SingleOrDefaultAsync(a => a.EnvelopeItemId == envelope.Value, ct) is { } row ? ToAccount(row) : null;
 
+    public async Task<bool> HasOtherIbanAsync(Guid account, string? iban, CancellationToken ct)
+    {
+        if (Compact(iban) is not { } compact)
+            return false;
+        var held = await db.Accounts.Where(a => a.Id == account).Select(a => a.IbanHash).SingleAsync(ct);
+        return held is not null && !held.SequenceEqual(SHA256.HashData(Encoding.UTF8.GetBytes(compact)));
+    }
+
     public async Task<IReadOnlyList<BankAccount>> ForConnectionAsync(Guid connection, CancellationToken ct)
         => (await db.Accounts.AsNoTracking()
                 .Where(a => db.Sources.Any(s => s.AccountId == a.Id && s.ConnectionId == connection))

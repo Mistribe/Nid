@@ -1,0 +1,4 @@
+{
+  "en": "A statement imported from an account's Operations tab now goes into the account already linked to it, rather than a separate account, when the file does not name another IBAN.",
+  "fr": "Un relevé importé depuis l’onglet Opérations d’un compte va désormais dans le compte bancaire déjà rattaché, au lieu d’un compte à part, quand le fichier n’indique pas un autre IBAN."
+}
