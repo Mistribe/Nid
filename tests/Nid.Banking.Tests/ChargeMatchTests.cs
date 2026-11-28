@@ -52,4 +52,12 @@ public class ChargeMatchTests
     [Fact]
     public void One_agreeing_charge_among_near_ones_is_the_candidate()
         => Assert.Equal(1, ChargeMatch.SingleCandidate(L(D(3, 5), -9.99m), [C(0, D(3, 4), 19.99m), C(1, D(3, 6), 9.99m)], _ => null));
+
+    [Theory]
+    [InlineData("2026-10-05", "")]
+    [InlineData("insurance:2026-10-05", "insurance")]
+    [InlineData("cost:0a1b:2026-10-05", "cost:0a1b")]
+    [InlineData("rent:2026-10", "rent")]
+    [InlineData("purchase:0a1b", "")]
+    public void A_charge_family_is_its_key_without_the_date(string key, string expected) => Assert.Equal(expected, ChargeFamily.Of(key));
 }

@@ -63,12 +63,28 @@ public sealed class TransactionLinker(
     /// </summary>
     public async Task<ExpectedCharge?> ChargeAsync(BankTransaction line, ItemId item, string? key, PersonId person, CancellationToken ct)
     {
-        var own = (await charges.LinkableAsync(person, line.BookedOn.PlusDays(-AskDays), line.BookedOn.PlusDays(AskDays), ct))
-            .Where(c => c.Item == item).ToList();
-        return key is not null
-            ? own.FirstOrDefault(c => c.Key == key)
-            : ChargeMatch.Near(LineOf(line), [.. own.Select(DueOf)]) is [var nearest, ..] ? own[nearest] : null;
+        var own = await OwnAsync(line, item, person, ct);
+        return key is not null ? own.FirstOrDefault(c => c.Key == key) : Near(line, own).FirstOrDefault();
     }
+
+    /// <summary>
+    /// #851: the charge a rule links a line to: the nearest of the charge it was made from. A rule made before rules kept it takes the
+    /// item's plain charge (a loan's instalment), or its only one; between two others it does not guess.
+    /// </summary>
+    private async Task<ExpectedCharge?> RuleChargeAsync(BankTransaction line, BankRule rule, CancellationToken ct)
+    {
+        var near = Near(line, await OwnAsync(line, rule.TargetItem, rule.CreatedBy, ct));
+        var family = rule.TargetCharge
+            ?? (near.Select(c => ChargeFamily.Of(c.Key)).Distinct().ToList() is [var only] ? only : "");
+        return near.FirstOrDefault(c => ChargeFamily.Of(c.Key) == family);
+    }
+
+    private async Task<List<ExpectedCharge>> OwnAsync(BankTransaction line, ItemId item, PersonId person, CancellationToken ct)
+        => (await charges.LinkableAsync(person, line.BookedOn.PlusDays(-AskDays), line.BookedOn.PlusDays(AskDays), ct))
+            .Where(c => c.Item == item).ToList();
+
+    private static List<ExpectedCharge> Near(BankTransaction line, List<ExpectedCharge> own)
+        => ChargeMatch.Near(LineOf(line), [.. own.Select(DueOf)]).Select(i => own[i]).ToList();
 
     /// <summary>
     /// A person's link (the web, an approved proposal): the link, their rule for the line's stem (unless it is empty), the follow-up, then
@@ -97,21 +113,21 @@ public sealed class TransactionLinker(
 
         var lines = await transactions.ListAsync([line.Account], null, null, 0, int.MaxValue, ct);
         var ruleStem = TransactionLabel.RuleStem(line.NormalizedLabel, lines.Where(l => l.BookedOn != line.BookedOn).Select(l => l.NormalizedLabel));
-        var rule = await rules.UpsertAsync(line.Account, ruleStem, module, item, by, ct);
+        var rule = await rules.UpsertAsync(line.Account, ruleStem, module, item, by, ct, charge is null ? null : ChargeFamily.Of(charge.Key));
         foreach (var other in lines)
             if (other.Id != line.Id && other.LinkState == TransactionLinkState.Unlinked && TransactionLabel.RuleMatches(ruleStem, other.NormalizedLabel))
                 await ApplyRuleAsync(other, rule, today, ct);
         return Result.Success(link);
     }
 
-    /// <summary>A rule's link (<c>rule:{id}</c>), made and followed up as its creator; false when no charge of the item is within tolerance.</summary>
+    /// <summary>A rule's link (<c>rule:{id}</c>), made and followed up as its creator; false when no charge it reads is within tolerance.</summary>
     public async Task<bool> ApplyRuleAsync(BankTransaction line, BankRule rule, LocalDate today, CancellationToken ct)
     {
         var saved = actor.Current;
         actor.Current = Actor.BankSync(rule.CreatedBy);
         try
         {
-            if (await ChargeAsync(line, rule.TargetItem, null, rule.CreatedBy, ct) is not { } charge)
+            if (await RuleChargeAsync(line, rule, ct) is not { } charge)
                 return false;
             await LinkToAsync(line, rule.TargetModule, rule.TargetItem, charge, $"rule:{rule.Id:D}", today, ct);
             await rules.TouchAsync(rule.Id, clock.GetCurrentInstant(), ct);

@@ -17,7 +17,7 @@ partial class BankingDbContextModelSnapshot : ModelSnapshot
     // If you encounter a merge conflict in the line below, it means you need to
     // discard one of the migration branches and recreate its migrations on top of
     // the other branch. See https://aka.ms/efcore-docs-migrations-conflicts for more info.
-    public override string LastMigrationId => "20261127150000_CloudCategoryGuesses812";
+    public override string LastMigrationId => "20261128195756_RuleTargetCharge";
 
     protected override void BuildModel(ModelBuilder modelBuilder)
     {
@@ -829,6 +829,10 @@ partial class BankingDbContextModelSnapshot : ModelSnapshot
                 b.Property<Instant?>("LastUsedAt")
                     .HasColumnType("timestamp with time zone")
                     .HasColumnName("last_used_at");
+
+                b.Property<string>("TargetCharge")
+                    .HasColumnType("text")
+                    .HasColumnName("target_charge");
 
                 b.Property<Guid>("TargetItemId")
                     .HasColumnType("uuid")

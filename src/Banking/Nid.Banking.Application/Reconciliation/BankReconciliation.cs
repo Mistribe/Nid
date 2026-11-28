@@ -247,8 +247,10 @@ public sealed partial class BankReconciliation(
                 List<BankRule> applicable = matching.Any(r => r.LabelStem != stem) ? [.. matching.Where(r => r.LabelStem != stem)] : matching;
                 if (applicable.Count > 0)
                 {
-                    // Two targets, or no charge within tolerance: the line stays unlinked, without a guess.
-                    if (applicable.Select(r => r.TargetItem).Distinct().Count() == 1 && await linker.ApplyRuleAsync(line, applicable[0], today, ct))
+                    // Two targets or two charges of one, or no charge within tolerance: the line stays unlinked, without a guess.
+                    if (applicable.Select(r => r.TargetItem).Distinct().Count() == 1
+                        && applicable.Where(r => r.TargetCharge is not null).Select(r => r.TargetCharge).Distinct().Count() <= 1
+                        && await linker.ApplyRuleAsync(line, applicable.Find(r => r.TargetCharge is not null) ?? applicable[0], today, ct))
                         linked++;
                     return;
                 }

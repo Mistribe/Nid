@@ -333,6 +333,7 @@ public sealed class RuleRow
     public string LabelStem { get; set; } = "";
     public string TargetModule { get; set; } = "";
     public Guid TargetItemId { get; set; }
+    public string? TargetCharge { get; set; }
     public Guid CreatedByPersonId { get; set; }
     public Instant CreatedAt { get; set; }
     public Instant? LastUsedAt { get; set; }

@@ -120,6 +120,10 @@ public sealed record BankLink(
     Guid Transaction, string? TargetModule, ItemId? TargetItem, string? TargetKey, Guid? CounterpartAccount,
     LinkOutcome Outcome, Money? Expected, string DecidedBy, Instant DecidedAt);
 
-/// <summary>A person's rule: a line of <paramref name="Account"/> whose label stem is <paramref name="LabelStem"/> belongs to <paramref name="TargetItem"/>.</summary>
+/// <summary>
+/// A person's rule: a line of <paramref name="Account"/> whose label stem is <paramref name="LabelStem"/> belongs to <paramref name="TargetItem"/>.
+/// <paramref name="TargetCharge"/> (#851): which of its charges (<c>ChargeFamily</c>); null when the rule was made before rules kept it.
+/// </summary>
 public sealed record BankRule(
-    Guid Id, Guid Account, string LabelStem, string TargetModule, ItemId TargetItem, PersonId CreatedBy, Instant CreatedAt, Instant? LastUsedAt);
+    Guid Id, Guid Account, string LabelStem, string TargetModule, ItemId TargetItem, PersonId CreatedBy, Instant CreatedAt, Instant? LastUsedAt,
+    string? TargetCharge = null);
