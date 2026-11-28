@@ -168,7 +168,7 @@ function Decide({ p, preview, next, kind, asProposed, head, body }: {
   const errors = useSubmitErrors(form.setError, (path) => kind?.field(path), (field) => kind?.message?.(t, field));
   // A 409 that is no race: the payload's own refusal (a reference already recorded), told in French.
   const [refusal, setRefusal] = useState<string | null>(null);
-  const nothing = !!kind?.nothing?.(form.watch(), original);
+  const nothing = kind?.nothing?.(t, form.watch(), original, preview);
   const [rejecting, setRejecting] = useState(false);
   const [note, setNote] = useState('');
   const after = (done: string, approved = false) => {
@@ -208,7 +208,7 @@ function Decide({ p, preview, next, kind, asProposed, head, body }: {
 
   const actions = (
     <>
-      {kind ? <Button type="submit" form={formId} disabled={approve.isPending || nothing} aria-describedby={nothing ? 'nothing-to-record' : undefined}>{t('proposal.approve')}</Button>
+      {kind ? <Button type="submit" form={formId} disabled={approve.isPending || !!nothing} aria-describedby={nothing ? 'nothing-to-record' : undefined}>{t('proposal.approve')}</Button>
         : asProposed ? <Button type="button" disabled={approve.isPending} onClick={() => itemId ? setDeleting(true) : send(null)}>{t('proposal.approve')}</Button> : null}
       {rejecting ? null : <Button type="button" variant="outline" onClick={() => setRejecting(true)}>{t('proposal.reject')}</Button>}
     </>
@@ -232,8 +232,8 @@ function Decide({ p, preview, next, kind, asProposed, head, body }: {
         : errors.problem ? <ProblemMessage problem={errors.problem} /> : null}
       {kind ? (
         <form id={formId} noValidate className="max-w-xl space-y-3" aria-label={t('proposal.edit.title')} onSubmit={(ev) => void submit(ev)}>
-          <kind.Fields form={form} original={original} preview={preview} />
-          {nothing ? <p id="nothing-to-record">{t('proposal.nothing_to_record')}</p> : null}
+          {nothing && kind.uneditable ? null : <kind.Fields form={form} original={original} preview={preview} />}
+          {nothing ? <p id="nothing-to-record">{nothing}</p> : null}
         </form>
       ) : null}
       {rejecting ? (

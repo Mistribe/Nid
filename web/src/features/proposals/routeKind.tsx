@@ -202,11 +202,11 @@ export function RoutePayload({ p, preview }: { p: ProposalView; preview?: unknow
   const shownGroups = groups(t, { ...route, ...body }, null, names, [], 'id').filter((g) => g.rows.length > 0 || g.table || g.heading);
   const replacesInsurance = actionOf(p.kind) === 'set_insurance';
   return (
-    <section aria-label={t('proposal.route.fields')} className="flex max-w-2xl flex-col gap-4">
+    <section aria-label={t('proposal.route.fields')} className="flex flex-col gap-4">
       <h2 className="text-base font-medium">{t('proposal.route.fields')}</h2>
       {replacesInsurance ? <p role="note" className="text-sm text-muted-foreground">{t('proposal.route.replaces_insurance')}</p> : null}
       {shownGroups.length === 0 ? <p>{t('proposal.route.no_fields')}</p> : shownGroups.map((g, i) => (
-        <section key={g.heading ?? i} aria-label={g.heading ?? undefined}>
+        <section key={g.heading ?? i} aria-label={g.heading ?? undefined} className={g.table ? undefined : 'max-w-2xl'}>
           {g.heading ? <h3 className="mb-1 text-sm font-medium">{g.heading}</h3> : null}
           {g.rows.length > 0 ? (
             <Table>
@@ -215,8 +215,8 @@ export function RoutePayload({ p, preview }: { p: ProposalView; preview?: unknow
           ) : null}
           {g.table ? (
             <Table>
-              <TableHeader><TableRow>{g.table.columns.map((c, k) => <TableHead key={k} scope="col">{c}</TableHead>)}</TableRow></TableHeader>
-              <TableBody>{g.table.cells.map((row, j) => <TableRow key={j}>{row.map((v, k) => <TableCell key={k}>{v}</TableCell>)}</TableRow>)}</TableBody>
+              <TableHeader><TableRow>{g.table.columns.map((c, k) => <TableHead key={k} scope="col" className="whitespace-normal">{c}</TableHead>)}</TableRow></TableHeader>
+              <TableBody>{g.table.cells.map((row, j) => <TableRow key={j}>{row.map((v, k) => <TableCell key={k} className="whitespace-normal">{v}</TableCell>)}</TableRow>)}</TableBody>
             </Table>
           ) : null}
         </section>
