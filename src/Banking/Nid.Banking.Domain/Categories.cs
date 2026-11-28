@@ -118,7 +118,7 @@ public static class LinkCategory
         }
         return charge switch
         {
-            ChargeKinds.LoanInstalment => "home.rent_loan",
+            ChargeKinds.LoanInstalment or ChargeKinds.LoanInsurance => "home.rent_loan",
             ChargeKinds.PropertyCost => "home.utilities",
             ChargeKinds.Rent => "income.rent",
             ChargeKinds.Childcare => "children.childcare",

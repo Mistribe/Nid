@@ -65,6 +65,7 @@ public class CategoriesTests
     [InlineData(LinkOutcome.CardSettlement, null, null, null, false, "", "internal.card")]
     [InlineData(LinkOutcome.Contribution, null, null, null, false, "", "internal.savings")]
     [InlineData(LinkOutcome.AsExpected, ChargeKinds.LoanInstalment, null, null, false, "", "home.rent_loan")]
+    [InlineData(LinkOutcome.AsExpected, ChargeKinds.LoanInsurance, null, null, false, "", "home.rent_loan")]
     [InlineData(LinkOutcome.AsExpected, ChargeKinds.PropertyCost, null, null, false, "", "home.utilities")]
     [InlineData(LinkOutcome.Income, ChargeKinds.Rent, null, null, true, "", "income.rent")]
     [InlineData(LinkOutcome.AsExpected, ChargeKinds.Childcare, null, null, false, "", "children.childcare")]

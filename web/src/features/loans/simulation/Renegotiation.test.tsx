@@ -104,9 +104,9 @@ describe('the renegotiation and the insurance quote', () => {
   });
 
   it('compares a quote per insured person and prepares the insurance change', async () => {
-    const alice = { mode: 'rate_on_initial', monthlyAmount: null, annualRate: '0.003', startsOn: '2025-11-15', endsOn: null, note: 'Alice' };
-    const bob = { mode: 'fixed_monthly', monthlyAmount: '20.00', annualRate: null, startsOn: '2025-11-15', endsOn: null, note: 'Bob' };
-    const quote = { mode: 'rate_on_remaining', monthlyAmount: null, annualRate: '0.001', startsOn: '2026-10-12', endsOn: null, note: null };
+    const alice = { mode: 'rate_on_initial', monthlyAmount: null, annualRate: '0.003', startsOn: '2025-11-15', endsOn: null, note: 'Alice', paidApart: false };
+    const bob = { mode: 'fixed_monthly', monthlyAmount: '20.00', annualRate: null, startsOn: '2025-11-15', endsOn: null, note: 'Bob', paidApart: false };
+    const quote = { mode: 'rate_on_remaining', monthlyAmount: null, annualRate: '0.001', startsOn: '2026-10-12', endsOn: null, note: null, paidApart: false };
     const detail = loanDetail({ contract: { ...loanDetail().contract, insurances: [alice, bob] } });
     const { asked, saved } = serve(detail, {
       insurance: {

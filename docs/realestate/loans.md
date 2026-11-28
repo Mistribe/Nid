@@ -62,6 +62,7 @@ Une phase par régime. Les phases sont **contiguës par construction** : elles s
 | `annual_rate` | numeric(9,6)? | Pour les deux autres modes |
 | `starts_on`, `ends_on?` | date | Intervalle semi-ouvert |
 | `note` | text? | |
+| `paid_apart` | bool | Prélevée à part (assurance déléguée), pas avec la mensualité : l'échéance attendue par le rapprochement bancaire la laisse de côté, et l'assurance est attendue seule le même jour (`loan_insurance`, clé `insurance:<jour>`) |
 
 ### 2.4 `loan_fee`
 
@@ -259,7 +260,7 @@ La mensualité totale est la prochaine échéance assurance comprise ; le capita
 |---|---|
 | `loans` | `id`, `name`, `lender?`, `currency`, `principal` (montant), `disbursed_on`, `first_payment_date`, `total_payments`, `property?` (référence), `schedule_source?`, `rounding_mode?`, `first_period_mode?`, `ownership`, `visibility`, `note?` |
 | `loan_phases` | `id`, `loan`, `seq`, `mode`, `annual_rate` (chaîne décimale), `rate_type`, `payments?`, `payment_override?` (montant), `opening_balance_override?` (montant), `note?` |
-| `loan_insurances` | `id`, `loan`, `mode`, `monthly_amount?` (montant), `annual_rate?`, `starts_on`, `ends_on?`, `note?` |
+| `loan_insurances` | `id`, `loan`, `mode`, `monthly_amount?` (montant), `annual_rate?`, `starts_on`, `ends_on?`, `note?`, `paid_apart?` (vrai seulement) |
 | `loan_fees` | `id`, `loan`, `kind`, `amount` (montant), `on_date`, `note?` |
 | `loan_events` | `id`, `loan`, `on_date`, `amount` (montant), `effect`, `note?` |
 | `loan_bank_schedule` | `id`, `loan`, `due_date`, `payment`, `interest`, `principal`, `insurance?`, `crd` : chaînes décimales dans la devise du prêt, écrites avec deux décimales (livrée en 3F2) |

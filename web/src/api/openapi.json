@@ -59855,6 +59855,12 @@
               "null",
               "string"
             ]
+          },
+          "paidApart": {
+            "type": [
+              "null",
+              "boolean"
+            ]
           }
         }
       },
@@ -59916,7 +59922,8 @@
       "LoanInsuranceView": {
         "required": [
           "mode",
-          "startsOn"
+          "startsOn",
+          "paidApart"
         ],
         "type": "object",
         "properties": {
@@ -59951,6 +59958,10 @@
               "null",
               "string"
             ]
+          },
+          "paidApart": {
+            "type": "boolean",
+            "default": false
           }
         }
       },

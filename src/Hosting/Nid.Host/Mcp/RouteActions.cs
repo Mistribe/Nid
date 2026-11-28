@@ -146,7 +146,8 @@ public static class RouteActions
             "Edit a loan's details; only the fields given change. envelopeId links an SCPI envelope instead of a property: send "
             + "clearProperty with it when the loan finances a property. assetId links an asset (an id from list_assets) the same way; a loan finances one item (property, SCPI or asset), so moving between kinds sends the new id with the clear* flag of the old one (clearProperty, clearEnvelope, clearAsset). " + Ids),
         new("replace_loan_contract", "PUT", "/api/v1/realestate/loans/{id:guid}/contract", typeof(LoanContractBody),
-            "Replace a loan's contract (amount, rate, phases, insurance). " + Ids + Versioned + Amounts, Destructive: true),
+            "Replace a loan's contract (amount, rate, phases, insurance). An insurance the bank debits on its own line, not with the "
+            + "loan's payment (a delegated insurance), has paidApart true. " + Ids + Versioned + Amounts, Destructive: true),
         new("add_loan_fee", "POST", "/api/v1/realestate/loans/{id:guid}/fees", typeof(LoanFeeBody),
             "Add a loan fee (application, guarantee, broker). " + Ids + Amounts),
         new("correct_loan_fee", "PUT", "/api/v1/realestate/loans/{id:guid}/fees/{feeId:guid}", typeof(LoanFeeBody),

@@ -244,14 +244,16 @@ public static class LoanScheduleBuilder
     }
 
     private static decimal Insurance(LoanTerms t, LocalDate due, decimal before)
-        => t.Insurances
-            .Where(ins => ins.StartsOn <= due && (ins.EndsOn is not { } end || due < end))
-            .Sum(ins => ins.Mode switch
-            {
-                InsuranceMode.FixedMonthly => ins.MonthlyAmount!.Value,
-                InsuranceMode.RateOnInitial => HalfUp(ins.AnnualRate!.Value * t.Principal / 12m),
-                _ => HalfUp(ins.AnnualRate!.Value * before / 12m),
-            });
+        => t.Insurances.Sum(ins => InsuranceDue(ins, t.Principal, due, before));
+
+    /// <summary>What one insurance asks on a payment due on <paramref name="due"/>, the balance being <paramref name="before"/> before it.</summary>
+    public static decimal InsuranceDue(LoanInsurance ins, decimal principal, LocalDate due, decimal before)
+        => ins.StartsOn > due || (ins.EndsOn is { } end && due >= end) ? 0m : ins.Mode switch
+        {
+            InsuranceMode.FixedMonthly => ins.MonthlyAmount!.Value,
+            InsuranceMode.RateOnInitial => HalfUp(ins.AnnualRate!.Value * principal / 12m),
+            _ => HalfUp(ins.AnnualRate!.Value * before / 12m),
+        };
 
     private static Result<LoanSchedule> Refuse(string code, string message, string field)
         => Result.Failure<LoanSchedule>(LoanValidation.Refuse(field, message, code));

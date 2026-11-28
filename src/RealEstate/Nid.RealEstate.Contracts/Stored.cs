@@ -47,8 +47,11 @@ public sealed record LoanPhaseEntry(LoanPhase Phase, string? Note)
     public Guid Id { get; init; }
 }
 
-/// <summary>An insurance as stored: the engine's insurance and its note; <c>Import</c> and <c>Id</c> as a phase's.</summary>
-public sealed record LoanInsuranceEntry(LoanInsurance Insurance, string? Note)
+/// <summary>
+/// An insurance as stored: the engine's insurance and its note; <c>Import</c> and <c>Id</c> as a phase's. <c>PaidApart</c>: debited
+/// on its own (a delegated insurance), not with the loan's payment, so the bank links it to its own charge.
+/// </summary>
+public sealed record LoanInsuranceEntry(LoanInsurance Insurance, string? Note, bool PaidApart = false)
 {
     public ImportMark? Import { get; init; }
 

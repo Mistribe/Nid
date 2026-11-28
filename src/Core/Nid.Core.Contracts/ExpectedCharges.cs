@@ -17,6 +17,7 @@ public static class ChargeKinds
 {
     public const string Subscription = "subscription";
     public const string LoanInstalment = "loan_instalment";
+    public const string LoanInsurance = "loan_insurance";
     public const string PropertyCost = "property_cost";
     public const string Rent = "rent";
     public const string Childcare = "childcare";

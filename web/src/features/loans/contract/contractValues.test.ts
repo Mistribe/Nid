@@ -28,13 +28,13 @@ describe('contractValuesOf', () => {
     const values = contractValuesOf({
       ...contract,
       phases: [{ ...phase, annualRate: '0.0412', payments: 24, paymentOverride: '1250.00' }],
-      insurances: [{ mode: 'rate_on_initial', monthlyAmount: null, annualRate: '0.0036', startsOn: '2025-11-15', endsOn: null, note: null }],
+      insurances: [{ mode: 'rate_on_initial', monthlyAmount: null, annualRate: '0.0036', startsOn: '2025-11-15', endsOn: null, note: null, paidApart: false }],
     });
     expect(values).toEqual({
       principal: '200000,00', totalPayments: '240', disbursedOn: '2025-10-15', firstPaymentDate: '2025-11-15', rounding: 'half_up',
       firstPeriod: 'full',
       phases: [{ mode: 'annuity', rate: '4,12', rateType: 'fixed', payments: '24', paymentOverride: '1250,00', openingBalance: '', note: '' }],
-      insurances: [{ mode: 'rate_on_initial', amount: '', rate: '0,36', startsOn: '2025-11-15', endsOn: '', note: '', follows: false }],
+      insurances: [{ mode: 'rate_on_initial', amount: '', rate: '0,36', startsOn: '2025-11-15', endsOn: '', note: '', paidApart: false, follows: false }],
     });
   });
 });

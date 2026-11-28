@@ -2,6 +2,8 @@ import { Controller, type UseFormReturn } from 'react-hook-form';
 import { useTranslation } from 'react-i18next';
 import { DateField } from '@/components/form/DateField';
 import { Field } from '@/components/form/Field';
+import { InfoTip } from '@/components/InfoTip';
+import { Checkbox } from '@/components/ui/checkbox';
 import { SelectField } from '@/components/form/SelectField';
 import { Input } from '@/components/ui/input';
 import { Textarea } from '@/components/ui/textarea';
@@ -9,7 +11,7 @@ import { INSURANCE_MODES } from '../format';
 import type { ContractValues } from './loanForm';
 import '@/locales/loans';
 
-/** One insurance (spec §6): its mode, then the monthly amount or the rate in % as the mode asks, its dates and note. */
+/** One insurance (spec §6): its mode, then the monthly amount or the rate in % as the mode asks, its dates, whether it is paid apart, its note. */
 export function InsuranceFields({ form, index }: { form: UseFormReturn<ContractValues>; index: number }) {
   const { t } = useTranslation();
   const e = form.formState.errors.insurances?.[index];
@@ -44,6 +46,15 @@ export function InsuranceFields({ form, index }: { form: UseFormReturn<ContractV
           </Field>
         )} />
       </div>
+      <Controller control={form.control} name={`insurances.${index}.paidApart`} render={({ field }) => (
+        <div className="flex items-center gap-2 text-sm">
+          <label className="flex items-center gap-2">
+            <Checkbox checked={field.value} onCheckedChange={(v) => field.onChange(v === true)} />
+            {t('loan_form.insurance_paid_apart')}
+          </label>
+          <InfoTip label={t('loan_form.insurance_paid_apart')}>{t('loan_form.insurance_paid_apart_tip')}</InfoTip>
+        </div>
+      )} />
       <Field label={t('loan_form.insurance_note')} error={e?.note?.message}>
         {(c) => <Textarea {...c} {...form.register(`insurances.${index}.note`)} />}
       </Field>

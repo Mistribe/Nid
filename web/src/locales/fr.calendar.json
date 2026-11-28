@@ -69,6 +69,7 @@
     "charge": {
       "subscription": "Prélèvement",
       "loan_instalment": "Échéance de prêt",
+      "loan_insurance": "Assurance de prêt",
       "property_cost": "Charge du bien",
       "rent": "Loyer",
       "childcare": "Pajemploi du mois précédent",

@@ -67,7 +67,7 @@ public static class LoanRules
             return Invalid("insurances", $"A loan has at most {MaxInsurances} insurances.");
         for (var i = 0; i < contract.Insurances.Count; i++)
         {
-            var (insurance, note) = contract.Insurances[i];
+            var (insurance, note, _) = contract.Insurances[i];
             if ((Amount(insurance.MonthlyAmount, $"insurances[{i}].monthlyAmount")
                  ?? Positive(insurance.MonthlyAmount, $"insurances[{i}].monthlyAmount")
                  ?? Rate(insurance.AnnualRate, $"insurances[{i}].annualRate")

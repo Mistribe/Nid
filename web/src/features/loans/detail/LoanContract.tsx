@@ -69,7 +69,10 @@ export function LoanContract({ loan }: { loan: LoanDetail }) {
             {c.insurances.map((ins, i) => (
               // An insurance has no id on the wire; its rank is stable within one read.
               <TableRow key={i}>
-                <TableCell>{insuranceModeText(t, ins.mode)}</TableCell>
+                <TableCell>
+                  {insuranceModeText(t, ins.mode)}
+                  {ins.paidApart ? <span className="block text-xs text-muted-foreground">{t('loan_detail.paid_apart')}</span> : null}
+                </TableCell>
                 <TableCell className={num}>
                   {ins.monthlyAmount ? t('loan_detail.per_month', { amount: m(ins.monthlyAmount) }) : ins.annualRate ? percent(t, ins.annualRate) : null}
                 </TableCell>
