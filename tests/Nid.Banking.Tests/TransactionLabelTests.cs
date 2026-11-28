@@ -35,9 +35,12 @@ public class TransactionLabelTests
     [InlineData("ACME ASSURANCES 2533585G10845512", "ACME ASSURANCES")]
     // A date-shaped token is never kept, even when an earlier line holds it.
     [InlineData("REMB PRET 333333C DU 05/10/26", "REMB PRET DU")]
+    // A date written with spaces (OFX) is dropped too: its day and year recur, they name no loan.
+    [InlineData("REMB PRET 111111A DU 05 11 26", "REMB PRET 111111A DU")]
     public void A_rule_stem_keeps_the_numbers_that_recur(string normalized, string expected)
         => Assert.Equal(expected, TransactionLabel.RuleStem(normalized, [
             "REMB PRET 111111A DU 05/10/26", "REMB PRET 222222B DU 05/10/26", "ACME ASSURANCES 2530785G10419996", "OTHER 05/10/26",
+            "REMB PRET 111111A DU 05 10 26",
         ]));
 
     [Theory]
