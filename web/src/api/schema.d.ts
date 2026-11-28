@@ -46745,6 +46745,7 @@ export interface components {
             leftEstimate?: null | string;
             /** Format: double */
             savingsRate?: null | number;
+            leftMonthly?: null | string;
             accounts: components["schemas"]["OptionView"][];
             unattachedCards: components["schemas"]["OptionView"][];
         };

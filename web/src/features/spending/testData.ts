@@ -27,7 +27,7 @@ export const month: Spending = {
  */
 export const year: Spending = {
   ...month, total: '14400.00', from: '2025-12', to: '2026-11',
-  income: '37200.00', committed: '18000.00', everyday: '10950.00', left: '8250.00', leftEstimate: null, savingsRate: 22.2,
+  income: '37200.00', committed: '18000.00', everyday: '10950.00', left: '8250.00', leftEstimate: null, savingsRate: 22.2, leftMonthly: '750.00',
   months: ['2025-12', '2026-01', '2026-02', '2026-03', '2026-04', '2026-05', '2026-06', '2026-07', '2026-08', '2026-09', '2026-10', '2026-11']
     .map((m, i) => ({
       month: m, total: i === 0 ? '1500.00' : '1172.73', income: i < 6 ? '3000.00' : '3200.00', committed: '1500.00',

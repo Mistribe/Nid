@@ -286,7 +286,7 @@ function Figures({ data, period, year, household, picked, onOpen, onBudget, onSu
       {picked ? null : <MonthLeft data={data} year={year} />}
       {year ? (
         <Suspense fallback={<Loading label={t('spending.loading')}><Skeleton className="h-48 w-full" /></Loading>}>
-          <MonthsChart months={data.months} currency={data.currency} />
+          <MonthsChart months={data.months} currency={data.currency} leftMonthly={data.leftMonthly} />
         </Suspense>
       ) : null}
       <SectionCard title={t('spending.by_category')} note={period} className="space-y-4" actions={budgets ? (
@@ -365,7 +365,7 @@ function Figures({ data, period, year, household, picked, onOpen, onBudget, onSu
 /**
  * #425: what is left this month (Accueil's « Reste réel ») and its parts, then how the month would end as usual. Every figure is the
  * server's, its sign read off its text: an overspend reads « Dépassement de » the amount without its minus. #428: over 12 months, the
- * months' sums and the savings rate.
+ * months' sums, the smoothed month and the savings rate.
  */
 function MonthLeft({ data, year }: { data: Spending; year: boolean }) {
   const { t } = useTranslation();
@@ -381,6 +381,7 @@ function MonthLeft({ data, year }: { data: Spending; year: boolean }) {
       <StatLine items={[
         { label: t(year ? 'spending.left.title_period' : 'spending.left.title'), value: left, tip: t(year ? 'spending.left.tip_period' : 'spending.left.tip'),
           hint: data.income ? undefined : <Link to="/income" className="font-medium text-foreground underline underline-offset-4">{t('spending.left.declare_income')}</Link> },
+        ...(year ? [{ label: t('spending.left.monthly'), value: data.income ? known(data.leftMonthly) : t('spending.left.unknown'), tip: t('spending.left.monthly_tip') }] : []),
         { label: t('spending.left.income'), value: data.income ? money(data.income) : t('spending.left.unknown'), tip: t(year ? 'spending.left.income_tip_period' : 'spending.left.income_tip') },
         { label: t('spending.left.committed'), value: known(data.committed), tip: t('spending.left.committed_tip') },
         { label: t('spending.left.everyday'), value: known(data.everyday), tip: t('spending.left.everyday_tip') },

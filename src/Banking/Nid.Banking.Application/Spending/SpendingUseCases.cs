@@ -31,7 +31,9 @@ public sealed record GetSpendingQuery(VisibilityScope Scope, YearMonth? Month, Y
 /// month (the same lines averaged over the months of <paramref name="Average"/>); null without that average.
 /// Issue #428, over a period: <paramref name="Income"/>, <paramref name="Committed"/>, <paramref name="Everyday"/> and <paramref name="Left"/>
 /// are its months' sums, each null when one month's is; <paramref name="SavingsRate"/>, <paramref name="Left"/> ÷ <paramref name="Income"/> in
-/// percent to 0.1, null without an income above 0.
+/// percent to 0.1, null without an income above 0. <paramref name="LeftMonthly"/>, the smoothed month: <paramref name="Left"/> averaged over
+/// the period's months that are over (the current one still runs), what the household can save a month; null when one of them has no
+/// <paramref name="Left"/>, without such a month, or for one month.
 /// <paramref name="Accounts"/>: the scope's accounts, what the account filter offers. With some picked, the figures count only theirs, and the
 /// household's own figures (budgets, income, committed, what is left) are left out: they are no account's.
 /// #720: <paramref name="UnattachedCards"/>, the cards attached to no account that the actor may attach, with a line in the range, which the
@@ -40,7 +42,8 @@ public sealed record GetSpendingQuery(VisibilityScope Scope, YearMonth? Month, Y
 public sealed record SpendingView(
     string Currency, string Total, bool Incomplete, string? Average, IReadOnlyList<SpendingCategoryView> Categories,
     SpendingUncategorisedView Uncategorised, string From, string To, IReadOnlyList<SpendingMonthView> Months, bool BudgetIncomplete,
-    string? Income, string? Committed, string? Everyday, string? Left, string? LeftEstimate, decimal? SavingsRate, IReadOnlyList<Operations.OptionView> Accounts,
+    string? Income, string? Committed, string? Everyday, string? Left, string? LeftEstimate, decimal? SavingsRate, string? LeftMonthly,
+    IReadOnlyList<Operations.OptionView> Accounts,
     IReadOnlyList<Operations.OptionView> UnattachedCards);
 
 /// <summary>
@@ -264,6 +267,9 @@ public sealed class GetSpendingHandler(
                 estimate = month.Margin - Math.Max(everyday, usual);
         }
 
+        var over = perMonth.Where((_, i) => span[i].CompareTo(today.ToYearMonth()) < 0).ToList();
+        decimal? leftMonthly = span.Count > 1 && over.Count > 0 && over.All(b => b.Left is not null) ? over.Sum(b => b.Left!.Value) / over.Count : null;
+
         var none = spent.GetValueOrDefault(Guid.Empty);
         string? Amount(decimal? amount) => amount is { } a ? Money(a) : null;
         var months = span.Select((m, i) =>
@@ -277,7 +283,7 @@ public sealed class GetSpendingHandler(
             [.. tops.OrderByDescending(t => t.Range).ThenBy(t => t.View.Name, ByName).Select(t => t.View)],
             new SpendingUncategorisedView(Money(none.Range), Average(none.Before), sums.ToClassify),
             YearMonthPattern.Iso.Format(from), YearMonthPattern.Iso.Format(to), months, uncommitted,
-            Amount(month?.Income), Amount(month?.Committed), Amount(month?.Everyday), Amount(month?.Left), Amount(estimate), month?.SavingsRate,
+            Amount(month?.Income), Amount(month?.Committed), Amount(month?.Everyday), Amount(month?.Left), Amount(estimate), month?.SavingsRate, Amount(leftMonthly),
             [.. sums.Offered.Select(a => new Operations.OptionView(a.Id, a.Name)).OrderBy(o => o.Name, ByName)],
             await scopes.WithLinesAsync(sums.Unattached, from.ToDateInterval().Start, to.ToDateInterval().End, ct)));
     }
