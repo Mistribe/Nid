@@ -59,6 +59,13 @@ public interface IValuations
     /// <summary>Creates the value of a date, or replaces the current one of that date (the old row retired, the new one superseding it).</summary>
     Task<Result<Valuation>> RecordAsync(NewValuation valuation, CancellationToken ct);
 
+    /// <summary>
+    /// Several new values of one <paramref name="item"/>, as one write: the access and the item's currency are read once, every
+    /// value is checked as <see cref="RecordAsync"/> checks it, then all are saved together. Nothing is replaced: a date that
+    /// already has a current value, or that is given twice, refuses them all (<see cref="CoreFactCodes.FactConflict"/>).
+    /// </summary>
+    Task<Result<IReadOnlyList<Valuation>>> RecordManyAsync(ItemId item, IReadOnlyList<NewValuation> valuations, CancellationToken ct);
+
     /// <summary>2B1b: retires the current value <paramref name="id"/> and records <paramref name="replacement"/>, on the same item, superseding it.</summary>
     Task<Result<Valuation>> SupersedeAsync(ItemId item, Guid id, NewValuation replacement, CancellationToken ct);
 

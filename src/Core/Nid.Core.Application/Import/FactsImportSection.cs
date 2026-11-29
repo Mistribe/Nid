@@ -74,31 +74,45 @@ public sealed class FactsImportSection(
     public async Task<Result<IReadOnlyDictionary<string, SectionCounts>>> ApplyAsync(ImportContext context, IStagedBatches staged, CancellationToken ct)
     {
         // Corrections first: a new fact may take the date, the opening or the reference a correction moves away from.
+        // The new facts of an item are one write: its access, its currency and what it holds are read once, not once per fact.
+        var newValues = new Dictionary<ItemId, List<NewValuation>>();
         foreach (var planned in CorrectionsFirst(plannedValues))
         {
             if (ItemAtApply(context, planned.Fact) is not { } item)
                 return Moved(planned.Fact);
             var value = planned.Fact.ToValuation(item, Mark(context, planned.Fact));
-            var result = planned.Supersedes is { } old
-                ? await valuations.SupersedeAsync(item, old, value, ct)
-                : await valuations.RecordAsync(value, ct);
-            if (!result.IsSuccess)
-                return ImportSectionKit.FailureOf(result);
+            if (planned.Supersedes is not { } old)
+                Add(newValues, item, value);
+            else if (await valuations.SupersedeAsync(item, old, value, ct) is { IsSuccess: false } refused)
+                return ImportSectionKit.FailureOf(refused);
         }
+        foreach (var (item, values) in newValues)
+            if (await valuations.RecordManyAsync(item, values, ct) is { IsSuccess: false } refused)
+                return ImportSectionKit.FailureOf(refused);
 
+        var newFlows = new Dictionary<ItemId, List<NewFlow>>();
         foreach (var planned in CorrectionsFirst(plannedFlows))
         {
             if (ItemAtApply(context, planned.Fact) is not { } item)
                 return Moved(planned.Fact);
             var flow = planned.Fact.ToFlow(item, Mark(context, planned.Fact));
-            var result = planned.Supersedes is { } old
-                ? await flows.SupersedeAsync(item, old, flow, ct)
-                : await flows.RecordAsync(flow, ct);
-            if (!result.IsSuccess)
-                return ImportSectionKit.FailureOf(result);
+            if (planned.Supersedes is not { } old)
+                Add(newFlows, item, flow);
+            else if (await flows.SupersedeAsync(item, old, flow, ct) is { IsSuccess: false } refused)
+                return ImportSectionKit.FailureOf(refused);
         }
+        foreach (var (item, written) in newFlows)
+            if (await flows.RecordManyAsync(item, written, ct) is { IsSuccess: false } refused)
+                return ImportSectionKit.FailureOf(refused);
 
         return Result.Success(counts);
+    }
+
+    private static void Add<T>(Dictionary<ItemId, List<T>> byItem, ItemId item, T fact)
+    {
+        if (!byItem.TryGetValue(item, out var facts))
+            byItem[item] = facts = [];
+        facts.Add(fact);
     }
 
     /// <summary>

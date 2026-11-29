@@ -201,13 +201,7 @@ public sealed class CategoryStore(BankingDbContext db, IClock clock) : ICategory
         IReadOnlyCollection<Guid> lines, Guid? category, CategorySource? source, string by, Instant at, bool byPerson, CancellationToken ct,
         Guid? ruleId = null)
     {
-        // CategoryPrecedence, in the WHERE: one source of truth for which current sources a write replaces. A clear (no source) leaves a
-        // person's choice (hand, assistant) to a person.
-        var replaceable = Enum.GetValues<CategorySource>()
-            .Where(c => source is { } incoming ? CategoryPrecedence.CanReplace(c, incoming, byPerson)
-                : c is not CategorySource.Split && (byPerson || c is not (CategorySource.Hand or CategorySource.Assistant)))
-            .Select(Wire).ToList();
-        var query = db.Transactions.Where(t => lines.Contains(t.Id) && (t.CategorySource == null || replaceable.Contains(t.CategorySource)));
+        var query = Replaceable(lines, source, byPerson);
         if (source is null)
             return await query.ExecuteUpdateAsync(s => s
                 .SetProperty(t => t.CategoryId, (Guid?)null).SetProperty(t => t.CategorySource, (string?)null)
@@ -221,6 +215,30 @@ public sealed class CategoryStore(BankingDbContext db, IClock clock) : ICategory
                 .SetProperty(t => t.CategoryId, category).SetProperty(t => t.CategorySource, wire)
                 .SetProperty(t => t.CategoryRuleId, rule).SetProperty(t => t.CategorisedAt, at)
                 .SetProperty(t => t.CategorisedBy, by), ct);
+    }
+
+    public Task<int> SetFromLinksAsync(IReadOnlyCollection<Guid> lines, Guid category, CancellationToken ct)
+    {
+        var wire = Wire(CategorySource.Link);
+        return Replaceable(lines, CategorySource.Link, byPerson: false)
+            .Join(db.Links, t => t.Id, l => l.TransactionId, (t, l) => new { Line = t, Link = l })
+            .ExecuteUpdateAsync(s => s
+                .SetProperty(x => x.Line.CategoryId, category).SetProperty(x => x.Line.CategorySource, wire)
+                .SetProperty(x => x.Line.CategoryRuleId, (Guid?)null).SetProperty(x => x.Line.CategorisedAt, x => x.Link.DecidedAt)
+                .SetProperty(x => x.Line.CategorisedBy, x => x.Link.DecidedBy), ct);
+    }
+
+    /// <summary>
+    /// CategoryPrecedence, in the WHERE: one source of truth for which current sources a write replaces. A clear (no source) leaves a
+    /// person's choice (hand, assistant) to a person.
+    /// </summary>
+    private IQueryable<TransactionRow> Replaceable(IReadOnlyCollection<Guid> lines, CategorySource? source, bool byPerson)
+    {
+        var replaceable = Enum.GetValues<CategorySource>()
+            .Where(c => source is { } incoming ? CategoryPrecedence.CanReplace(c, incoming, byPerson)
+                : c is not CategorySource.Split && (byPerson || c is not (CategorySource.Hand or CategorySource.Assistant)))
+            .Select(Wire).ToList();
+        return db.Transactions.Where(t => lines.Contains(t.Id) && (t.CategorySource == null || replaceable.Contains(t.CategorySource)));
     }
 
     public Task<int> ClearSourceAsync(IReadOnlyCollection<Guid> lines, IReadOnlyCollection<CategorySource> sources, CancellationToken ct)
