@@ -86,6 +86,41 @@ public class LinkStoreTests(PostgresFixture fixture) : IClassFixture<PostgresFix
     }
 
     [Fact]
+    public async Task Many_links_are_saved_together_each_line_categorised_from_its_own_link()
+    {
+        await using var app = await NidApp.StartAsync(fixture);
+        var (scope, account) = await SetUpAsync(app);
+        await using var _ = scope;
+        var ct = TestContext.Current.CancellationToken;
+        var transactions = scope.ServiceProvider.GetRequiredService<ITransactionStore>();
+        var links = scope.ServiceProvider.GetRequiredService<ILinkStore>();
+        var categories = scope.ServiceProvider.GetRequiredService<ICategoryStore>();
+        await transactions.AddAsync(account, [Line("a", -1m), Line("b", -2m), Line("c", -3m), Line("d", -4m)], ct);
+        var lines = (await transactions.ListAsync([account], null, null, 0, 10, ct)).ToDictionary(t => t.ProviderRef, t => t.Id);
+        var (misc, home) = ((await categories.ResolveKeyAsync("misc", ct))!.Value, (await categories.ResolveKeyAsync("home", ct))!.Value);
+        Assert.NotEqual(misc, home);
+        var at = Instant.FromUtc(2026, 10, 12, 0, 0);
+        await categories.SetForLinesAsync([lines["c"]], misc, CategorySource.Hand, "person:x", at, true, ct); // a person's choice, which a link never replaces
+
+        LinkWrite Write(string line, int minutes, string? key)
+            => new(new BankLink(lines[line], "subscriptions", ItemId.New(), null, null, LinkOutcome.AsExpected, null, "by-" + line, at + Duration.FromMinutes(minutes)),
+                TransactionLinkState.Linked, key);
+        var last = Write("d", 5, "home");
+        await links.SetManyAsync([], ct);
+        await links.SetManyAsync([Write("a", 1, "misc"), Write("b", 2, "misc"), Write("c", 3, "home"), Write("d", 4, "misc"), last], ct);
+
+        scope.ServiceProvider.GetRequiredService<BankingDbContext>().ChangeTracker.Clear();
+        var stored = (await transactions.ListAsync([account], null, null, 0, 10, ct)).ToDictionary(t => t.ProviderRef);
+        Assert.All(stored.Values, t => Assert.Equal(TransactionLinkState.Linked, t.LinkState));
+        Assert.Equal([(misc, CategorySource.Link), (misc, CategorySource.Link), (misc, CategorySource.Hand), (home, CategorySource.Link)],
+            new[] { "a", "b", "c", "d" }.Select(r => (stored[r].Category!.Value, stored[r].CategorySource!.Value)));
+        var rows = scope.ServiceProvider.GetRequiredService<BankingDbContext>().Transactions.ToDictionary(t => t.ProviderRef);
+        Assert.Equal([(at + Duration.FromMinutes(1), "by-a"), (at + Duration.FromMinutes(2), "by-b"), (at, "person:x"), (at + Duration.FromMinutes(5), "by-d")],
+            new[] { "a", "b", "c", "d" }.Select(r => (rows[r].CategorisedAt!.Value, rows[r].CategorisedBy!)));
+        Assert.Equal(last.Link.TargetItem, (await links.ForTransactionsAsync([lines["d"]], ct))[lines["d"]].TargetItem); // of two for one line, the last
+    }
+
+    [Fact]
     public async Task A_flow_is_taken_once_a_link_targets_it()
     {
         await using var app = await NidApp.StartAsync(fixture);

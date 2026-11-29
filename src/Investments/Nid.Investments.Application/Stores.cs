@@ -112,6 +112,9 @@ public interface IHoldingStore
     /// <summary>Creates the snapshot, or replaces the one of that id, lines included.</summary>
     Task SaveSnapshotAsync(HoldingSnapshot snapshot, CancellationToken ct);
 
+    /// <summary>Several snapshots, as <see cref="SaveSnapshotAsync"/> saves each, in one save.</summary>
+    Task SaveSnapshotsAsync(IReadOnlyList<HoldingSnapshot> snapshots, CancellationToken ct);
+
     Task DeleteSnapshotAsync(Guid snapshot, CancellationToken ct);
 
     /// <summary>The envelope's movements, by date then id.</summary>
@@ -128,8 +131,8 @@ public interface IHoldingStore
     /// <summary>The rows of these envelopes, in as many queries whatever their number.</summary>
     Task<HoldingsExport> ExportAsync(IReadOnlyCollection<ItemId> envelopes, CancellationToken ct);
 
-    /// <summary>Marks a row just written, in the import's transaction.</summary>
-    Task MarkAsync(HoldingTable table, Guid id, ImportMark mark, CancellationToken ct);
+    /// <summary>Marks rows of <paramref name="table"/> just written, in the import's transaction, in one save.</summary>
+    Task MarkManyAsync(HoldingTable table, IReadOnlyDictionary<Guid, ImportMark> marks, CancellationToken ct);
 
     /// <summary>The envelope's cost reports, by holding then year.</summary>
     Task<IReadOnlyList<CostReport>> CostReportsAsync(ItemId envelope, CancellationToken ct);

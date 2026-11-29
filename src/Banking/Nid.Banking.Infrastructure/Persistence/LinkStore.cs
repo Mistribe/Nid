@@ -41,29 +41,43 @@ public sealed class LinkStore(BankingDbContext db, ICategoryStore categories) : 
         return found;
     }
 
-    public async Task SetAsync(BankLink link, TransactionLinkState state, CancellationToken ct, string? categoryKey = null)
+    public Task SetAsync(BankLink link, TransactionLinkState state, CancellationToken ct, string? categoryKey = null)
+        => SetManyAsync([new LinkWrite(link, state, categoryKey)], ct);
+
+    public async Task SetManyAsync(IReadOnlyList<LinkWrite> writes, CancellationToken ct)
     {
+        if (writes.Count == 0)
+            return;
         await using var transaction = db.Database.CurrentTransaction is null ? await db.Database.BeginTransactionAsync(ct) : null;
         try
         {
-            var row = await db.Links.FindAsync([link.Transaction], ct);
-            if (row is null)
-                db.Links.Add(row = new LinkRow { TransactionId = link.Transaction });
+            var ids = writes.Select(w => w.Link.Transaction).Distinct().ToList();
+            var rows = await db.Links.Where(l => ids.Contains(l.TransactionId)).ToDictionaryAsync(l => l.TransactionId, ct);
+            var lines = await db.Transactions.Where(t => ids.Contains(t.Id)).ToDictionaryAsync(t => t.Id, ct);
+            var keys = new Dictionary<Guid, string>();
+            foreach (var (link, state, categoryKey) in writes)
+            {
+                if (!rows.TryGetValue(link.Transaction, out var row))
+                    db.Links.Add(rows[link.Transaction] = row = new LinkRow { TransactionId = link.Transaction });
 
-            row.TargetModule = link.TargetModule;
-            row.TargetItemId = link.TargetItem?.Value;
-            row.TargetKey = link.TargetKey;
-            row.CounterpartAccountId = link.CounterpartAccount;
-            row.Outcome = Wire(link.Outcome);
-            row.ExpectedAmount = link.Expected?.Amount;
-            row.ExpectedCurrency = link.Expected?.Currency.Code;
-            row.DecidedBy = link.DecidedBy;
-            row.DecidedAt = link.DecidedAt;
-            (await db.Transactions.FindAsync([link.Transaction], ct))!.LinkState = Wire(state);
+                row.TargetModule = link.TargetModule;
+                row.TargetItemId = link.TargetItem?.Value;
+                row.TargetKey = link.TargetKey;
+                row.CounterpartAccountId = link.CounterpartAccount;
+                row.Outcome = Wire(link.Outcome);
+                row.ExpectedAmount = link.Expected?.Amount;
+                row.ExpectedCurrency = link.Expected?.Currency.Code;
+                row.DecidedBy = link.DecidedBy;
+                row.DecidedAt = link.DecidedAt;
+                lines[link.Transaction].LinkState = Wire(state);
+                if (categoryKey is not null)
+                    keys[link.Transaction] = categoryKey;
+            }
 
             await db.SaveChangesAsync(ct);
-            if (categoryKey is not null && await ResolveAsync(categoryKey, ct) is { } category)
-                await categories.SetForLinesAsync([link.Transaction], category, CategorySource.Link, link.DecidedBy, link.DecidedAt, false, ct);
+            foreach (var (key, linked) in keys.ToLookup(k => k.Value, k => k.Key).Select(g => (g.Key, g.ToList())))
+                if (await ResolveAsync(key, ct) is { } category)
+                    await categories.SetFromLinksAsync(linked, category, ct);
             if (transaction is not null)
                 await transaction.CommitAsync(ct);
         }

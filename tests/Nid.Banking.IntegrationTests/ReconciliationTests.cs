@@ -741,6 +741,8 @@ public class ReconciliationTests(PostgresFixture fixture) : IClassFixture<Postgr
         public Task SetAsync(BankLink link, TransactionLinkState state, CancellationToken ct, string? categoryKey = null)
             => inner.SetAsync(link, state, ct, categoryKey);
 
+        public Task SetManyAsync(IReadOnlyList<LinkWrite> writes, CancellationToken ct) => inner.SetManyAsync(writes, ct);
+
         public Task ClearAsync(Guid transaction, TransactionLinkState state, CancellationToken ct) => inner.ClearAsync(transaction, state, ct);
 
         public Task<bool> FlowTakenAsync(Guid flowId, CancellationToken ct) => inner.FlowTakenAsync(flowId, ct);
