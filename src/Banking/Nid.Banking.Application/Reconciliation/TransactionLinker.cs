@@ -69,14 +69,32 @@ public sealed class TransactionLinker(
 
     /// <summary>
     /// #851: the charge a rule links a line to: the nearest of the charge it was made from. A rule made before rules kept it takes the
-    /// item's plain charge (a loan's instalment), or its only one; between two others it does not guess.
+    /// item's plain charge (a loan's instalment), or its only one; between two others it does not guess. #863: nor does it take a
+    /// subscription's charge of another amount when the label paid several.
     /// </summary>
     private async Task<ExpectedCharge?> RuleChargeAsync(BankTransaction line, BankRule rule, CancellationToken ct)
     {
         var near = Near(line, await OwnAsync(line, rule.TargetItem, rule.CreatedBy, ct));
         var family = rule.TargetCharge
             ?? (near.Select(c => ChargeFamily.Of(c.Key)).Distinct().ToList() is [var only] ? only : "");
-        return near.FirstOrDefault(c => ChargeFamily.Of(c.Key) == family);
+        var charge = near.FirstOrDefault(c => ChargeFamily.Of(c.Key) == family);
+        return charge is null || charge.Module != "subscriptions" || await AgreesAsync(line, charge, ct) == true || !await SeveralAmountsAsync(line, rule, charge, ct)
+            ? charge
+            : null;
+    }
+
+    /// <summary>#863: whether the rule's label is a payment intermediary's (<see cref="ChargeMatch.SeveralAmounts"/>), as its account's lines of the last year tell.</summary>
+    private async Task<bool> SeveralAmountsAsync(BankTransaction line, BankRule rule, ExpectedCharge charge, CancellationToken ct)
+        => ChargeMatch.SeveralAmounts(
+            (await transactions.ListAsync([line.Account], line.BookedOn.PlusYears(-1), null, 0, int.MaxValue, ct))
+                .Where(l => l.Amount > 0 == line.Amount > 0 && TransactionLabel.RuleMatches(rule.LabelStem, l.NormalizedLabel)).Select(LineOf),
+            charge.ToleranceDays);
+
+    /// <summary><see cref="ChargeMatch.Agrees"/> at Nid's rate of the line's day.</summary>
+    private async Task<bool?> AgreesAsync(BankTransaction line, ExpectedCharge charge, CancellationToken ct)
+    {
+        var converted = (await charges.ConverterAsync([charge], line.BookedOn, line.BookedOn, ct))(charge, line.BookedOn, line.Currency.Code);
+        return ChargeMatch.Agrees(LineOf(line), DueOf(charge, 0), converted);
     }
 
     private async Task<List<ExpectedCharge>> OwnAsync(BankTransaction line, ItemId item, PersonId person, CancellationToken ct)
@@ -120,7 +138,7 @@ public sealed class TransactionLinker(
         return Result.Success(link);
     }
 
-    /// <summary>A rule's link (<c>rule:{id}</c>), made and followed up as its creator; false when no charge it reads is within tolerance.</summary>
+    /// <summary>A rule's link (<c>rule:{id}</c>), made and followed up as its creator; false when no charge it may take is within tolerance.</summary>
     public async Task<bool> ApplyRuleAsync(BankTransaction line, BankRule rule, LocalDate today, CancellationToken ct)
     {
         var saved = actor.Current;
@@ -172,9 +190,8 @@ public sealed class TransactionLinker(
         }
         else
         {
-            var converted = (await charges.ConverterAsync([charge], line.BookedOn, line.BookedOn, ct))(charge, line.BookedOn, line.Currency.Code);
             // No rate: the person's link stands, without a follow-up a guess would make.
-            var agrees = ChargeMatch.Agrees(LineOf(line), DueOf(charge, 0), converted);
+            var agrees = await AgreesAsync(line, charge, ct);
             outcome = agrees == true ? LinkOutcome.AsExpected : LinkOutcome.PriceDiffers;
             if (agrees == false && ask && charge.Kind.Name == ChargeKinds.Subscription && charge.Amount.Currency == line.Currency)
                 (followUpKind, followUp) = ("subscriptions.change_price", Element(new JsonObject

@@ -54,6 +54,14 @@ public class ChargeMatchTests
         => Assert.Equal(1, ChargeMatch.SingleCandidate(L(D(3, 5), -9.99m), [C(0, D(3, 4), 19.99m), C(1, D(3, 6), 9.99m)], _ => null));
 
     [Theory]
+    [InlineData(5, -13.99, 31, false)] // a price change, one line a month
+    [InlineData(5, -80.00, 5, true)]
+    [InlineData(5, -80.00, 6, false)]
+    [InlineData(5, -12.99, 0, false)] // the same amount twice
+    public void Two_amounts_too_close_to_be_two_charges(int tolerance, double amount, int days, bool expected)
+        => Assert.Equal(expected, ChargeMatch.SeveralAmounts([L(D(3, 5).PlusDays(days), (decimal)amount), L(D(3, 5), -12.99m), L(D(2, 5), -12.99m)], tolerance));
+
+    [Theory]
     [InlineData("2026-10-05", "")]
     [InlineData("insurance:2026-10-05", "insurance")]
     [InlineData("cost:0a1b:2026-10-05", "cost:0a1b")]
