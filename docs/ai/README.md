@@ -598,7 +598,7 @@ tous le total du mois du foyer (décision S).
 
 **Livré (#812, Jev)** : profil `jev-choice` (`deploy/llm-profiles/jev-choice.json`, fournisseur `typesafe`, modèle versionné
 `jev-1.14.0` plutôt que l'alias `jev-latest`, qui bouge à chaque version ; capacité nouvelle `decide`). Pas d'entraînement sur les
-données ; relecture humaine non précisée par ses conditions (`humanReview` nul, dit tel quel dans Réglages › IA) ; aucune durée de
+données ; relecture humaine non précisée par ses conditions (`humanReview` nul, dit tel quel dans Administration › IA) ; aucune durée de
 rétention (champ absent) ; hébergé aux États-Unis seulement ; 0,042 $ par million de jetons en entrée, sortie gratuite.
 L'adaptateur (`JevAdapter`) appelle la primitive `choice` (`POST /v1/systemone`, `Authorization: Bearer`) par `CloudHttp`, comme
 les autres : **une requête par texte**, le texte masqué en `state`, une question dont les `criteria` sont les noms des options

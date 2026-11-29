@@ -208,18 +208,28 @@ Livré en 1E4 (`../superpowers/specs/2026-09-26-export-screen-design.md`), route
 
 **Page « Projection »** (livrée le 2026-10-27, tranche 1 de la #102) : ouverte à tout adulte (la page du foyer est réservée à l’administrateur). « Hypothèses de projection » : rendement annuel par classe d’actifs, inflation, épargne mensuelle (« Automatique » = moyenne des 12 derniers mois, ou un montant fixe dans la devise du foyer), classe d’actifs de l’épargne, mensualités terminées versées à l’épargne ; lecture en ligne, modification dans un dialogue. « Personnes » : pour chaque adulte, la date de naissance (jj/mm/aaaa, passée) et l’âge de retraite (50 à 75, 64 par défaut) ; sans date de naissance, pas d’horizon « Retraite de … » sur le tableau de bord. Inflation et taux des liquidités / du monétaire année par année (année en cours à +4, puis taux long terme), inflation de l'année en cours avec l'observée INSEE en indice sous le champ (un indice, non préremplie), « Évolution des revenus » (#419, PR 3) ; le formulaire de scénario « Projection » surcharge les mêmes champs. « Inflation observée » (#419, PR 1) : l'inflation annuelle moyenne de la France année par année et sur les 12 derniers mois, tirée de la série de l'INSEE (`/admin/inflation`).
 
-**Page Administration › IA** (`/admin/ai`, #476, #585, `../ai/README.md` §3, §11 et §12), réservée aux admins : « Données » : l’interrupteur « Autoriser les workers
-distants » (confirmé dans les deux sens ; chaque adulte est prévenu d’un changement) et la conservation des conversations. « Workers » : un tableau (nom, où il tourne et s’il est
-derrière un proxy, « Sûr », état et dernière réponse, version, tâches en cours), un état vide qui dit comment démarrer le worker
-du profil Compose, « Voir les tâches », et un menu `⋯` par ligne : « Marquer sûr » / « Retirer « sûr » », confirmés ;
-« Appairer », « Tester » (un toast avec le nombre de morceaux reçus et « Voir les tâches »), « Rafraîchir », « Renommer »,
-« Désactiver » / « Réactiver », « Faire tourner sa clé » et « Révoquer », les trois derniers confirmés. « Modèles » (réglage
-et modèle de chaque usage ; #450 : sous « Suggestions de catégories », un modèle `decide` d’un worker ou « Par le sens », puis son calibrage en mots, « Calibrer » et, plié, ce qui part au modèle), « Fournisseurs cloud », « Budget du cloud ». « Ajouter
-un worker » (en action de la page) : l’adresse (`https://worker:8443` par défaut) et un nom, l’emplacement et le proxy
-sous « Personnaliser » ; puis l’empreinte de la clé du worker, en groupes de quatre, à comparer à sa console, et le code
-d’appairage. Un worker resté à cette étape la reprend par « Appairer ». « Clé de Nid » : « Faire tourner la clé de Nid »,
-confirmé, puis la nouvelle empreinte, la commande `confirm-rotation` à lancer sur chaque worker et ceux que Nid n’a pas pu
-prévenir. Les codes `ai.*` du serveur s’affichent en mots.
+**Page Administration › IA** (`/admin/ai`, #476, #585, `../ai/README.md` §3, §11 et §12), réservée aux admins, en quatre onglets (`?tab=`) :
+
+- **« Usages »** (le premier) : le réglage et le modèle de chaque usage ; #450 : sous « Suggestions de catégories », un modèle
+  `decide` d’un worker ou « Par le sens », puis son calibrage en mots, « Calibrer » et, plié, ce qui part au modèle.
+- **« Fournisseurs cloud »** (`cloud`) : la région, puis un tableau d’une ligne par fournisseur (ce à quoi il peut servir, la fin de
+  sa clé, son état : « À configurer », « Rien d’activé », « 1 activé sur 2 », en pause, conditions à relire). Au-dessus, ce qui
+  empêche un fournisseur activé de servir : pas de plafond, aucun usage qui aille vers lui. « Configurer » ou « Gérer » ouvre le
+  dialogue du fournisseur : ses conditions (dites une fois, ou sous chaque modèle si elles diffèrent), sa clé (saisie une fois,
+  remplacée ou retirée), puis un interrupteur par modèle, confirmé dans les deux sens. Sans clé ou sans région, aucun interrupteur ;
+  un modèle que ses conditions excluent le dit. Puis « Budget du cloud » et « Données envoyées au cloud ».
+- **« Workers »** (`workers`) : un tableau (nom, où il tourne et s’il est derrière un proxy, « Sûr », état et dernière réponse,
+  version, tâches en cours), un état vide qui dit comment démarrer le worker du profil Compose, « Voir les tâches », et un menu
+  `⋯` par ligne : « Marquer sûr » / « Retirer « sûr » », confirmés ; « Appairer », « Tester » (un toast avec le nombre de morceaux
+  reçus et « Voir les tâches »), « Rafraîchir », « Renommer », « Désactiver » / « Réactiver », « Faire tourner sa clé » et
+  « Révoquer », les trois derniers confirmés. « Ajouter un worker » (en action de l’onglet) : l’adresse (`https://worker:8443` par
+  défaut) et un nom, l’emplacement et le proxy sous « Personnaliser » ; puis l’empreinte de la clé du worker, en groupes de quatre,
+  à comparer à sa console, et le code d’appairage. Un worker resté à cette étape la reprend par « Appairer ».
+- **« Réglages »** (`settings`) : l’interrupteur « Autoriser les workers distants » (confirmé dans les deux sens ; chaque adulte est
+  prévenu d’un changement), la conservation des conversations, et « Clé de Nid » : « Faire tourner la clé de Nid », confirmé, puis
+  la nouvelle empreinte, la commande `confirm-rotation` à lancer sur chaque worker et ceux que Nid n’a pas pu prévenir.
+
+Les codes `ai.*` du serveur s’affichent en mots.
 
 **Page « Tâches »** (`/admin/ai/jobs`, admin ; `/settings/ai/jobs` y mène avec ses filtres) : les tâches de modèle, les plus récentes d’abord, filtrées par type et par état
 (`?type=`, `?status=`, `?page=`, appliqués par le serveur) : type, état, raison en mots (ce qu’elle attend ou pourquoi elle a
