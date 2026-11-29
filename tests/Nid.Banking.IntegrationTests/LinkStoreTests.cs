@@ -109,14 +109,15 @@ public class LinkStoreTests(PostgresFixture fixture) : IClassFixture<PostgresFix
         await links.SetManyAsync([], ct);
         await links.SetManyAsync([Write("a", 1, "misc"), Write("b", 2, "misc"), Write("c", 3, "home"), Write("d", 4, "misc"), last], ct);
 
+        string[] refs = ["a", "b", "c", "d"];
         scope.ServiceProvider.GetRequiredService<BankingDbContext>().ChangeTracker.Clear();
         var stored = (await transactions.ListAsync([account], null, null, 0, 10, ct)).ToDictionary(t => t.ProviderRef);
         Assert.All(stored.Values, t => Assert.Equal(TransactionLinkState.Linked, t.LinkState));
         Assert.Equal([(misc, CategorySource.Link), (misc, CategorySource.Link), (misc, CategorySource.Hand), (home, CategorySource.Link)],
-            new[] { "a", "b", "c", "d" }.Select(r => (stored[r].Category!.Value, stored[r].CategorySource!.Value)));
+            refs.Select(r => (stored[r].Category!.Value, stored[r].CategorySource!.Value)));
         var rows = scope.ServiceProvider.GetRequiredService<BankingDbContext>().Transactions.ToDictionary(t => t.ProviderRef);
         Assert.Equal([(at + Duration.FromMinutes(1), "by-a"), (at + Duration.FromMinutes(2), "by-b"), (at, "person:x"), (at + Duration.FromMinutes(5), "by-d")],
-            new[] { "a", "b", "c", "d" }.Select(r => (rows[r].CategorisedAt!.Value, rows[r].CategorisedBy!)));
+            refs.Select(r => (rows[r].CategorisedAt!.Value, rows[r].CategorisedBy!)));
         Assert.Equal(last.Link.TargetItem, (await links.ForTransactionsAsync([lines["d"]], ct))[lines["d"]].TargetItem); // of two for one line, the last
     }
 
