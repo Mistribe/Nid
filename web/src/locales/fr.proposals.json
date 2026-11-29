@@ -167,7 +167,7 @@
       "undo_property_routine": "Annulation d’une routine immobilière",
       "create_loan": "Nouveau crédit",
       "edit_loan": "Modification d’un crédit",
-      "replace_loan_contract": "Nouveau contrat de crédit",
+      "replace_loan_contract": "Modification du contrat d’un crédit",
       "add_loan_fee": "Frais d’un crédit",
       "correct_loan_fee": "Correction de frais d’un crédit",
       "delete_loan_fee": "Suppression de frais d’un crédit",
