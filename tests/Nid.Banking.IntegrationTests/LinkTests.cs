@@ -130,6 +130,43 @@ public class LinkTests(PostgresFixture fixture) : IClassFixture<PostgresFixture>
         Assert.Null(await LinkOfAsync(app, otherOlder));
     }
 
+    [Fact]
+    public async Task A_rule_of_a_payment_intermediary_links_only_the_subscription_s_amount()
+    {
+        // #863: the intermediary's label names no merchant.
+        var (app, account) = await StartAsync(fixture);
+        await using var _ = app;
+        var older = await AddAsync(app, account, "a", D(3, 5), -12.99m, "PRLV SEPA ACME PAY");
+        var purchase = await AddAsync(app, account, "b", D(3, 7), -80m, "PRLV SEPA ACME PAY");
+        var line = await AddAsync(app, account, "c", D(4, 5), -12.99m, "PRLV SEPA ACME PAY");
+        var other = await AddAsync(app, account, "d", D(4, 6), -45m, "PRLV SEPA ACME PAY");
+        var alone = await AddAsync(app, account, "e", D(5, 6), -30m, "PRLV SEPA ACME PAY");
+        var netflix = await MonthlyAsync(app);
+
+        await LinkAsync(app, line, "subscriptions", netflix.Value);
+
+        Assert.Equal("2026-03-05", (await LinkOfAsync(app, older))!.TargetKey);
+        Assert.Null(await LinkOfAsync(app, purchase));
+        Assert.Null(await LinkOfAsync(app, other));
+        Assert.Null(await LinkOfAsync(app, alone)); // no other line near that charge: the label's past tells
+    }
+
+    [Fact]
+    public async Task A_rule_links_both_lines_of_an_instalment_debited_in_two()
+    {
+        var (app, account) = await StartAsync(fixture);
+        await using var _ = app;
+        var loan = await LoanApi.NewAsync(app, LoanApi.Short(app)); // 1 000 a month from 2025-01-15
+        var first = await AddAsync(app, account, "a", new(2025, 3, 15), -600m, "PRLV SEPA CREDIT IMMO");
+        var second = await AddAsync(app, account, "b", new(2025, 3, 16), -400m, "PRLV SEPA CREDIT IMMO");
+        var line = await AddAsync(app, account, "c", new(2025, 4, 15), -600m, "PRLV SEPA CREDIT IMMO");
+
+        await LinkAsync(app, line, "realestate", loan);
+
+        Assert.Equal("2025-03-15", (await LinkOfAsync(app, first))!.TargetKey);
+        Assert.Equal("2025-03-15", (await LinkOfAsync(app, second))!.TargetKey);
+    }
+
     /// <summary>A links the line to the charge of <paramref name="key"/> and approves it.</summary>
     private static async Task LinkToChargeAsync(NidApp app, Guid line, Guid item, string key)
     {

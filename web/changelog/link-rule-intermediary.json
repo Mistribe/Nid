@@ -1,0 +1,4 @@
+{
+  "en": "A link rule no longer links unrelated purchases to a subscription paid through a payment intermediary: when a label has paid two different amounts a few days apart, its rule only links the lines of the subscription's price. Lines already linked by mistake stay linked: unlink them by hand.",
+  "fr": "Une règle de liaison ne relie plus des achats sans rapport à un abonnement payé par un intermédiaire de paiement : quand un libellé a porté deux montants différents à quelques jours d’écart, sa règle ne relie que les opérations au prix de l’abonnement. Les opérations déjà reliées par erreur le restent : déliez-les à la main."
+}

@@ -292,6 +292,40 @@ public class ReconciliationTests(PostgresFixture fixture) : IClassFixture<Postgr
     }
 
     [Fact]
+    public async Task A_rule_links_a_changed_price_and_proposes_it()
+    {
+        await using var app = await StartAsync(fixture);
+        var courant = await CourantAsync(app);
+        var netflix = await MonthlyAsync(app);
+        await RuleAsync(app, courant, "NETFLIX", "subscriptions", netflix, app.AdultA);
+        await AddAsync(app, courant, "a", D(9, 5), -12.99m);
+        var line = await AddAsync(app, courant, "b", D(10, 5), -13.99m);
+
+        Assert.Equal(2, (await PassAsync(app)).Linked);
+
+        Assert.Equal(LinkOutcome.PriceDiffers, (await LinkOfAsync(app, line))!.Outcome);
+        Assert.Single(await PendingAsync(app, app.AdultA, "subscriptions.change_price"));
+    }
+
+    [Fact]
+    public async Task A_rule_leaves_an_intermediary_s_purchase_unlinked()
+    {
+        // #863: the label has carried two amounts within the tolerance of one charge.
+        await using var app = await StartAsync(fixture);
+        var courant = await CourantAsync(app);
+        var netflix = await MonthlyAsync(app);
+        await RuleAsync(app, courant, "ACME PAY", "subscriptions", netflix, app.AdultA);
+        var purchase = await AddAsync(app, courant, "a", D(10, 3), -45m, "PRLV SEPA ACME PAY");
+        var line = await AddAsync(app, courant, "b", D(10, 5), -12.99m, "PRLV SEPA ACME PAY");
+
+        Assert.Equal(1, (await PassAsync(app)).Linked);
+
+        Assert.Null(await LinkOfAsync(app, purchase));
+        Assert.Equal(LinkOutcome.AsExpected, (await LinkOfAsync(app, line))!.Outcome);
+        Assert.Empty(await PendingAsync(app, app.AdultA, "subscriptions.change_price"));
+    }
+
+    [Fact]
     public async Task A_single_candidate_is_proposed_once()
     {
         await using var app = await StartAsync(fixture);

@@ -34,6 +34,17 @@ public static class ChargeMatch
             : null;
     }
 
+    /// <summary>
+    /// #863: whether lines of one label paid two different amounts at most <paramref name="days"/> days apart, too close to be two charges: a
+    /// payment intermediary's label, which says nothing of what it paid. A price change never does: its lines are a period apart.
+    /// </summary>
+    public static bool SeveralAmounts(IEnumerable<Line> lines, int days)
+    {
+        var sorted = lines.OrderBy(l => l.BookedOn).ToList();
+        return sorted.Zip(sorted.Skip(1)).Any(p => Math.Round(p.First.Amount, 2) != Math.Round(p.Second.Amount, 2)
+            && Period.DaysBetween(p.First.BookedOn, p.Second.BookedOn) <= days);
+    }
+
     /// <summary>The single near charge that agrees, or null (none, or two or more).</summary>
     public static int? SingleCandidate(Line line, IReadOnlyList<Due> charges, Func<Due, decimal?> converted)
     {
