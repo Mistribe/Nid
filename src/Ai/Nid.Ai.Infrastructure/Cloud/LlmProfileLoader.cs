@@ -17,14 +17,11 @@ public sealed partial class LlmProfileLoader : ILlmProfiles
 {
     public static readonly IReadOnlySet<string> Providers = new HashSet<string> { "anthropic", "openai", "gemini", "mistral", "typesafe" };
 
-    public LlmProfileLoader(ILogger<LlmProfileLoader> logger) : this(Embedded(), logger)
-    {
-    }
-
-    public LlmProfileLoader(IEnumerable<(string Name, string Json)> files, ILogger<LlmProfileLoader> logger)
+    // The only constructor: the container always takes the longest one it can fill, and it fills any IEnumerable<T>, empty.
+    public LlmProfileLoader(ILogger<LlmProfileLoader> logger)
     {
         var loaded = new List<LlmProfile>();
-        foreach (var (name, json) in files)
+        foreach (var (name, json) in Embedded())
         {
             if (Read(json) is { } profile && loaded.All(p => p.Id != profile.Id))
                 loaded.Add(profile);
