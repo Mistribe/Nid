@@ -94,6 +94,40 @@ public sealed partial class ProposalStore(CoreDbContext db, IClock clock, IEnume
     public async Task<StoredProposal?> FindAsync(Guid id, CancellationToken ct)
         => await db.Proposals.AsNoTracking().SingleOrDefaultAsync(r => r.Id == id, ct) is { } row ? ToStored(row) : null;
 
+    public async Task<IReadOnlyList<ProposalOverlap>> OverlapsAsync(StoredProposal p, PersonId viewer, CancellationToken ct)
+    {
+        if (p.Kind == PrivateRequestProposal.KindName || Resource(p) is not { } resource)
+            return [];
+        var (author, reader, createdAt, module) = (p.CreatedBy.Value, viewer.Value, p.CreatedAt, p.Module);
+        var rows = db.Proposals.AsNoTracking().Where(r => r.Id != p.Id && r.CreatedByPersonId != author && r.CreatedVia != "job"
+            && r.Kind != PrivateRequestProposal.KindName);
+        if (p.Target is { } target)
+        {
+            var item = target.Value;
+            rows = rows.Where(r => r.TargetItemId == item && ((r.Status == "approved" && r.DecidedAt > createdAt)
+                || (r.Status == "pending" && (r.CreatedVia != AssistantProposals.Via || r.CreatedByPersonId == reader))));
+        }
+        else
+        {
+            // A pending untargeted proposal is read by its submitter alone.
+            var id = new JsonObject { ["id"] = resource }.ToJsonString();
+            rows = rows.Where(r => r.TargetItemId == null && r.Module == module && EF.Functions.JsonContains(r.Payload, id)
+                && r.Status == "approved" && r.DecidedAt > createdAt);
+        }
+        return await rows.OrderBy(r => r.Status).ThenByDescending(r => r.DecidedAt ?? r.CreatedAt)
+            .Select(r => new ProposalOverlap(r.Id, r.Kind, r.Status, r.CreatedByPersonId, r.DecidedByPersonId, r.DecidedAt)).ToListAsync(ct);
+    }
+
+    /// <summary>Prefixed: <c>TransactionStore</c> locks a bank account's bare id. Not a lock on the item: a dry run on another connection would wait for it.</summary>
+    public Task LockResourceAsync(StoredProposal p, CancellationToken ct)
+        => Resource(p) is { } resource
+            ? db.Database.ExecuteSqlAsync($"select pg_advisory_xact_lock(hashtextextended({"proposal:" + resource}, 0))", ct)
+            : Task.CompletedTask;
+
+    private static string? Resource(StoredProposal p)
+        => p.Target is { } target ? target.Value.ToString()
+            : p.Payload.TryGetProperty("id", out var id) && id.ValueKind == JsonValueKind.String ? id.GetString() : null;
+
     public async Task<IReadOnlyList<StoredProposal>> ListAsync(
         IReadOnlySet<ItemId> targets, PersonId? person, ProposalStatus status, CancellationToken ct, PersonId? viewer = null)
         => (await Listed(targets, person, status, viewer).ToListAsync(ct)).Select(ToStored).ToList();

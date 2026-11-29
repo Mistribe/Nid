@@ -36,6 +36,9 @@ public static class ProposalCodes
     public const string TargetRequired = "core.proposal_target_required";
     public const string NotSubmitter = "core.proposal_not_submitter";
 
+    /// <summary>#855: another adult's proposal on the same resource was approved since, and the approval did not acknowledge it.</summary>
+    public const string Overlap = "core.proposal_overlap";
+
     /// <summary>Warning codes.</summary>
     public const string ApplyFailed = "apply_failed";
     public const string PayloadVersionUnsupported = "payload_version_unsupported";

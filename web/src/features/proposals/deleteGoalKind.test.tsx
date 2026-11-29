@@ -29,6 +29,21 @@ describe('A proposal to delete a goal', () => {
     await waitFor(() => expect(router.state.location.pathname).toBe('/goals'));
   });
 
+  it('acknowledges another adult’s approval with the name typed, without a second question', async () => {
+    const p = proposal({ kind: 'goals.delete_goal', targetItemId: GOAL, targetName: 'Voyage', subjectKey: null, payload: { id: GOAL, version: 1 } });
+    const other = '00000000-0000-7000-8000-0000000000d1';
+    const sent = serve([p], { preview: {}, overlaps: [{ id: other, kind: 'goals.edit_goal', status: 'approved', createdByPersonId: 'a', decidedByPersonId: 'a', decidedAt: '2026-10-17T09:00:00+00:00' }] });
+    server.use(http.get('*/api/v1/goals/:id/deletion', () => HttpResponse.json({ name: 'Voyage', version: 4, imported: false, removes: [], blockers: [] })));
+    const { user } = await renderApp(`/proposals/${p.id}`);
+
+    await user.click(await screen.findByRole('button', { name: 'Approuver' }));
+    const dialog = await screen.findByRole('dialog', { name: 'Supprimer Voyage' });
+    await user.type(await within(dialog).findByLabelText(/Tapez/), 'Voyage');
+    await user.click(within(dialog).getByRole('button', { name: 'Supprimer définitivement' }));
+
+    await waitFor(() => expect(sent.approve).toEqual({ version: 1, editedPayload: { id: GOAL, version: 4 }, acknowledged: [other] }));
+  });
+
   it('after a refused approval, the next confirm sends the proposal’s new version', async () => {
     const p = proposal({ kind: 'goals.delete_goal', targetItemId: GOAL, targetName: 'Voyage', subjectKey: null, payload: { id: GOAL, version: 1 } });
     serve([p], { preview: {} });
@@ -38,7 +53,7 @@ describe('A proposal to delete a goal', () => {
     const approvals: unknown[] = [];
     server.use(
       http.get('*/api/v1/goals/:id/deletion', () => HttpResponse.json({ name: 'Voyage', version: refused ? 5 : 4, imported: false, removes: [], blockers: [] })),
-      http.get('*/api/v1/core/proposals/:id', () => { proposalReads += 1; return HttpResponse.json({ proposal: current, preview: {}, canDecide: true }); }),
+      http.get('*/api/v1/core/proposals/:id', () => { proposalReads += 1; return HttpResponse.json({ proposal: current, preview: {}, canDecide: true, overlaps: [] }); }),
       http.post('*/api/v1/core/proposals/:id/approve', async ({ request }) => {
         approvals.push(await request.json());
         if (refused) return HttpResponse.json({ ...current, status: 'approved' });

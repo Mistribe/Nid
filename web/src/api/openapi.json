@@ -42670,6 +42670,16 @@
                 "$ref": "#/components/schemas/JsonElement"
               }
             ]
+          },
+          "acknowledged": {
+            "type": [
+              "null",
+              "array"
+            ],
+            "items": {
+              "type": "string",
+              "format": "uuid"
+            }
           }
         }
       },
@@ -67582,7 +67592,8 @@
       "ProposalDetail": {
         "required": [
           "proposal",
-          "canDecide"
+          "canDecide",
+          "overlaps"
         ],
         "type": "object",
         "properties": {
@@ -67601,6 +67612,12 @@
           },
           "canDecide": {
             "type": "boolean"
+          },
+          "overlaps": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ProposalOverlap"
+            }
           }
         }
       },
@@ -67620,6 +67637,45 @@
           "total": {
             "type": "integer",
             "format": "int32"
+          }
+        }
+      },
+      "ProposalOverlap": {
+        "required": [
+          "id",
+          "kind",
+          "status",
+          "createdByPersonId"
+        ],
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "kind": {
+            "type": "string"
+          },
+          "status": {
+            "type": "string"
+          },
+          "createdByPersonId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "decidedByPersonId": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "format": "uuid"
+          },
+          "decidedAt": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "format": "date-time"
           }
         }
       },

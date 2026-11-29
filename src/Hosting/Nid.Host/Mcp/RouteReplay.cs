@@ -93,7 +93,8 @@ public sealed class RouteReplay(EndpointDataSource endpoints, IHttpContextAccess
                 PathOf(action, FieldErrors.PathOf(e.TryGetProperty("pointer", out var pointer) ? pointer.GetString() : null)),
                 e.TryGetProperty("code", out var fieldCode) ? fieldCode.GetString() ?? code : code,
                 e.TryGetProperty("detail", out var detail) ? detail.GetString() ?? "" : ""))]);
-        return new Failure(code, title.Length > 0 ? title : $"Refused ({status}).", null);
+        title = title.Length > 0 ? title : $"Refused ({status}).";
+        return status == StatusCodes.Status409Conflict ? new ConflictFailure(title) { Code = code } : new Failure(code, title, null);
     }
 
     private sealed class HasBody : IHttpRequestBodyDetectionFeature

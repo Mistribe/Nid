@@ -61,7 +61,9 @@ public sealed record ProposalList(IReadOnlyList<ProposalView> Items, int Total) 
     public object WithReadableDocuments(IReadOnlySet<Guid> readable) => this with { Items = [.. Items.Select(p => p.Masked(readable))] };
 }
 
-public sealed record ProposalDetail(ProposalView Proposal, JsonElement? Preview, bool CanDecide) : IExposesItems, IExposesDocuments
+/// <summary><paramref name="Overlaps"/> (#855): for who can decide it, the other adults' proposals on the same resource.</summary>
+public sealed record ProposalDetail(ProposalView Proposal, JsonElement? Preview, bool CanDecide, IReadOnlyList<ProposalOverlap> Overlaps)
+    : IExposesItems, IExposesDocuments
 {
     public IEnumerable<ItemId> ExposedItems() => Proposal.TargetItemId is { } target ? [new ItemId(target)] : [];
 
@@ -99,7 +101,9 @@ public sealed record GetProposalQuery(Guid Id) : IQuery<ProposalDetail>, IPropos
     public AccessKind Access => AccessKind.Read;
 }
 
-public sealed record ApproveProposalCommand(Guid Id, uint Version, JsonElement? EditedPayload) : ICommand<ProposalView>, IBrowserOnly, IProposalScoped
+/// <summary><paramref name="Acknowledged"/> (#855): the approved overlaps the decider saw; one missing refuses the approval.</summary>
+public sealed record ApproveProposalCommand(Guid Id, uint Version, JsonElement? EditedPayload, IReadOnlyList<Guid>? Acknowledged = null)
+    : ICommand<ProposalView>, IBrowserOnly, IProposalScoped
 {
     Guid IProposalScoped.ProposalId => Id;
 
@@ -314,7 +318,7 @@ public sealed class ListProposalsHandler(IProposalStore store, IVisibleItems vis
 
 [RequestHandler<GetProposalQuery, ProposalDetail>]
 public sealed class GetProposalHandler(
-    IContextAccessor context, IAccessPolicy policy, IActorAccessor accessor, ProposalHandlers handlers, IItemRegistry items)
+    IContextAccessor context, IProposalStore store, IAccessPolicy policy, IActorAccessor accessor, ProposalHandlers handlers, IItemRegistry items)
     : IRequestHandler<GetProposalQuery, ProposalDetail>
 {
     public async ValueTask<Result<ProposalDetail>> HandleAsync(GetProposalQuery query, CancellationToken ct = default)
@@ -326,10 +330,21 @@ public sealed class GetProposalHandler(
         var handler = handlers.Find(proposal.Kind);
         if (handler is null || handler.PayloadVersion != proposal.PayloadVersion)
             return Result.Success(new ProposalDetail(ProposalView.From(proposal, names(proposal.Target), proposal.Status == ProposalStatus.Pending
-                ? [new ProposalWarning(ProposalCodes.PayloadVersionUnsupported, "error", "This proposal can only be rejected.")] : null), null, canDecide));
+                ? [new ProposalWarning(ProposalCodes.PayloadVersionUnsupported, "error", "This proposal can only be rejected.")] : null), null, canDecide, []));
         var preview = proposal.Status == ProposalStatus.Pending
             ? await handler.PreviewAsync(proposal.Target ?? default, proposal.EditedPayload ?? proposal.Payload, ct) : (JsonElement?)null;
-        return Result.Success(new ProposalDetail(ProposalView.From(proposal, names(proposal.Target)), preview, canDecide));
+        var overlaps = canDecide ? await OverlapsAsync(handler, proposal, me, ct) : [];
+        return Result.Success(new ProposalDetail(ProposalView.From(proposal, names(proposal.Target)), preview, canDecide, overlaps));
+    }
+
+    /// <summary>Without a target no item rights cover the resource: its overlaps show only to who could still apply the proposal.</summary>
+    private async Task<IReadOnlyList<ProposalOverlap>> OverlapsAsync(IProposalHandler handler, StoredProposal proposal, PersonId me, CancellationToken ct)
+    {
+        var overlaps = await store.OverlapsAsync(proposal, me, ct);
+        return overlaps.Count == 0 || proposal.Target is not null
+               || (await handler.ValidateAsync(default, proposal.EditedPayload ?? proposal.Payload, edited: false, ct)).IsSuccess
+            ? overlaps
+            : [];
     }
 }
 
@@ -363,11 +378,17 @@ public sealed partial class ApproveProposalHandler(
         try
         {
             await using var transaction = await unitOfWork.BeginAsync(ct);
+            await store.LockResourceAsync(proposal, ct);
             var check = command.EditedPayload is not null && handler.RefuseEdit(proposal.Payload, payload) is { } notEditable
                 ? Result.Failure<ProposalCheck>(notEditable)
                 : await handler.ValidateAsync(proposal.Target ?? default, payload, edited: command.EditedPayload is not null, ct);
             if (check.TryGetValue(out var valid))
             {
+                // #855: after the validation, which refuses who lost the resource's rights without telling what happened to it.
+                var seen = command.Acknowledged ?? [];
+                if ((await store.OverlapsAsync(proposal, me, ct)).Any(o => o.DecidedAt is not null && !seen.Contains(o.Id)))
+                    return Result.Failure<ProposalView>(new ConflictFailure(
+                        "Another adult's proposal on this resource was approved since: reload it, then confirm.") { Code = ProposalCodes.Overlap });
                 // Applied and kept normalized, as a submission is.
                 // A payload that now matches what Nid expects (« conforme ») has nothing to apply: approved, nothing written.
                 // #23: an item delete applied here supersedes the item's other pending proposals, not this one (approving.Id, set above).
