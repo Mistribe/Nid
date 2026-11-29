@@ -24,6 +24,7 @@ using Nid.Investments.Contracts;
 using Nid.Investments.Infrastructure.Persistence;
 using Nid.Platform;
 using Nid.Platform.Contracts;
+using Nid.Platform.Import;
 using Nid.Platform.Infrastructure.Persistence;
 using UnambitiousFx.Myelin;
 using Nid.RealEstate.Contracts;
@@ -127,6 +128,9 @@ var smtpOptions = demo.Enabled ? new SmtpOptions() : builder.Configuration.GetSe
 smtpOptions.Validate(builder.Configuration["Auth:PublicUrl"]);
 builder.Services.AddNidEmail(smtpOptions, builder.Configuration["Auth:PublicUrl"] ?? "");
 builder.Services.AddNid(connectionString);
+// The only imports a demo runs are its own, on start (visitors' are refused): they get longer than a request.
+if (demo.Enabled)
+    builder.Services.AddSingleton(new ImportOptions { OperationTimeout = DemoHousehold.LoadTimeout });
 builder.Services.AddNidOpenApi();
 if (!generatingOpenApi && !adminMode && builder.Configuration.GetValue("Jobs:Enabled", true))
 {
