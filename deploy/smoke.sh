@@ -61,7 +61,7 @@ echo "ok: nid runs with a read-only root, no capability and user 1654"
 [ "$(curl -sk -o /dev/null -w '%{content_type}' "$URL/mcp")" != "text/html; charset=utf-8" ]
 echo "ok: a missing asset is a 404 and /mcp is not the SPA"
 
-# #476: a model worker next to Nid for the « Réglages › IA » journey, which pairs it with the code and fingerprint of its console
+# #476: a model worker next to Nid for the « Administration › IA » journey, which pairs it with the code and fingerprint of its console
 # (« Pairing code: ABCD-EFGH  Key fingerprint: <hex> »). #528: with the scripted engine of compose.local.yaml, for the assistant.
 # #603: behind local/compose.worker-gate.yaml's gate, the worker has no route to nid.
 "${COMPOSE[@]}" --profile worker up -d --build --wait --wait-timeout 300 worker engine worker-gate

@@ -143,7 +143,7 @@ services:
     deploy: { resources: { limits: { cpus: "0.5", memory: 256m } } }
 
   # A model worker next to Nid (docs/ai/README.md §3), with --profile worker. Nid calls it, never the reverse: it publishes no
-  # port, has no way out and holds nothing that opens Nid. Pair it once in Nid (Settings > AI) with the code of
+  # port, has no way out and holds nothing that opens Nid. Pair it once in Nid (Administration > AI > Workers) with the code of
   #   docker compose exec worker dotnet Nid.Ai.Worker.dll pairing-code
   # and the address https://worker:8443, placement local. Its keys stay on worker-data.
   worker:
