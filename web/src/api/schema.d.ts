@@ -40255,6 +40255,9 @@ export interface components {
             /** @default false */
             valueStale: boolean;
             mileageReadings?: null | components["schemas"]["MileageReadingView"][];
+            nextInspection?: null | components["schemas"]["NextInspectionView"];
+            /** Format: date */
+            nextServiceOn?: null | string;
         };
         AssistantEnabledBody: {
             enabled?: null | boolean;
@@ -41577,6 +41580,8 @@ export interface components {
             visibility?: null | string;
             owners?: null | components["schemas"]["OwnerBody"][];
             shareLevel?: null | string;
+            nextInspectionOn?: null | string;
+            nextServiceOn?: null | string;
         };
         CreateChildcareBody: {
             name?: null | string;
@@ -42077,6 +42082,8 @@ export interface components {
             depreciationRate?: null | number;
             /** Format: uint32 */
             version?: null | number;
+            nextInspectionOn?: null | string;
+            nextServiceOn?: null | string;
         };
         EditChildcareBody: {
             name?: null | string;
@@ -44720,6 +44727,14 @@ export interface components {
             preset: string;
             /** Format: int32 */
             expiresInDays?: null | number;
+        };
+        NextInspectionView: {
+            /** Format: date */
+            on: string;
+            basis: string;
+            overdue: boolean;
+            /** Format: date */
+            suggestedOn?: null | string;
         };
         NidKeyRotation: {
             fingerprint: string;

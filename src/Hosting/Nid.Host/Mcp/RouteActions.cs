@@ -121,16 +121,16 @@ public static class RouteActions
         new("create_asset", "POST", "/api/v1/assets/", typeof(Nid.Host.Api.AssetEndpoints.CreateAssetBody),
             "Create an asset (vehicle, precious_metal, art, collectible, other). A value is required: purchasePrice with purchasedOn, "
             + "or currentValue; invent nothing, leave out what the household did not state. A leased vehicle (LOA, LLD) is a contract, not an asset: "
-            + "propose a subscription instead. Vehicle-only fields: registeredOn, mileageKm with mileageOn, fiscalHp, energy, depreciationRate (the yearly loss of value in %, above 0 and below 100; the value is then estimated from the latest valuation or the price) ("
+            + "propose a subscription instead. Vehicle-only fields: registeredOn, mileageKm with mileageOn, fiscalHp, energy, depreciationRate (the yearly loss of value in %, above 0 and below 100; the value is then estimated from the latest valuation or the price), nextInspectionOn and nextServiceOn (dates the household gave; leave nextInspectionOn out to keep the suggested one, from the registration or the last inspection cost) ("
             + string.Join(", ", Nid.Assets.Contracts.AssetEnergies.All) + "). " + Owners + Amounts),
         new("update_asset", "PUT", "/api/v1/assets/{id:guid}", typeof(Nid.Host.Api.AssetEndpoints.EditAssetBody),
             "Edit an asset: every field is replaced, so send them all. A leased vehicle (LOA, LLD) is not an asset: it belongs in a subscription. "
-            + "Vehicle-only fields (vehicle kind only): registeredOn, mileageKm with mileageOn, fiscalHp, energy, depreciationRate (the yearly loss of value in %, above 0 and below 100; the value is then estimated from the latest valuation or the price) ("
+            + "Vehicle-only fields (vehicle kind only): registeredOn, mileageKm with mileageOn, fiscalHp, energy, depreciationRate (the yearly loss of value in %, above 0 and below 100; the value is then estimated from the latest valuation or the price), nextInspectionOn and nextServiceOn (dates the household gave; leave nextInspectionOn out to keep the suggested one, from the registration or the last inspection cost) ("
             + string.Join(", ", Nid.Assets.Contracts.AssetEnergies.All) + "). " + Ids + Versioned + Amounts, Destructive: true),
         new("add_asset_valuation", "POST", "/api/v1/assets/{id:guid}/valuations", typeof(Nid.Host.Api.AssetEndpoints.AssetValuationBody),
             "Record an asset's estimated value on a date. " + Ids + Amounts),
         new("add_asset_cost", "POST", "/api/v1/assets/{id:guid}/costs", typeof(Nid.Host.Api.AssetEndpoints.AssetCostBody),
-            "Record a running cost of a vehicle (a service, a repair, tyres, fuel or charging), an expense dated today or before, category one of "
+            "Record a running cost of a vehicle (a service, a technical inspection, a repair, tyres, fuel or charging), an expense dated today or before, category one of "
             + string.Join(", ", Nid.Assets.Contracts.AssetCostCategories.All) + ". Only a vehicle takes costs. documentId (list_documents) is its invoice. "
             + "Check list_asset_costs first: invent nothing, record each cost once. " + Ids + Amounts),
         new("correct_asset_cost", "PUT", "/api/v1/assets/{id:guid}/costs/{flowId:guid}", typeof(Nid.Host.Api.AssetEndpoints.AssetCostBody),

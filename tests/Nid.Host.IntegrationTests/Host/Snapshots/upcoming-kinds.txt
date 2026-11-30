@@ -1,3 +1,39 @@
+assets.vehicle_inspection — milestone, milestone: True
+  (none) | Contrôle technique · Maison | Contrôle technique · Alice
+  Phase 2 | Contrôle technique · Maison | Contrôle technique · Alice
+  household | Contrôle technique · Maison | Contrôle technique · Foyer (plafonds mutualisés)
+  department_unknown | Contrôle technique · Maison | Contrôle technique · Date la plus tôt : renseignez le département dans le profil fiscal
+  life_insurance_8y | Contrôle technique · Maison | Contrôle technique · Alice
+  pea_5y | Contrôle technique · Maison | Contrôle technique · Alice
+  per_retirement | Contrôle technique · Maison | Contrôle technique · Alice
+  works | Contrôle technique · Maison | Contrôle technique · Alice
+  construction_works | Contrôle technique · Maison | Contrôle technique · Alice
+  property_tax | Contrôle technique · Maison | Contrôle technique · Alice
+  condo_fees | Contrôle technique · Maison | Contrôle technique · Alice
+  insurance | Contrôle technique · Maison | Contrôle technique · Alice
+  energy | Contrôle technique · Maison | Contrôle technique · Alice
+  maintenance | Contrôle technique · Maison | Contrôle technique · Alice
+  management_fees | Contrôle technique · Maison | Contrôle technique · Alice
+  other | Contrôle technique · Maison | Contrôle technique · Alice
+  unknown | Contrôle technique · Maison | Contrôle technique · Alice
+assets.vehicle_service — milestone, milestone: True
+  (none) | Entretien du véhicule · Maison | Entretien du véhicule · Alice
+  Phase 2 | Entretien du véhicule · Maison | Entretien du véhicule · Alice
+  household | Entretien du véhicule · Maison | Entretien du véhicule · Foyer (plafonds mutualisés)
+  department_unknown | Entretien du véhicule · Maison | Entretien du véhicule · Date la plus tôt : renseignez le département dans le profil fiscal
+  life_insurance_8y | Entretien du véhicule · Maison | Entretien du véhicule · Alice
+  pea_5y | Entretien du véhicule · Maison | Entretien du véhicule · Alice
+  per_retirement | Entretien du véhicule · Maison | Entretien du véhicule · Alice
+  works | Entretien du véhicule · Maison | Entretien du véhicule · Alice
+  construction_works | Entretien du véhicule · Maison | Entretien du véhicule · Alice
+  property_tax | Entretien du véhicule · Maison | Entretien du véhicule · Alice
+  condo_fees | Entretien du véhicule · Maison | Entretien du véhicule · Alice
+  insurance | Entretien du véhicule · Maison | Entretien du véhicule · Alice
+  energy | Entretien du véhicule · Maison | Entretien du véhicule · Alice
+  maintenance | Entretien du véhicule · Maison | Entretien du véhicule · Alice
+  management_fees | Entretien du véhicule · Maison | Entretien du véhicule · Alice
+  other | Entretien du véhicule · Maison | Entretien du véhicule · Alice
+  unknown | Entretien du véhicule · Maison | Entretien du véhicule · Alice
 income.gap_soon — milestone, milestone: True
   (none) |  | 
   Phase 2 |  | 

@@ -10,7 +10,7 @@ type Body = Record<string, unknown>;
 const CALENDAR = '*/api/v1/core/me/calendar';
 const ID = '0192f0a0-0000-7000-8000-0000000000c1';
 const URL = 'https://nid.example/api/v1/calendar/nid_cal_abcdefgh_secret.ics';
-const ALL = ['subscriptions', 'loans', 'properties', 'investments', 'income', 'tax'];
+const ALL = ['subscriptions', 'loans', 'properties', 'assets', 'investments', 'income', 'tax'];
 
 const feed = (over: Body = {}) => ({
   token: {
@@ -84,9 +84,9 @@ describe('the calendar settings page', () => {
     const { user } = await renderApp('/settings/calendar');
 
     const modules = await screen.findByRole('group', { name: 'Échéances à inclure' });
-    for (const name of ['Abonnements', 'Crédits', 'Biens', 'Comptes et placements', 'Revenus', 'Impôts'])
+    for (const name of ['Abonnements', 'Crédits', 'Biens', 'Autres biens', 'Comptes et placements', 'Revenus', 'Impôts'])
       expect(within(modules).getByRole('checkbox', { name })).toBeChecked();
-    for (const name of ['Abonnements', 'Crédits', 'Biens', 'Comptes et placements', 'Revenus', 'Impôts'])
+    for (const name of ['Abonnements', 'Crédits', 'Biens', 'Autres biens', 'Comptes et placements', 'Revenus', 'Impôts'])
       await user.click(within(modules).getByRole('checkbox', { name }));
     expect(screen.getByText('Cochez au moins un module.')).toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'Enregistrer' })).toBeDisabled();

@@ -43404,6 +43404,23 @@
             "items": {
               "$ref": "#/components/schemas/MileageReadingView"
             }
+          },
+          "nextInspection": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/NextInspectionView"
+              }
+            ]
+          },
+          "nextServiceOn": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "format": "date"
           }
         }
       },
@@ -48808,6 +48825,18 @@
               "null",
               "string"
             ]
+          },
+          "nextInspectionOn": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "nextServiceOn": {
+            "type": [
+              "null",
+              "string"
+            ]
           }
         }
       },
@@ -51007,6 +51036,18 @@
               "integer"
             ],
             "format": "uint32"
+          },
+          "nextInspectionOn": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "nextServiceOn": {
+            "type": [
+              "null",
+              "string"
+            ]
           }
         }
       },
@@ -62698,6 +62739,33 @@
               "integer"
             ],
             "format": "int32"
+          }
+        }
+      },
+      "NextInspectionView": {
+        "required": [
+          "on",
+          "basis",
+          "overdue"
+        ],
+        "type": "object",
+        "properties": {
+          "on": {
+            "type": "string",
+            "format": "date"
+          },
+          "basis": {
+            "type": "string"
+          },
+          "overdue": {
+            "type": "boolean"
+          },
+          "suggestedOn": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "format": "date"
           }
         }
       },

@@ -253,6 +253,8 @@ public sealed partial class AssetsImportSection(
                 FiscalHp = d.FiscalHp,
                 Energy = d.Energy,
                 DepreciationRate = d.DepreciationRate,
+                NextInspectionOn = d.NextInspectionOn is { } inspection ? LocalDatePattern.Iso.Format(inspection) : null,
+                NextServiceOn = d.NextServiceOn is { } service ? LocalDatePattern.Iso.Format(service) : null,
                 Visibility = head.Visibility == Visibility.Private ? "private" : "shared",
                 ShareLevel = ImportSectionKit.ShareLevelText(head),
                 Ownership = head.Owners
@@ -324,8 +326,10 @@ public sealed partial class AssetsImportSection(
 
         var registeredOn = OptionalDate(r.RegisteredOn, path + ".registered_on", issues, ref ok);
         var mileageOn = OptionalDate(r.MileageOn, path + ".mileage_on", issues, ref ok);
+        var nextInspectionOn = OptionalDate(r.NextInspectionOn, path + ".next_inspection_on", issues, ref ok);
+        var nextServiceOn = OptionalDate(r.NextServiceOn, path + ".next_service_on", issues, ref ok);
         var details = new AssetDetails(r.Kind, r.PurchasePrice, purchasedOn, r.Note, r.WeightGrams, r.Fineness,
-            registeredOn, r.MileageKm, mileageOn, r.FiscalHp, r.Energy, r.DepreciationRate);
+            registeredOn, r.MileageKm, mileageOn, r.FiscalHp, r.Energy, r.DepreciationRate, nextInspectionOn, nextServiceOn);
         var failure = AssetCheck.Name(r.Name, r.Note) ?? AssetRules.Check(details, today);
         if (failure is not null)
         {

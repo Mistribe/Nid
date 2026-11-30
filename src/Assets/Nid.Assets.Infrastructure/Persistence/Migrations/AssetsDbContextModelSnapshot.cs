@@ -17,7 +17,7 @@ partial class AssetsDbContextModelSnapshot : ModelSnapshot
     // If you encounter a merge conflict in the line below, it means you need to
     // discard one of the migration branches and recreate its migrations on top of
     // the other branch. See https://aka.ms/efcore-docs-migrations-conflicts for more info.
-    public override string LastMigrationId => "20261127095353_MileageReadings";
+    public override string LastMigrationId => "20261130162818_VehicleDueDates";
 
     protected override void BuildModel(ModelBuilder modelBuilder)
     {
@@ -76,6 +76,14 @@ partial class AssetsDbContextModelSnapshot : ModelSnapshot
                     .HasColumnType("date")
                     .HasColumnName("mileage_on");
 
+                b.Property<LocalDate?>("NextInspectionOn")
+                    .HasColumnType("date")
+                    .HasColumnName("next_inspection_on");
+
+                b.Property<LocalDate?>("NextServiceOn")
+                    .HasColumnType("date")
+                    .HasColumnName("next_service_on");
+
                 b.Property<string>("Note")
                     .HasColumnType("text")
                     .HasColumnName("note");
@@ -125,7 +133,7 @@ partial class AssetsDbContextModelSnapshot : ModelSnapshot
 
                         t.HasCheckConstraint("ck_asset_purchase", "(purchase_price is null) = (purchased_on is null)");
 
-                        t.HasCheckConstraint("ck_asset_vehicle", "kind = 'vehicle' or (registered_on is null and mileage_km is null and mileage_on is null and fiscal_hp is null and energy is null and depreciation_rate is null)");
+                        t.HasCheckConstraint("ck_asset_vehicle", "kind = 'vehicle' or (registered_on is null and mileage_km is null and mileage_on is null and fiscal_hp is null and energy is null and depreciation_rate is null and next_inspection_on is null and next_service_on is null)");
                     });
             });
 

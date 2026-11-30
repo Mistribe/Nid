@@ -29,12 +29,14 @@ public static class AssetEnergies
 public static class AssetCostCategories
 {
     public const string Service = "service";
+    /// <summary>#651: a technical inspection; the latest one dates the next (<c>VehicleInspection</c>).</summary>
+    public const string Inspection = "inspection";
     public const string Repair = "repair";
     public const string Tyres = "tyres";
     /// <summary>#650: fuel or charging, attached line by line so each vehicle gets its own.</summary>
     public const string Fuel = "fuel";
     public const string Other = "other";
-    public static readonly IReadOnlyList<string> All = [Service, Repair, Tyres, Fuel, Other];
+    public static readonly IReadOnlyList<string> All = [Service, Inspection, Repair, Tyres, Fuel, Other];
 }
 
 /// <summary>A vehicle a person may record a cost on.</summary>

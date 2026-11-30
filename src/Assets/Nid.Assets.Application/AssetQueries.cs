@@ -108,11 +108,12 @@ public sealed class GetAssetHandler(
         var today = await calendar.TodayAsync(ct);
         // #188: the readable loans financing it, with their balances today.
         var loans = await itemLoans.BalancesAsync(actor.Current!.PersonId!.Value, VisibilityScope.Me, [query.ItemId], today, ct);
-        var hasCosts = found.Asset.Details.Kind != AssetKinds.Vehicle
-            && await flows.ListAsync(query.ItemId, AssetCheck.Everything, new HashSet<FlowKind> { FlowKind.Expense }, ct) is { } costs && costs.TryGetValue(out var held) && held!.Count > 0;
-        IReadOnlyList<MileageReading> readings = found.Asset.Details.Kind == AssetKinds.Vehicle ? await assets.ReadingsAsync(query.ItemId, ct) : [];
-        return Result.Success(AssetViews.Detail(found.Item, found.Asset, list!, today, canWrite, linked.GetValueOrDefault(query.ItemId) ?? [], hasCosts,
-            loans.GetValueOrDefault(query.ItemId) ?? [], readings));
+        var vehicle = found.Asset.Details.Kind == AssetKinds.Vehicle;
+        IReadOnlyList<Flow> costs = await flows.ListAsync(query.ItemId, AssetCheck.Everything, new HashSet<FlowKind> { FlowKind.Expense }, ct) is { } read
+            && read.TryGetValue(out var held) ? held! : [];
+        IReadOnlyList<MileageReading> readings = vehicle ? await assets.ReadingsAsync(query.ItemId, ct) : [];
+        return Result.Success(AssetViews.Detail(found.Item, found.Asset, list!, today, canWrite, linked.GetValueOrDefault(query.ItemId) ?? [],
+            !vehicle && costs.Count > 0, loans.GetValueOrDefault(query.ItemId) ?? [], readings, vehicle ? AssetViews.LastInspection(costs) : null));
     }
 }
 

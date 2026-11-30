@@ -26,7 +26,7 @@ export const ASSET_OWNERSHIP_COST = '/api/v1/assets/{id}/ownership-cost' as cons
 export const ASSET_MILEAGE_READING = '/api/v1/assets/{id}/mileage-readings/{on}' as const;
 
 /** The categories of a vehicle's running cost, in the order the form offers them. */
-export const ASSET_COST_CATEGORIES = ['service', 'repair', 'tyres', 'fuel', 'other'] as const;
+export const ASSET_COST_CATEGORIES = ['service', 'inspection', 'repair', 'tyres', 'fuel', 'other'] as const;
 
 /** The kinds of an asset, in the order the form offers them. */
 export const ASSET_ENERGIES = ['petrol', 'diesel', 'hybrid', 'plug_in_hybrid', 'electric', 'lpg', 'other'] as const;

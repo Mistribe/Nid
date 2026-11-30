@@ -38,6 +38,11 @@ public sealed record AssetImportRecord
     [JsonNumberHandling(JsonNumberHandling.AllowReadingFromString | JsonNumberHandling.WriteAsString)]
     public decimal? DepreciationRate { get; init; }
 
+    /// <summary>#651: the household's date of the next technical inspection (none: the suggested one) and of the next service.</summary>
+    public string? NextInspectionOn { get; init; }
+
+    public string? NextServiceOn { get; init; }
+
     public string Visibility { get; set; } = "shared";
 
     /// <summary><c>view</c> when omitted, <c>edit</c> lets every adult write the shared item.</summary>

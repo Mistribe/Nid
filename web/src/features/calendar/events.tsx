@@ -1,6 +1,6 @@
 import type { LinkProps } from '@tanstack/react-router';
 import type { TFunction } from 'i18next';
-import { Building2, CalendarClock, CalendarX, FileText, Flag, Gift, Hourglass, KeyRound, Landmark, Milestone, Percent, PiggyBank, RefreshCw, Receipt, Scale, TimerOff, TrendingUp, Wallet, type LucideIcon } from 'lucide-react';
+import { Building2, CalendarClock, CalendarX, ClipboardCheck, FileText, Flag, Gift, Hourglass, KeyRound, Landmark, Milestone, Percent, PiggyBank, RefreshCw, Receipt, Scale, TimerOff, TrendingUp, Wallet, Wrench, type LucideIcon } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 import type { DashboardEvent } from '@/api/dashboard';
 import { itemRoute } from '@/components/ItemLink';
@@ -36,6 +36,8 @@ export function EventText({ e }: { e: DashboardEvent }) {
     case `${TAX}.new_rate`: return <>{t('dashboard.upcoming.tax_new_rate')}</>;
     case `${TAX}.balance_due`: return <>{t('dashboard.upcoming.tax_balance_due')}</>;
     case 'realestate.property_tax_due': return <>{t('dashboard.upcoming.property_tax_due')}</>;
+    case 'assets.vehicle_inspection': return <>{t('dashboard.upcoming.vehicle_inspection')}</>;
+    case 'assets.vehicle_service': return <>{t('dashboard.upcoming.vehicle_service')}</>;
     default: return null;
   }
 }
@@ -46,6 +48,7 @@ const ICON: Record<string, LucideIcon> = {
   'realestate.loan_end': Flag, 'realestate.valuation_due': Scale, 'realestate.property_cost_due': Receipt, 'realestate.tenancy_end': KeyRound, 'investments.holding_maturity': Hourglass, 'investments.holding_entitlement': Building2,
   [`${TAX}.per_deadline`]: PiggyBank, [`${TAX}.per_ceiling_expiring`]: TimerOff, 'investments.tax_milestone': Milestone,
   [`${TAX}.filing_deadline`]: FileText, [`${TAX}.new_rate`]: Percent, [`${TAX}.balance_due`]: Landmark, 'realestate.property_tax_due': Receipt,
+  'assets.vehicle_inspection': ClipboardCheck, 'assets.vehicle_service': Wrench,
 };
 
 export const eventIcon = (e: DashboardEvent): LucideIcon => ICON[e.kind] ?? CalendarClock;
