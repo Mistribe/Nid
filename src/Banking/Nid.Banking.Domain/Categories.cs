@@ -85,6 +85,9 @@ public static class CategoryPrecedence
 /// <summary>The category a link gives its line (spec §Category).</summary>
 public static class LinkCategory
 {
+    /// <summary>No catalog label: what a subscription whose insurance details say it covers health gives first.</summary>
+    public const string HealthInsurance = "health-insurance";
+
     /// <summary>Subscription catalog label key to category key; the first known label of a subscription wins.</summary>
     public static IReadOnlyDictionary<string, string> SubscriptionLabels { get; } = new Dictionary<string, string>
     {
@@ -95,7 +98,7 @@ public static class LinkCategory
         ["hosting"] = "leisure.subscriptions",
         ["telecom"] = "home.telecom", ["internet"] = "home.telecom", ["mobile"] = "home.telecom",
         ["utilities"] = "home.utilities", ["energy"] = "home.utilities",
-        ["insurance"] = "insurance",
+        ["insurance"] = "insurance", [HealthInsurance] = "health.insurance",
         ["fitness"] = "leisure.sport", ["sport"] = "leisure.sport",
         ["news"] = "leisure.culture", ["education"] = "leisure.culture",
         ["transport"] = "transport.public",
@@ -106,9 +109,20 @@ public static class LinkCategory
     private static string ForSubscription(IReadOnlyList<string> labels)
         => labels.Select(l => SubscriptionLabels.GetValueOrDefault(l)).FirstOrDefault(k => k is not null) ?? "leisure.subscriptions";
 
-    /// <summary>The category key a link gives its line; null when nothing maps (the line stays uncategorised).</summary>
+    private static string ForPropertyCost(string? category) => category switch
+    {
+        "insurance" => "insurance",
+        "property_tax" => "taxes",
+        _ => "home.utilities",
+    };
+
+    /// <summary>
+    /// The category key a link gives its line; null when nothing maps (the line stays uncategorised). <paramref name="costCategory"/>: the
+    /// planned cost's, for a property's.
+    /// </summary>
     public static string? KeyFor(
-        LinkOutcome outcome, string? charge, string? module, string? itemKind, bool credit, IReadOnlyList<string> subscriptionLabels)
+        LinkOutcome outcome, string? charge, string? module, string? itemKind, bool credit, IReadOnlyList<string> subscriptionLabels,
+        string? costCategory = null)
     {
         switch (outcome)
         {
@@ -118,8 +132,9 @@ public static class LinkCategory
         }
         return charge switch
         {
-            ChargeKinds.LoanInstalment or ChargeKinds.LoanInsurance => "home.rent_loan",
-            ChargeKinds.PropertyCost => "home.utilities",
+            ChargeKinds.LoanInstalment => "home.rent_loan",
+            ChargeKinds.LoanInsurance => "insurance",
+            ChargeKinds.PropertyCost => ForPropertyCost(costCategory),
             ChargeKinds.Rent => "income.rent",
             ChargeKinds.Childcare => "children.childcare",
             ChargeKinds.Subscription => ForSubscription(subscriptionLabels),

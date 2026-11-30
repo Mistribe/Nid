@@ -228,6 +228,69 @@ public class LinkCategoryTests(PostgresFixture fixture) : IClassFixture<Postgres
         Assert.Equal((Seed("food.groceries"), CategorySource.Hand), await CategoryAsync(app, older));
     }
 
+    [Theory]
+    [InlineData("car", "insurance")]
+    [InlineData("health", "health.insurance")]
+    public async Task A_subscription_with_insurance_details_is_an_insurance_whatever_its_provider_sells(string kind, string category)
+    {
+        var (app, account) = await StartAsync(fixture);
+        await using var _ = app;
+        var line = await AddAsync(app, account, "a", D(10, 5), -12.99m);
+        var policy = await MonthlyAsync(app);
+        await using (var subs = PostgresFixture.NewSubscriptionsContext(app.ConnectionString))
+        {
+            subs.Providers.Add(new ProviderRow
+            {
+                Key = "acme-cars", Origin = "catalog", Name = "Acme Cars", CatalogCommit = CatalogFixtures.PinnedCommit, LabelKeys = ["car"],
+            });
+            await subs.SaveChangesAsync(TestContext.Current.CancellationToken);
+        }
+        await app.LinkProviderAsync(policy, "acme-cars");
+        (await app.RawAsync(app.AdultA, HttpMethod.Put, $"/api/v1/subscriptions/{policy.Value}/insurance", new { kind, guarantees = Array.Empty<object>() }))
+            .EnsureSuccessStatusCode();
+
+        await LinkAsync(app, line, "subscriptions", policy.Value);
+
+        Assert.Equal((Seed(category), CategorySource.Link), await CategoryAsync(app, line));
+    }
+
+    [Theory]
+    [InlineData("insurance", "insurance")]
+    [InlineData("property_tax", "taxes")]
+    [InlineData("energy", "home.utilities")]
+    public async Task A_property_cost_gives_its_own_category_and_gives_it_back_when_a_choice_is_cleared(string cost, string category)
+    {
+        var (app, account) = await StartAsync(fixture);
+        await using var _ = app;
+        var property = await PropertyApi.NewPropertyAsync(app, PropertyApi.Home(app, visibility: "private"));
+        await LoanApi.CreatedAsync(await app.RawAsync(app.AdultA, HttpMethod.Post, $"{PropertyApi.Properties}/{property}/recurring-costs",
+            new { category = cost, amount = "30", every = new { count = 1, unit = "month" }, startsOn = "2026-01-05" }));
+        var line = await AddAsync(app, account, "a", D(10, 5), -30m, "PRLV SEPA ACME");
+
+        await LinkAsync(app, line, "realestate", property);
+        Assert.Equal((Seed(category), CategorySource.Link), await CategoryAsync(app, line));
+
+        // Cleared, the category comes back from the link alone, which keeps no charge kind.
+        (await app.RawAsync(app.AdultA, HttpMethod.Put, $"{BankingApi.Root}/transactions/{line}/category", new { categoryId = Seed("misc") })).EnsureSuccessStatusCode();
+        (await app.RawAsync(app.AdultA, HttpMethod.Delete, $"{BankingApi.Root}/transactions/{line}/category")).EnsureSuccessStatusCode();
+        Assert.Equal((Seed(category), CategorySource.Link), await CategoryAsync(app, line));
+    }
+
+    [Fact]
+    public async Task A_loan_insurance_paid_apart_gets_insurance()
+    {
+        var (app, account) = await StartAsync(fixture);
+        await using var _ = app;
+        var body = LoanApi.Short(app);
+        body["insurances"] = new[] { new { mode = "fixed_monthly", monthlyAmount = "30", startsOn = "2025-01-15", paidApart = true } };
+        var loan = await LoanApi.NewAsync(app, body);
+        var line = await AddAsync(app, account, "a", new(2025, 4, 15), -30m, "PRLV SEPA ASSUREUR");
+
+        (await PostAsync(app, line, "link", new { module = "realestate", itemId = loan, key = "insurance:2025-04-15" })).EnsureSuccessStatusCode();
+
+        Assert.Equal((Seed("insurance"), CategorySource.Link), await CategoryAsync(app, line));
+    }
+
     [Fact]
     public async Task A_rent_cash_in_gets_income_rent()
     {

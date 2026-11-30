@@ -14,6 +14,7 @@
     <ProjectReference Include="..\..\Goals\Nid.Goals.Contracts\Nid.Goals.Contracts.csproj" />
     <ProjectReference Include="..\..\Income\Nid.Income.Contracts\Nid.Income.Contracts.csproj" />
     <ProjectReference Include="..\..\Investments\Nid.Investments.Contracts\Nid.Investments.Contracts.csproj" />
+    <ProjectReference Include="..\..\RealEstate\Nid.RealEstate.Contracts\Nid.RealEstate.Contracts.csproj" />
     <ProjectReference Include="..\..\Subscriptions\Nid.Subscriptions.Contracts\Nid.Subscriptions.Contracts.csproj" />
     <PackageReference Include="UnambitiousFx.Synapse.Generator">
       <PrivateAssets>all</PrivateAssets>
