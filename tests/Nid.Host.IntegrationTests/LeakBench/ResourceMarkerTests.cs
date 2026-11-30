@@ -42,6 +42,7 @@ public class ResourceMarkerTests
         [(nameof(CompleteConnectionHandler), nameof(BankingAccess.AccountAsync))] = "the connection's only checking account a new card goes with",
         [("UnlinkTransactionHandler", nameof(BankingAccess.AccountAsync))] = "the link's counterpart account (D19), not the line's",
         [(nameof(ImportStatementHandler), nameof(BankingAccess.AccountAsync))] = "the account the file names, found by its IBAN",
+        [(nameof(MergeBankAccountHandler), nameof(BankingAccess.AccountAsync))] = "the account merged into (#873), not the one the request is scoped to",
         [(nameof(SyncAllHandler), nameof(BankingAccess.EnabledAsync))] = "the nightly job runs its retention with banking off too",
         [(nameof(UploadDocumentHandler), nameof(DocumentAccess.ReadAsync))] = "a copy found by its hash or its source reference",
         // Tax assessments spec §5: the declarants are checked first (« tax assessment » not found), so a document behavior before them would
