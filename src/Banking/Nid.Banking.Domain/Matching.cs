@@ -1,24 +1,29 @@
 using NodaTime;
+using NodaTime.Text;
 
 namespace Nid.Banking.Domain;
 
 /// <summary>A bank line as the matching rules read it: <see cref="Amount"/> signed (debit negative), <see cref="Stem"/> the label stem.</summary>
 public sealed record Line(Guid Id, Guid Account, LocalDate BookedOn, decimal Amount, string Currency, string Stem);
 
-/// <summary>An expected charge: <see cref="Amount"/> positive, <see cref="Credit"/> gives the direction.</summary>
-public sealed record Due(int Index, LocalDate DueOn, decimal Amount, bool Credit, string Currency, int ToleranceDays);
+/// <summary>
+/// An expected charge: <see cref="Amount"/> positive, <see cref="Credit"/> gives the direction, <see cref="Delay"/> the days the bank
+/// usually takes it after its date (<see cref="ChargeDelay"/>).
+/// </summary>
+public sealed record Due(int Index, LocalDate DueOn, decimal Amount, bool Credit, string Currency, int ToleranceDays, int Delay = 0);
 
 /// <summary>Spec §6.3: which expected charges a line may be.</summary>
 public static class ChargeMatch
 {
     public const decimal ForeignTolerance = 0.03m;
 
-    private static int Gap(Line line, Due charge) => Math.Abs(Period.Between(charge.DueOn, line.BookedOn, PeriodUnits.Days).Days);
+    /// <summary>The days between the line and the day the bank usually takes the charge.</summary>
+    public static int Gap(Line line, Due charge) => Math.Abs(Period.DaysBetween(charge.DueOn.PlusDays(charge.Delay), line.BookedOn));
 
-    /// <summary>Indexes of the charges of the line's direction within tolerance, nearest date first.</summary>
+    /// <summary>Indexes of the charges of the line's direction within tolerance of their date or of their usual day, nearest usual day first.</summary>
     public static IReadOnlyList<int> Near(Line line, IReadOnlyList<Due> charges)
         => charges
-            .Where(c => c.Credit == line.Amount > 0 && Gap(line, c) <= c.ToleranceDays)
+            .Where(c => c.Credit == line.Amount > 0 && Math.Min(Gap(line, c), Gap(line, c with { Delay = 0 })) <= c.ToleranceDays)
             .OrderBy(c => Gap(line, c)).ThenBy(c => c.Index)
             .Select(c => c.Index)
             .ToList();
@@ -79,6 +84,30 @@ public static class ChargeFamily
         => key is not null && Of(key) is var family && family.StartsWith("cost:", StringComparison.Ordinal) && Guid.TryParse(family["cost:".Length..], out var cost)
             ? cost
             : null;
+}
+
+/// <summary>The days the bank usually takes a charge after its date, learnt from the lines already linked to it.</summary>
+public static class ChargeDelay
+{
+    public const int Links = 6;
+
+    /// <summary>
+    /// The median of the last <see cref="Links"/> lines linked to a charge of <paramref name="family"/>, 0 when none. A key without a day
+    /// (a rent's month, a pack) tells nothing.
+    /// </summary>
+    public static int Usual(string family, IEnumerable<(string? Key, LocalDate BookedOn)> links)
+    {
+        var delays = links
+            .Where(l => l.Key is not null && ChargeFamily.Of(l.Key) == family)
+            .Select(l => (Due: LocalDatePattern.Iso.Parse(l.Key![(l.Key!.LastIndexOf(':') + 1)..]), l.BookedOn))
+            .Where(l => l.Due.Success)
+            .OrderByDescending(l => l.BookedOn)
+            .Take(Links)
+            .Select(l => Period.DaysBetween(l.Due.Value, l.BookedOn))
+            .Order()
+            .ToList();
+        return delays.Count == 0 ? 0 : delays[(delays.Count - 1) / 2];
+    }
 }
 
 /// <summary>Spec §6.3 step 1: a debit and a credit on two accounts are one transfer.</summary>

@@ -339,6 +339,44 @@ public class ReconciliationTests(PostgresFixture fixture) : IClassFixture<Postgr
     }
 
     [Fact]
+    public async Task A_rule_follows_the_day_the_bank_usually_takes_the_charge()
+    {
+        await using var app = await StartAsync(fixture);
+        var courant = await CourantAsync(app);
+        var netflix = await MonthlyAsync(app); // due the 5th, taken the 18th
+        var first = await AddAsync(app, courant, "a", D(7, 18), -12.99m);
+        var second = await AddAsync(app, courant, "b", D(8, 20), -12.99m);
+        var far = await AddAsync(app, courant, "c", D(9, 28), -12.99m);
+
+        // A person's link that names no charge takes the nearest of its amount; its rule then follows its delay.
+        Assert.Equal(HttpStatusCode.OK, (await app.RawAsync(app.AdultA, HttpMethod.Post, $"{BankingApi.Root}/transactions/{first}/link",
+            new { module = "subscriptions", itemId = netflix.Value })).StatusCode);
+
+        Assert.Equal("2026-07-05", (await LinkOfAsync(app, first))!.TargetKey);
+        Assert.Equal(("2026-08-05", LinkOutcome.AsExpected), ((await LinkOfAsync(app, second))!.TargetKey, (await LinkOfAsync(app, second))!.Outcome));
+        Assert.Null(await LinkOfAsync(app, far));
+    }
+
+    [Fact]
+    public async Task A_link_naming_no_charge_takes_none_far_from_its_date_of_another_amount_or_already_paid()
+    {
+        await using var app = await StartAsync(fixture);
+        var courant = await CourantAsync(app);
+        var netflix = await MonthlyAsync(app);
+        async Task<string?> KeyAsync(string reference, LocalDate on, decimal amount, string label)
+        {
+            var line = await AddAsync(app, courant, reference, on, amount, label);
+            Assert.Equal(HttpStatusCode.OK, (await app.RawAsync(app.AdultA, HttpMethod.Post, $"{BankingApi.Root}/transactions/{line}/link",
+                new { module = "subscriptions", itemId = netflix.Value })).StatusCode);
+            return (await LinkOfAsync(app, line))!.TargetKey;
+        }
+
+        Assert.Null(await KeyAsync("a", D(7, 15), -20m, "PRLV SEPA ACME ONE"));
+        Assert.Equal("2026-07-05", await KeyAsync("b", D(7, 5), -12.99m, "PRLV SEPA ACME TWO"));
+        Assert.Null(await KeyAsync("c", D(7, 15), -12.99m, "PRLV SEPA ACME THREE"));
+    }
+
+    [Fact]
     public async Task A_rule_leaves_an_intermediary_s_purchase_unlinked()
     {
         // #863: the label has carried two amounts within the tolerance of one charge.

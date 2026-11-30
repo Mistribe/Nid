@@ -25,6 +25,34 @@ public class ChargeMatchTests
     public void A_charge_outside_tolerance_is_not_near()
         => Assert.Empty(ChargeMatch.Near(L(D(3, 11), -12.99m), [C(0, D(3, 5), 12.99m)]));
 
+    [Theory]
+    [InlineData(6, true)] // due the 1st, usually taken the 5th
+    [InlineData(10, true)]
+    [InlineData(11, false)]
+    [InlineData(-3, true)] // still near its own date
+    public void A_charge_is_near_its_usual_day_too(int late, bool expected)
+        => Assert.Equal(expected, ChargeMatch.Near(L(D(3, 1).PlusDays(late - 1), -20m), [C(0, D(3, 1), 20m) with { Delay = 4 }]).Count == 1);
+
+    [Fact]
+    public void The_nearest_usual_day_wins_over_the_nearest_date()
+        => Assert.Equal([0, 1], ChargeMatch.Near(L(D(3, 28), -20m), [C(0, D(3, 1), 20m) with { Delay = 27 }, C(1, D(4, 1), 20m) with { Delay = 27 }]));
+
+    [Fact]
+    public void The_usual_delay_is_the_median_of_the_last_links()
+    {
+        (string?, LocalDate)[] links =
+        [
+            ("2026-01-01", D(1, 31)), // the seventh last: out
+            ("2026-02-01", D(2, 5)), ("2026-03-01", D(3, 5)), ("2026-04-01", D(4, 7)), ("2026-05-01", D(5, 5)), ("2026-06-01", D(6, 6)), ("2026-07-01", D(7, 20)),
+            ("insurance:2026-07-01", D(7, 1)), ("purchase:0a1b", D(7, 2)), ("rent:2026-07", D(7, 9)), (null, D(7, 3)),
+        ];
+        Assert.Equal(4, ChargeDelay.Usual("", links));
+        Assert.Equal(0, ChargeDelay.Usual("insurance", links));
+        Assert.Equal(0, ChargeDelay.Usual("rent", links));
+        Assert.Equal(-2, ChargeDelay.Usual("cost:0a1b", [("cost:0a1b:2026-03-05", D(3, 3))]));
+        Assert.Equal(0, ChargeDelay.Usual("", []));
+    }
+
     [Fact]
     public void A_credit_never_matches_a_debit_charge()
         => Assert.Empty(ChargeMatch.Near(L(D(3, 5), 12.99m), [C(0, D(3, 5), 12.99m)]));
