@@ -396,7 +396,7 @@ public sealed partial class ApproveProposalHandler(
             // Rolled back (the scope was disposed on the way out): the type only, the text may carry internals; the 500 stays.
             try
             {
-                await WarnAsync(proposal.Id, e.GetType().Name, "The application threw.", ct);
+                await WarnAsync(proposal, e.GetType().Name, "The application threw.", ct);
             }
             catch (Exception warnFailed) when (warnFailed is not OperationCanceledException)
             {
@@ -407,12 +407,16 @@ public sealed partial class ApproveProposalHandler(
         }
 
         // Rolled back above (the scope was disposed without a commit): the warning is the only trace, in its own write.
-        await WarnAsync(proposal.Id, refused!.Code, refused.Message, ct);
+        await WarnAsync(proposal, refused!.Code, refused.Message, ct);
         return Result.Failure<ProposalView>(refused);
     }
 
-    private Task WarnAsync(Guid id, string code, string message, CancellationToken ct)
-        => store.AddWarningAsync(id, new ProposalWarning(ProposalCodes.ApplyFailed, "error", $"{code}: {message}"), ct);
+    /// <summary>Once per reason: a retry that fails the same way adds nothing to read.</summary>
+    private Task WarnAsync(StoredProposal proposal, string code, string message, CancellationToken ct)
+    {
+        var warning = new ProposalWarning(ProposalCodes.ApplyFailed, "error", $"{code}: {message}");
+        return proposal.Warnings.Contains(warning) ? Task.CompletedTask : store.AddWarningAsync(proposal.Id, warning, ct);
+    }
 
     private static Result<ProposalView> Fail(string code, string message) => Result.Failure<ProposalView>(new Failure(code, message, null));
 }

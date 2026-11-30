@@ -10,24 +10,32 @@ type LinkPreview = {
   transaction?: { bookedOn: string; label: string; amount: string; currency: string };
   charge?: { itemName: string; dueOn: string; amount: string; currency: string } | null;
   gap?: string | null;
+  linked?: { same: boolean; itemName: string | null };
 };
 
-/** 5C §6.3 step 4: the line, the charge it pays and the gap, all as the server gives them. */
+/** 5C §6.3 step 4: the line, the charge it pays and the gap, all as the server gives them. #835: and what it was linked to meanwhile. */
 function LinkPreviewView({ preview }: { preview: unknown }) {
   const { t } = useTranslation();
-  const { transaction: line, charge, gap } = preview as LinkPreview;
+  const { transaction: line, charge, gap, linked } = preview as LinkPreview;
   const none = t('proposal.preview.none');
   return (
-    <Table>
-      <caption className="sr-only">{t('proposal.preview.title')}</caption>
-      <TableBody>
-        <Row label={t('proposal.link.transaction')}>
-          {line ? `${formatLocalDate(line.bookedOn)} · ${line.label} · ${formatMoney(line)}` : none}
-        </Row>
-        <Row label={t('proposal.link.charge')}>{charge ? `${charge.itemName} · ${formatLocalDate(charge.dueOn)} · ${formatMoney(charge)}` : none}</Row>
-        <Row label={t('proposal.link.gap')}>{gap != null && line ? formatMoney({ amount: gap, currency: line.currency }) : none}</Row>
-      </TableBody>
-    </Table>
+    <>
+      {linked ? (
+        <p>
+          {linked.same ? t('proposal.link.linked_same') : linked.itemName ? t('proposal.link.linked_to', { name: linked.itemName }) : t('proposal.link.linked')}
+        </p>
+      ) : null}
+      <Table>
+        <caption className="sr-only">{t('proposal.preview.title')}</caption>
+        <TableBody>
+          <Row label={t('proposal.link.transaction')}>
+            {line ? `${formatLocalDate(line.bookedOn)} · ${line.label} · ${formatMoney(line)}` : none}
+          </Row>
+          <Row label={t('proposal.link.charge')}>{charge ? `${charge.itemName} · ${formatLocalDate(charge.dueOn)} · ${formatMoney(charge)}` : none}</Row>
+          <Row label={t('proposal.link.gap')}>{gap != null && line ? formatMoney({ amount: gap, currency: line.currency }) : none}</Row>
+        </TableBody>
+      </Table>
+    </>
   );
 }
 

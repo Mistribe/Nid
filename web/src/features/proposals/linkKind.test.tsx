@@ -50,6 +50,24 @@ describe('Une opération bancaire à relier', () => {
     expect(screen.getByRole('link', { name: 'Netflix' })).toHaveAttribute('href', `/loans/${p.targetItemId}`);
   });
 
+  it('says the line was linked meanwhile, and to what', async () => {
+    const p = link({ warnings: [{ code: 'apply_failed', severity: 'error', message: 'banking.transaction_linked: This line is already linked or ignored.', field: null }] });
+    serve([p], { preview: { ...linkPreview, linked: { same: true, itemName: 'Netflix' } } });
+    await renderApp(`/proposals/${p.id}`);
+
+    expect(await screen.findByText(/déjà reliée à cette échéance/)).toBeInTheDocument();
+    expect(screen.getByText('L’application a échoué : Cette opération est déjà reliée ou ignorée.')).toBeInTheDocument();
+    expect(screen.getByRole('row', { name: /^Opération/ })).toHaveTextContent('PRLV SEPA NETFLIX 0310');
+  });
+
+  it.each([['Spotify', /déjà reliée à Spotify/], [null, /déjà reliée ou ignorée : rejetez/]])('says the line is linked elsewhere (%s)', async (itemName, text) => {
+    const p = link();
+    serve([p], { preview: { ...linkPreview, linked: { same: false, itemName } } });
+    await renderApp(`/proposals/${p.id}`);
+
+    expect(await screen.findByText(text)).toBeInTheDocument();
+  });
+
   it('is listed by the item it would pay', async () => {
     serve([link()]);
     await renderApp('/proposals');

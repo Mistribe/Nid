@@ -108,6 +108,59 @@ public class LinkTests(PostgresFixture fixture) : IClassFixture<PostgresFixture>
         Assert.Equal((LinkOutcome.AsExpected, "2026-03-05", $"rule:{rule.Id:D}", netflix), (byRule.Outcome, byRule.TargetKey, byRule.DecidedBy, byRule.TargetItem));
     }
 
+    private static async Task<JsonElement> LinkedPreviewAsync(NidApp app, JsonElement proposal)
+        => (await JsonOf(await app.RawAsync(app.AdultA, HttpMethod.Get, $"{Proposals}/{proposal.GetProperty("id").GetGuid()}"))).GetProperty("preview");
+
+    [Fact]
+    public async Task A_proposal_whose_line_a_rule_linked_meanwhile_is_approved_and_changes_nothing()
+    {
+        // #835: two lines of one label, proposed together; approving the first links the second by its rule.
+        var (app, account) = await StartAsync(fixture);
+        await using var _ = app;
+        var older = await AddAsync(app, account, "a", D(3, 5), -12.99m);
+        var line = await AddAsync(app, account, "b", D(4, 5), -12.99m);
+        var netflix = await MonthlyAsync(app);
+        var waiting = await JsonOf(await ProposeAsync(app, app.AdultA, older, "subscriptions", netflix.Value));
+        await LinkAsync(app, line, "subscriptions", netflix.Value);
+        var byRule = (await LinkOfAsync(app, older))!;
+
+        var preview = await LinkedPreviewAsync(app, waiting);
+        Assert.Equal("-12.99", preview.GetProperty("transaction").GetProperty("amount").GetString());
+        Assert.Equal((true, "Netflix"), (preview.GetProperty("linked").GetProperty("same").GetBoolean(), preview.GetProperty("linked").GetProperty("itemName").GetString()));
+
+        var approved = await ApproveAsync(app, waiting);
+        Assert.True(approved.StatusCode == HttpStatusCode.OK, await approved.Content.ReadAsStringAsync(TestContext.Current.CancellationToken));
+        Assert.Equal(byRule, await LinkOfAsync(app, older));
+        Assert.Empty(await PendingAsync(app));
+
+        // Submitted, a linked line is still refused.
+        await BankingApi.AssertRefusedAsync(await ProposeAsync(app, app.AdultA, older, "subscriptions", netflix.Value), HttpStatusCode.Conflict, BankingCodes.TransactionLinked);
+    }
+
+    [Fact]
+    public async Task A_proposal_whose_line_was_linked_to_another_charge_is_refused_and_says_so_once()
+    {
+        var (app, account) = await StartAsync(fixture);
+        await using var _ = app;
+        var line = await AddAsync(app, account, "a", D(4, 5), -12.99m);
+        var netflix = await MonthlyAsync(app);
+        var waiting = await JsonOf(await app.RawAsync(app.AdultA, HttpMethod.Post, Proposals, new
+        {
+            kind = "banking.link_transaction", targetItemId = netflix.Value,
+            payload = new { transactionId = line, module = "subscriptions", itemId = netflix.Value, key = "2026-03-05" },
+        }));
+        (await app.RawAsync(app.AdultA, HttpMethod.Post, $"{BankingApi.Root}/transactions/{line}/link",
+            new { module = "subscriptions", itemId = netflix.Value, key = "2026-04-05" })).EnsureSuccessStatusCode();
+
+        Assert.False((await LinkedPreviewAsync(app, waiting)).GetProperty("linked").GetProperty("same").GetBoolean());
+        await BankingApi.AssertRefusedAsync(await ApproveAsync(app, waiting), HttpStatusCode.Conflict, BankingCodes.TransactionLinked);
+        var still = Assert.Single(await PendingAsync(app));
+        await BankingApi.AssertRefusedAsync(await ApproveAsync(app, still), HttpStatusCode.Conflict, BankingCodes.TransactionLinked);
+
+        Assert.Equal(1, Assert.Single(await PendingAsync(app)).GetProperty("warnings").GetArrayLength());
+        Assert.Equal("2026-04-05", (await LinkOfAsync(app, line))!.TargetKey);
+    }
+
     [Fact]
     public async Task The_rule_keeps_the_contract_number_and_leaves_another_contract_unlinked()
     {
