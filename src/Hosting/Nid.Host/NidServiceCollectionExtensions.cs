@@ -514,6 +514,7 @@ public static class NidServiceCollectionExtensions
         services.AddScoped<ITransactionParticipant, DbContextParticipant<RealEstateDbContext>>();
         services.AddScoped<ILoanStore, LoanStore>();
         services.AddScoped<IItemLoans, Nid.RealEstate.Application.ItemLoans>();
+        services.AddScoped<IPropertyCostCategories, PropertyCostCategories>();
         services.AddScoped<IPropertyStore, PropertyStore>();
         services.AddScoped<IItemDeletionPart, RealEstateDeletionPart>();
         services.AddScoped<IIrlStore, IrlStore>();

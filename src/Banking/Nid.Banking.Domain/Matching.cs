@@ -73,6 +73,12 @@ public static class ChargeFamily
 {
     public static string Of(string key)
         => key.StartsWith("purchase:", StringComparison.Ordinal) ? "" : key.LastIndexOf(':') is >= 0 and var end ? key[..end] : "";
+
+    /// <summary>The planned cost a property's charge key names; null for any other charge.</summary>
+    public static Guid? CostOf(string? key)
+        => key is not null && Of(key) is var family && family.StartsWith("cost:", StringComparison.Ordinal) && Guid.TryParse(family["cost:".Length..], out var cost)
+            ? cost
+            : null;
 }
 
 /// <summary>Spec §6.3 step 1: a debit and a credit on two accounts are one transfer.</summary>

@@ -12,6 +12,11 @@ public sealed class SubscriptionLabels(SubscriptionsDbContext db) : ISubscriptio
         var rows = await db.Subscriptions.AsNoTracking().Where(s => ids.Contains(s.ItemId))
             .Join(db.Providers, s => s.ProviderKey, p => p.Key, (s, p) => new { s.ItemId, p.LabelKeys })
             .ToListAsync(ct);
-        return rows.ToDictionary(r => new ItemId(r.ItemId), r => (IReadOnlyList<string>)r.LabelKeys);
+        var found = rows.ToDictionary(r => new ItemId(r.ItemId), r => (IReadOnlyList<string>)r.LabelKeys);
+        // What the subscription says it is comes before what its provider sells: a car insurance from a provider labelled « car ».
+        foreach (var insurance in await db.Insurances.AsNoTracking().Where(i => ids.Contains(i.ItemId)).Select(i => new { i.ItemId, i.Kind }).ToListAsync(ct))
+            found[new ItemId(insurance.ItemId)] =
+                [insurance.Kind == "health" ? "health-insurance" : "insurance", .. found.GetValueOrDefault(new ItemId(insurance.ItemId)) ?? []];
+        return found;
     }
 }

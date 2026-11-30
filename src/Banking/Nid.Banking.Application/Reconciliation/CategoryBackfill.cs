@@ -4,7 +4,7 @@ using NodaTime;
 namespace Nid.Banking.Application.Reconciliation;
 
 /// <summary>
-/// Categorises the lines linked before categories existed, from their link (the charge kind is unknown: the item's kind stands in). Written
+/// Categorises the lines linked before categories existed, from their link (the charge kind is unknown: the link's key or the item's kind stands in). Written
 /// as <c>link</c> by <c>job</c>, so a person's category is never touched; a line whose link maps to nothing stays as it is. Safe to re-run.
 /// </summary>
 public sealed class CategoryBackfill(ITransactionStore transactions, ILinkStore links, ICategoryStore categories, LinkCategoryReader reader, IClock clock)
