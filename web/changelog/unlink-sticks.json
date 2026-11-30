@@ -1,0 +1,4 @@
+{
+  "en": "A line you unlink stays unlinked: its link rule no longer links it back at the next sync or reconciliation. Linking it yourself still works. The rule itself stays, under Settings › Banks › « Règles mémorisées ».",
+  "fr": "Une opération que vous déliez le reste : sa règle de liaison ne la relie plus à la synchronisation ou au rapprochement suivant. La relier vous-même fonctionne toujours. La règle reste, dans Réglages › Banques › « Règles mémorisées »."
+}

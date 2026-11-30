@@ -70,6 +70,8 @@ public sealed class LinkStore(BankingDbContext db, ICategoryStore categories) : 
                 row.DecidedBy = link.DecidedBy;
                 row.DecidedAt = link.DecidedAt;
                 lines[link.Transaction].LinkState = Wire(state);
+                // #837: only a person's link reaches a line a person unlinked (rules skip it): it lifts the mark.
+                lines[link.Transaction].RuleDeclined &= state != TransactionLinkState.Linked;
                 if (categoryKey is not null)
                     keys[link.Transaction] = categoryKey;
             }
@@ -96,7 +98,11 @@ public sealed class LinkStore(BankingDbContext db, ICategoryStore categories) : 
         if (await db.Links.FindAsync([transaction], ct) is { } row)
             db.Links.Remove(row);
         if (await db.Transactions.FindAsync([transaction], ct) is { } line)
+        {
+            // #837: a person unlinked a linked line; no rule links it again.
+            line.RuleDeclined |= state == TransactionLinkState.Unlinked && line.LinkState == Wire(TransactionLinkState.Linked);
             line.LinkState = Wire(state);
+        }
 
         await db.SaveChangesAsync(ct);
         await categories.ClearSourceAsync(

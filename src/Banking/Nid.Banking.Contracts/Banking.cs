@@ -68,11 +68,12 @@ public sealed record NewBankTransaction(
 
 /// <summary>A stored booked transaction, signed (debit negative); <paramref name="NormalizedLabel"/> is what rules and fingerprints read.</summary>
 /// <param name="Category">The line's category; null with a <paramref name="CategorySource"/> of hand is « Sans catégorie » chosen by a person.</param>
+/// <param name="RuleDeclined">#837: a person unlinked the line, so no link rule links it again.</param>
 public sealed record BankTransaction(
     Guid Id, Guid Account, string ProviderRef, string Fingerprint, LocalDate BookedOn, LocalDate? ValueOn,
     decimal Amount, Currency Currency, string Label, string? Counterparty, string? Remittance, string NormalizedLabel,
     TransactionLinkState LinkState, string FetchedVia, Instant CreatedAt, Guid? Category = null, CategorySource? CategorySource = null,
-    string? BankCode = null, string? Note = null);
+    string? BankCode = null, string? Note = null, bool RuleDeclined = false);
 
 /// <summary>#84: a part of a split line, as asked: <paramref name="Amount"/> signed like the line.</summary>
 public sealed record PartInput(decimal Amount, Guid? CategoryId, string? Note);

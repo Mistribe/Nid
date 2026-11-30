@@ -161,9 +161,14 @@ public sealed class TransactionLinker(
         return Result.Success(link);
     }
 
-    /// <summary>A rule's link (<c>rule:{id}</c>), made and followed up as its creator; false when no charge it may take is within tolerance.</summary>
+    /// <summary>
+    /// A rule's link (<c>rule:{id}</c>), made and followed up as its creator; false when no charge it may take is within tolerance, or a
+    /// person unlinked the line (#837).
+    /// </summary>
     public async Task<bool> ApplyRuleAsync(BankTransaction line, BankRule rule, LocalDate today, CancellationToken ct)
     {
+        if (line.RuleDeclined)
+            return false;
         var saved = actor.Current;
         actor.Current = Actor.BankSync(rule.CreatedBy);
         try

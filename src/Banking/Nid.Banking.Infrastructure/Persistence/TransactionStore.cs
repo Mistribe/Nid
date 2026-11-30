@@ -339,5 +339,5 @@ public sealed class TransactionStore(BankingDbContext db, IClock clock) : ITrans
             _ => TransactionLinkState.Unlinked,
         },
         r.FetchedVia, r.CreatedAt, r.CategoryId,
-        r.CategorySource is { } source ? Enum.Parse<CategorySource>(source, ignoreCase: true) : null, r.BankCode, r.Note);
+        r.CategorySource is { } source ? Enum.Parse<CategorySource>(source, ignoreCase: true) : null, r.BankCode, r.Note, r.RuleDeclined);
 }

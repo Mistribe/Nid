@@ -345,6 +345,37 @@ public class ReconciliationTests(PostgresFixture fixture) : IClassFixture<Postgr
     }
 
     [Fact]
+    public async Task A_line_a_person_unlinked_stays_unlinked_until_a_person_links_it()
+    {
+        // #837: the rule stays; it skips the line.
+        await using var app = await StartAsync(fixture);
+        var courant = await CourantAsync(app);
+        var netflix = await MonthlyAsync(app);
+        await RuleAsync(app, courant, "NETFLIX", "subscriptions", netflix, app.AdultA);
+        var line = await AddAsync(app, courant, "a", D(9, 5), -12.99m);
+        Assert.Equal(1, (await PassAsync(app)).Linked);
+
+        Assert.Equal(HttpStatusCode.OK, (await app.RawAsync(app.AdultA, HttpMethod.Post, $"{BankingApi.Root}/transactions/{line}/unlink")).StatusCode);
+        Assert.True((await LineAsync(app, line)).RuleDeclined);
+        await using (var scope = app.Services.CreateAsyncScope())
+            await scope.ServiceProvider.GetRequiredService<ITransactionStore>().RequeueAsync(courant, TestContext.Current.CancellationToken);
+        Assert.Equal(0, (await PassAsync(app)).Linked);
+        Assert.Null(await LinkOfAsync(app, line));
+
+        // A person's link of another line of the label applies the rule to the label's unlinked lines: not to this one.
+        var next = await AddAsync(app, courant, "b", D(10, 5), -12.99m);
+        Assert.Equal(HttpStatusCode.OK, (await app.RawAsync(app.AdultA, HttpMethod.Post, $"{BankingApi.Root}/transactions/{next}/link",
+            new { module = "subscriptions", itemId = netflix.Value })).StatusCode);
+        Assert.Null(await LinkOfAsync(app, line));
+
+        // A person's own link still takes it, and lifts the mark.
+        Assert.Equal(HttpStatusCode.OK, (await app.RawAsync(app.AdultA, HttpMethod.Post, $"{BankingApi.Root}/transactions/{line}/link",
+            new { module = "subscriptions", itemId = netflix.Value })).StatusCode);
+        Assert.Equal($"person:{app.AdultA.Value:D}", (await LinkOfAsync(app, line))!.DecidedBy);
+        Assert.False((await LineAsync(app, line)).RuleDeclined);
+    }
+
+    [Fact]
     public async Task A_single_candidate_is_proposed_once()
     {
         await using var app = await StartAsync(fixture);
