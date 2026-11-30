@@ -17,6 +17,8 @@ public sealed class AssetRow
     public short? FiscalHp { get; set; }
     public string? Energy { get; set; }
     public decimal? DepreciationRate { get; set; }
+    public LocalDate? NextInspectionOn { get; set; }
+    public LocalDate? NextServiceOn { get; set; }
     public string? ImportRef { get; set; }
     public string? ImportHash { get; set; }
     public Guid? ImportedBy { get; set; }

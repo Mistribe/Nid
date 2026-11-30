@@ -11,6 +11,7 @@ const KINDS: [string, string | null][] = [
   ['realestate.loan_phase_end', '1'], ['realestate.loan_end', null], ['realestate.valuation_due', null],
   ['realestate.property_cost_due', 'energy'], ['realestate.tenancy_end', 'T2'], ['realestate.property_tax_due', null],
   ['investments.holding_maturity', 'Autocall'], ['investments.holding_entitlement', 'SCPI A'], ['investments.tax_milestone', 'pea_5y'],
+  ['assets.vehicle_inspection', null], ['assets.vehicle_service', null],
   ['tax.per_deadline', null], ['tax.per_ceiling_expiring', null], ['tax.filing_deadline', null], ['tax.new_rate', null], ['tax.balance_due', null],
 ];
 

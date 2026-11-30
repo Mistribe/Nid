@@ -144,9 +144,11 @@ public sealed class AssetRecordStore(AssetsDbContext db) : IAssetRecordStore
         row.FiscalHp = (short?)d.FiscalHp;
         row.Energy = d.Energy;
         row.DepreciationRate = d.DepreciationRate;
+        row.NextInspectionOn = d.NextInspectionOn;
+        row.NextServiceOn = d.NextServiceOn;
     }
 
     private static AssetRecord ToRecord(AssetRow r)
         => new(new ItemId(r.ItemId), new AssetDetails(r.Kind, r.PurchasePrice, r.PurchasedOn, r.Note, r.WeightGrams, r.Fineness,
-            r.RegisteredOn, r.MileageKm, r.MileageOn, r.FiscalHp, r.Energy, r.DepreciationRate), r.Version);
+            r.RegisteredOn, r.MileageKm, r.MileageOn, r.FiscalHp, r.Energy, r.DepreciationRate, r.NextInspectionOn, r.NextServiceOn), r.Version);
 }

@@ -40,7 +40,7 @@ export function NewAsset() {
     resolver: zodResolver(newAssetSchema(t)),
     // `visibility` is left out on purpose: neither answer is checked until the person picks one.
     defaultValues: {
-      name: '', kind: 'vehicle', currency: 'EUR', note: '', weightGrams: '', fineness: '', registeredOn: '', mileageKm: '', mileageOn: '', fiscalHp: '', energy: '', depreciationRate: '', mode: 'purchase', amount: '', valueOn: '',
+      name: '', kind: 'vehicle', currency: 'EUR', note: '', weightGrams: '', fineness: '', registeredOn: '', mileageKm: '', mileageOn: '', fiscalHp: '', energy: '', depreciationRate: '', nextInspectionOn: '', nextServiceOn: '', mode: 'purchase', amount: '', valueOn: '',
       owners: [{ personId: session.person.id, share: '100' }],
     },
   });

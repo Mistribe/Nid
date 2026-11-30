@@ -15,7 +15,7 @@ import { ProblemMessage } from '@/components/ProblemMessage';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { todayIso } from '@/lib/today';
-import { AssetFields, DepreciationField, NoteField, VehicleFields } from './AssetFields';
+import { AssetFields, DepreciationField, NoteField, VehicleDueFields, VehicleFields } from './AssetFields';
 import { editAssetPath, editAssetSchema, editDefaults, refusalText, toEditBody, type EditAssetValues } from './assetForm';
 import '@/locales/assets';
 import '@/locales/loans';
@@ -64,6 +64,7 @@ function EditForm({ asset, depreciation, titleId, done }: { asset: AssetView; de
       <FormProvider {...form}>
         <AssetFields />
         <VehicleFields />
+        <VehicleDueFields suggestedOn={asset.nextInspection?.suggestedOn} />
         {form.watch('kind') === 'vehicle' ? <Folded label={t('assets_form.customize')} hasError={Boolean(e.depreciationRate)} open={unfolded} onOpenChange={setUnfolded}><DepreciationField /></Folded> : null}
         <div className="grid gap-3 sm:grid-cols-2">
           <Field label={t('assets_form.purchase_price')} error={e.purchasePrice?.message}>

@@ -100,8 +100,8 @@ describe('Calendrier', () => {
 
     await user.click(screen.getByRole('checkbox', { name: 'Abonnements' }));
     // Childcare (#241, amounts only) keeps its choice in the address, never in the request without amounts.
-    await waitFor(() => expect(router.state.location.search).toEqual({ scope: 'me', month: '2026-12', modules: 'loans,properties,investments,income,tax,childcare' }));
-    await waitFor(() => expect(seen.at(-1)?.get('modules')).toBe('loans,properties,investments,income,tax'));
+    await waitFor(() => expect(router.state.location.search).toEqual({ scope: 'me', month: '2026-12', modules: 'loans,properties,assets,investments,income,tax,childcare' }));
+    await waitFor(() => expect(seen.at(-1)?.get('modules')).toBe('loans,properties,assets,investments,income,tax'));
     expect(screen.getByRole('button', { name: 'Mois précédent' })).toBeEnabled();
   });
 
@@ -272,6 +272,6 @@ describe('Calendrier', () => {
 
     // Childcare is a module like the others then.
     await user.click(screen.getByRole('checkbox', { name: 'Garde' }));
-    await waitFor(() => expect(seen.at(-1)?.get('modules')).toBe('subscriptions,loans,properties,investments,income,tax'));
+    await waitFor(() => expect(seen.at(-1)?.get('modules')).toBe('subscriptions,loans,properties,assets,investments,income,tax'));
   });
 });

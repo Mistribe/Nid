@@ -8,7 +8,7 @@ namespace Nid.Assets.Domain;
 public sealed record AssetDetails(
     string Kind, decimal? PurchasePrice, LocalDate? PurchasedOn, string? Note, decimal? WeightGrams, decimal? Fineness,
     LocalDate? RegisteredOn = null, int? MileageKm = null, LocalDate? MileageOn = null, int? FiscalHp = null, string? Energy = null,
-    decimal? DepreciationRate = null);
+    decimal? DepreciationRate = null, LocalDate? NextInspectionOn = null, LocalDate? NextServiceOn = null);
 
 /// <summary>#650: a vehicle's mileage on a date; each mileage written is kept, one per day.</summary>
 public sealed record MileageReading(LocalDate On, int Km);
@@ -57,6 +57,8 @@ public static class AssetRules
                 : d.FiscalHp is not null ? Refuse(AssetsCodes.VehicleOnly, "fiscalHp", "A fiscal horsepower is for a vehicle only.")
                 : d.Energy is not null ? Refuse(AssetsCodes.VehicleOnly, "energy", "An energy is for a vehicle only.")
                 : d.DepreciationRate is not null ? Refuse(AssetsCodes.VehicleOnly, "depreciationRate", "A depreciation rate is for a vehicle only.")
+                : d.NextInspectionOn is not null ? Refuse(AssetsCodes.VehicleOnly, "nextInspectionOn", "A technical inspection date is for a vehicle only.")
+                : d.NextServiceOn is not null ? Refuse(AssetsCodes.VehicleOnly, "nextServiceOn", "A service date is for a vehicle only.")
                 : null;
         if (d.RegisteredOn > today)
             return Refuse(AssetsCodes.InvalidDate, "registeredOn", "A registration is not dated after today.");
