@@ -14,6 +14,7 @@ import { formatCurrency } from '@/components/Money';
 import { OwnerChips } from '@/components/OwnerChips';
 import { ProblemMessage } from '@/components/ProblemMessage';
 import { RowActions } from '@/components/page/RowActions';
+import { RowMenu } from '@/components/page/RowMenu';
 import { Section } from '@/components/page/Section';
 import { SortableTable } from '@/components/page/SortableTable';
 import { Button, buttonVariants } from '@/components/ui/button';
@@ -30,6 +31,7 @@ import { accountKind, accountLabel, ACCOUNTS, APPLICATION, bankErrorText, masked
 import '@/locales/banks';
 
 const ApplicationTab = lazy(() => import('./ApplicationTab'));
+const MergeAccountDialog = lazy(() => import('./MergeAccountDialog'));
 
 const PROPOSALS = '/api/v1/core/proposals' as const;
 const day = new Intl.DateTimeFormat('fr-FR', { dateStyle: 'short' });
@@ -117,6 +119,7 @@ function Connections({ configured }: { configured: boolean }) {
   const offered = useRef(false);
   const [connecting, setConnecting] = useState(false);
   const [editing, setEditing] = useState<BankAccount | null>(null);
+  const [merging, setMerging] = useState<BankAccount | null>(null);
   const connections = $api.useQuery('get', CONNECTIONS, undefined, { enabled: configured });
   // An account's own envelope is often private (#383), which `household` leaves out, and `me` leaves out a child's: both, once each.
   const mine = $api.useQuery('get', ENVELOPES, { params: { query: { scope: 'me' } } }).data?.items ?? [];
@@ -174,10 +177,15 @@ function Connections({ configured }: { configured: boolean }) {
       {unsynced.length > 0 ? (
         <Section title={t('banks.unsynced')}>
           <p className="text-sm text-muted-foreground">{t('banks.unsynced_hint')}</p>
-          <AccountTable caption={t('banks.unsynced')} accounts={unsynced} all={all} envelopes={envelopes} onEdit={edit} />
+          <AccountTable caption={t('banks.unsynced')} accounts={unsynced} all={all} envelopes={envelopes} onEdit={edit} onMerge={setMerging} />
         </Section>
       ) : null}
       {connecting ? <ConnectBankDialog onClose={() => setConnecting(false)} /> : null}
+      {merging ? (
+        <Suspense fallback={null}>
+          <MergeAccountDialog account={merging} onClose={() => setMerging(null)} onDone={(message) => { setMerging(null); toast.success(message); }} />
+        </Suspense>
+      ) : null}
       {editing ? (
         <AccountDialog account={editing} envelopes={envelopes}
           taken={all.flatMap((a) => (a.envelopeId && a.id !== editing.id ? [a.envelopeId] : []))}
@@ -256,8 +264,10 @@ function ReadsWarning({ reads }: { reads: Connection['reads'] }) {
 }
 
 /** Accounts as a dense table (a list on a phone): name and masked IBAN, kind, where their balances go, last balance, « Régler ». */
-function AccountTable({ caption, accounts, all, envelopes, onEdit }: {
+function AccountTable({ caption, accounts, all, envelopes, onEdit, onMerge }: {
   caption: string; accounts: BankAccount[]; all: BankAccount[]; envelopes: EnvelopeSummary[]; onEdit: (account: BankAccount) => void;
+  /** #873: « Fusionner dans un autre compte », offered on an account fed by statement files alone, off an envelope. */
+  onMerge?: (account: BankAccount) => void;
 }) {
   const { t } = useTranslation();
   // A parent the person no longer reads is still a checking account.
@@ -293,7 +303,11 @@ function AccountTable({ caption, accounts, all, envelopes, onEdit }: {
     </span>
   ) : '—');
   const edit = (a: BankAccount) => (a.canWrite ? (
-    <Button type="button" variant="outline" size="sm" aria-label={t('banks.edit_of', { name: accountLabel(t, a) })} onClick={() => onEdit(a)}>{t('banks.edit')}</Button>
+    <span className="inline-flex items-center gap-1">
+      <Button type="button" variant="outline" size="sm" aria-label={t('banks.edit_of', { name: accountLabel(t, a) })} onClick={() => onEdit(a)}>{t('banks.edit')}</Button>
+      <RowMenu label={t('banks.actions_of_account', { name: accountLabel(t, a) })}
+        items={onMerge && a.statementOnly && !a.envelopeId ? [{ label: t('banks.merge.open'), onSelect: () => onMerge(a) }] : []} />
+    </span>
   ) : null);
 
   return (

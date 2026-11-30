@@ -120,6 +120,120 @@ public sealed class AccountStore(BankingDbContext db) : IAccountStore
         await db.SaveChangesAsync(ct);
     }
 
+    public async Task<IReadOnlySet<Guid>> StatementOnlyAsync(IReadOnlyCollection<Guid> accounts, CancellationToken ct)
+        => (await db.Accounts.AsNoTracking()
+                .Where(a => accounts.Contains(a.Id) && db.Sources.Any(s => s.AccountId == a.Id)
+                    && !db.Sources.Any(s => s.AccountId == a.Id && db.Connections.Any(c => c.Id == s.ConnectionId && c.Source != "file"))
+                    && !db.Transactions.Any(t => t.AccountId == a.Id && t.FetchedVia == "api"))
+                .Select(a => a.Id).ToListAsync(ct))
+            .ToHashSet();
+
+    /// <summary>The category sources a person chose: a twin holding one keeps it.</summary>
+    private static readonly string[] Chosen = ["hand", "assistant", "split"];
+
+    public async Task<bool> MergeAsync(Guid source, Guid target, IReadOnlyDictionary<Guid, Guid> dropped, bool moveSources, CancellationToken ct)
+    {
+        var from = await db.Accounts.SingleAsync(a => a.Id == source, ct);
+        var into = await db.Accounts.SingleAsync(a => a.Id == target, ct);
+        if (from.IbanHash is { } iban && into.IbanHash is { } held && !iban.SequenceEqual(held))
+            return false;
+
+        // A dropped line hands its twin what the household put on it, where the twin has none of its own.
+        var (ids, twinIds) = (dropped.Keys.ToList(), dropped.Values.Distinct().ToList());
+        var lines = await db.Transactions.Where(t => ids.Contains(t.Id) || twinIds.Contains(t.Id)).ToDictionaryAsync(t => t.Id, ct);
+        var links = await db.Links.Where(l => ids.Contains(l.TransactionId)).ToDictionaryAsync(l => l.TransactionId, ct);
+        var parts = await db.TransactionParts.Where(p => ids.Contains(p.TransactionId)).ToListAsync(ct);
+        foreach (var (id, twinId) in dropped)
+        {
+            var (line, twin) = (lines[id], lines[twinId]);
+            twin.Note ??= line.Note;
+            var linked = false;
+            if (links.TryGetValue(id, out var link))
+            {
+                db.Links.Remove(link);
+                if (twin.LinkState == "unlinked")
+                {
+                    db.Links.Add(new LinkRow
+                    {
+                        TransactionId = twinId, TargetModule = link.TargetModule, TargetItemId = link.TargetItemId, TargetKey = link.TargetKey,
+                        CounterpartAccountId = link.CounterpartAccountId == source ? target : link.CounterpartAccountId, Outcome = link.Outcome,
+                        ExpectedAmount = link.ExpectedAmount, ExpectedCurrency = link.ExpectedCurrency, DecidedBy = link.DecidedBy, DecidedAt = link.DecidedAt,
+                    });
+                    (twin.LinkState, linked) = (line.LinkState, true);
+                }
+            }
+            else if (line.LinkState == "ignored" && twin.LinkState == "unlinked")
+            {
+                // As LinkStore.ClearAsync ignores a line: no category but a person's.
+                twin.LinkState = "ignored";
+                if (twin.CategorySource is "link" or "rule" or "hint")
+                    (twin.CategoryId, twin.CategorySource, twin.CategoryRuleId, twin.CategorisedAt, twin.CategorisedBy) = (null, null, null, null, null);
+            }
+            if (!Chosen.Contains(twin.CategorySource) && twin.LinkState != "ignored" && (Chosen.Contains(line.CategorySource) || (linked && line.CategorySource == "link")))
+            {
+                (twin.CategoryId, twin.CategorySource, twin.CategoryRuleId, twin.CategorisedAt, twin.CategorisedBy)
+                    = (line.CategoryId, line.CategorySource, null, line.CategorisedAt, line.CategorisedBy);
+                foreach (var part in parts.Where(p => p.TransactionId == id))
+                    part.TransactionId = twinId;
+            }
+        }
+        // An echo names the card line it echoes: its twin now.
+        var echoes = dropped.ToDictionary(d => CardEchoes.Key(d.Key), d => CardEchoes.Key(d.Value));
+        var echoKeys = echoes.Keys.ToList();
+        foreach (var echo in await db.Links.Where(l => l.TargetKey != null && echoKeys.Contains(l.TargetKey)).ToListAsync(ct))
+            echo.TargetKey = echoes[echo.TargetKey!];
+        await db.SaveChangesAsync(ct);
+        await db.Transactions.Where(t => ids.Contains(t.Id)).ExecuteDeleteAsync(ct);
+        // Gone from the database: the account's removal must not delete them again.
+        foreach (var id in ids)
+            db.Entry(lines[id]).State = EntityState.Detached;
+
+        // The other lines keep their ids, so everything that names them follows; the next pass reads them as the target's.
+        await db.Transactions.Where(t => t.AccountId == source).ExecuteUpdateAsync(u => u
+            .SetProperty(t => t.AccountId, target)
+            .SetProperty(t => t.ReconciledAt, t => t.LinkState == "ignored" ? t.ReconciledAt : null), ct);
+        var rules = await db.Rules.Where(r => r.AccountId == source || r.AccountId == target).ToListAsync(ct);
+        foreach (var rule in rules.Where(r => r.AccountId == source))
+            if (rules.Any(r => r.AccountId == target && r.CreatedByPersonId == rule.CreatedByPersonId && r.LabelStem == rule.LabelStem))
+                db.Rules.Remove(rule);
+            else
+                rule.AccountId = target;
+        var categoryRules = await db.CategoryRules.Where(r => r.AccountId == source || r.AccountId == target).ToListAsync(ct);
+        foreach (var rule in categoryRules.Where(r => r.AccountId == source))
+            if (categoryRules.Any(r => r.AccountId == target && r.CreatedByPersonId == rule.CreatedByPersonId && r.Pattern == rule.Pattern
+                    && r.Direction == rule.Direction && r.MinAmount == rule.MinAmount && r.MaxAmount == rule.MaxAmount && r.CategoryId == rule.CategoryId))
+                db.CategoryRules.Remove(rule);
+            else
+                rule.AccountId = target;
+        // The job's memory of what it proposed: the target's is kept, the rest goes with the source.
+        await db.RecurringGroups.Where(g => g.AccountId == source && !db.RecurringGroups.Any(o => o.AccountId == target && o.LabelStem == g.LabelStem))
+            .ExecuteUpdateAsync(u => u.SetProperty(g => g.AccountId, target), ct);
+        foreach (var link in await db.Links.Where(l => l.CounterpartAccountId == source).ToListAsync(ct))
+            link.CounterpartAccountId = target;
+        foreach (var card in await db.Accounts.Where(a => a.CardOfAccountId == source).ToListAsync(ct))
+            card.CardOfAccountId = into.Kind == "checking" ? target : null;
+        // ponytail: one source per account and connection (#832): a second file key of a target the connection already sees is not remembered.
+        var sources = await db.Sources.Where(s => s.AccountId == source || s.AccountId == target).ToListAsync(ct);
+        foreach (var moved in sources.Where(s => s.AccountId == source))
+        {
+            db.Sources.Remove(moved);
+            if (moveSources && !sources.Any(s => s.AccountId == target && s.ConnectionId == moved.ConnectionId))
+                db.Sources.Add(new AccountSourceRow
+                {
+                    AccountId = target, ConnectionId = moved.ConnectionId, ProviderUid = moved.ProviderUid, IdentificationHash = moved.IdentificationHash,
+                });
+        }
+        // Its balances and reads go with it: the target keeps the bank's.
+        db.Accounts.Remove(from);
+        await db.SaveChangesAsync(ct);
+        if (from.IbanHash is not null && into.IbanHash is null)
+        {
+            (into.IbanHash, into.IbanMasked) = (from.IbanHash, into.IbanMasked ?? from.IbanMasked);
+            await db.SaveChangesAsync(ct);
+        }
+        return true;
+    }
+
     public async Task<bool> ClaimFromFileAsync(Guid account, PersonId person, CancellationToken ct)
     {
         var row = await db.Accounts.SingleAsync(a => a.Id == account, ct);

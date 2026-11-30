@@ -36,6 +36,9 @@ public static class SecurityEventNames
     /// <summary>5B: a bank statement file written to an account (bank sync spec §10); counts only, never a label, an amount or an IBAN.</summary>
     public const string BankStatementImported = "bank_statement_imported";
 
+    /// <summary>#873: a statement-fed bank account merged into another; counts only, never a label, an amount or an IBAN.</summary>
+    public const string BankAccountMerged = "bank_account_merged";
+
     /// <summary>#473: an admin registered, paired or changed a model worker, or rotated a key; the worker's id only, never its name or a key.</summary>
     public const string ModelWorkerRegistered = "model_worker_registered";
 

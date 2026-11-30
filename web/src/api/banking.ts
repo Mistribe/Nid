@@ -60,6 +60,10 @@ export const accountKind = (t: TFunction, a: Pick<BankAccount, 'kind' | 'cardDeb
 /** #353: what « Régler » shows to recognise an account, and the checking account a card likely belongs to. */
 export const ACCOUNT_OVERVIEW = '/api/v1/banking/accounts/{id}/overview' as const;
 
+/** #873: « Fusionner dans un autre compte »: without `intoAccountId` the accounts offered, then a preview (`confirm: false`) and the merge. */
+export const ACCOUNT_MERGE = '/api/v1/banking/accounts/{id}/merge' as const;
+export type AccountMerge = components['schemas']['BankAccountMergeView'];
+
 /** A bank account as people read it: its name, else its masked IBAN, else its kind (a bank may send no name at all). */
 export const accountLabel = (t: TFunction, account: Pick<BankAccount, 'name' | 'ibanMasked' | 'kind'>) =>
   account.name.trim() || (account.ibanMasked ? maskedIban(account.ibanMasked) : t(`banks.kind.${account.kind}`, { defaultValue: account.kind }));

@@ -93,7 +93,7 @@ public sealed class ImportStatementHandler(
         var found = await accounts.FindFromFileAsync(file.Iban, file.AccountId, ct);
         // #832: no key finds a synced account for a file without an IBAN; the importer may pick one of theirs instead of a new account.
         IReadOnlyList<StatementImportAccount> offered = found is null && command.Envelope is null && file.Iban is null
-            ? await PickableAsync(currency, file.Card, ct)
+            ? await PickableAsync(access, accounts, currency, file.Card, ct)
             : [];
         var picked = false;
         if (command.Account is { } pick && found?.Id != pick)
@@ -155,8 +155,9 @@ public sealed class ImportStatementHandler(
         return Result.Success(view);
     }
 
-    /// <summary>The accounts of this currency and kind (a card, or not) the importer writes, not ignored, by name.</summary>
-    private async Task<IReadOnlyList<StatementImportAccount>> PickableAsync(Currency currency, bool card, CancellationToken ct)
+    /// <summary>The accounts of this currency and kind (a card, or not) the actor writes, not ignored, by name.</summary>
+    internal static async Task<IReadOnlyList<StatementImportAccount>> PickableAsync(
+        BankingAccess access, IAccountStore accounts, Currency currency, bool card, CancellationToken ct)
     {
         var fitting = (await accounts.AllAsync(ct)).Where(a => !a.Ignored && a.Currency == currency && (a.Kind == BankAccountKind.Card) == card).ToList();
         return [.. (await access.ReadableAsync(fitting, ct)).Where(r => r.CanWrite)

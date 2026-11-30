@@ -19,6 +19,7 @@
     "token_auth_failed": "Jeton refusé",
     "mcp_tool_called": "Lecture par l’assistant",
     "bank_statement_imported": "Relevé bancaire importé",
+    "bank_account_merged": "Compte bancaire fusionné dans un autre",
     "login_failed": "Échec de connexion",
     "login_locked": "Compte verrouillé après des échecs",
     "password_changed": "Mot de passe changé",

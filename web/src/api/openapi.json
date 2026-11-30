@@ -17608,6 +17608,106 @@
         }
       }
     },
+    "/api/v1/banking/accounts/{id}/merge": {
+      "post": {
+        "tags": [
+          "Nid.Host"
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/BankAccountMergeBody"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BankAccountMergeView"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Unauthorized",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not Found",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Conflict",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Unprocessable Entity",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/v1/banking/accounts/{id}/envelope": {
       "post": {
         "tags": [
@@ -43762,6 +43862,71 @@
         },
         "additionalProperties": false
       },
+      "BankAccountMergeBody": {
+        "type": "object",
+        "properties": {
+          "intoAccountId": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "format": "uuid"
+          },
+          "confirm": {
+            "type": [
+              "null",
+              "boolean"
+            ]
+          },
+          "keepProbablyKnown": {
+            "type": [
+              "null",
+              "boolean"
+            ]
+          }
+        },
+        "additionalProperties": false
+      },
+      "BankAccountMergeView": {
+        "required": [
+          "accounts",
+          "movedCount",
+          "knownCount",
+          "probablyKnownCount",
+          "written"
+        ],
+        "type": "object",
+        "properties": {
+          "accounts": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/StatementImportAccount"
+            }
+          },
+          "into": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "format": "uuid"
+          },
+          "movedCount": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "knownCount": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "probablyKnownCount": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "written": {
+            "type": "boolean"
+          }
+        }
+      },
       "BankAccountOverview": {
         "required": [
           "recent"
@@ -43795,6 +43960,7 @@
           "canWrite",
           "bankName",
           "renamed",
+          "statementOnly",
           "countWithdrawals",
           "reads"
         ],
@@ -43900,6 +44066,10 @@
             "format": "int32"
           },
           "countWithdrawals": {
+            "type": "boolean",
+            "default": false
+          },
+          "statementOnly": {
             "type": "boolean",
             "default": false
           }
