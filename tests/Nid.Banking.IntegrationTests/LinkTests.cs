@@ -272,6 +272,58 @@ public class LinkTests(PostgresFixture fixture) : IClassFixture<PostgresFixture>
     }
 
     [Fact]
+    public async Task A_rule_leaves_another_property_tax_of_the_month_unlinked()
+    {
+        // #836: the tax office debits both properties' taxes under one label, within days of each other.
+        var (app, account) = await StartAsync(fixture);
+        await using var _ = app;
+        var home = await PropertyApi.NewPropertyAsync(app, PropertyApi.Home(app));
+        var tax = await LoanApi.CreatedAsync(await app.RawAsync(app.AdultA, HttpMethod.Post, $"{PropertyApi.Properties}/{home}/recurring-costs",
+            new { category = "property_tax", amount = "600", every = new { count = 1, unit = "year" }, startsOn = "2025-10-15" }));
+        var line = await AddAsync(app, account, "a", D(10, 15), -600m, "PRLV SEPA DGFIP IMPOT FONCIER");
+        var other = await AddAsync(app, account, "b", D(10, 17), -900m, "PRLV SEPA DGFIP IMPOT FONCIER");
+
+        await LinkToChargeAsync(app, line, home, $"cost:{tax:N}:2026-10-15");
+
+        Assert.Null(await LinkOfAsync(app, other));
+    }
+
+    [Fact]
+    public async Task A_rule_links_a_cost_paid_in_two_lines()
+    {
+        var (app, account) = await StartAsync(fixture);
+        await using var _ = app;
+        var home = await PropertyApi.NewPropertyAsync(app, PropertyApi.Home(app));
+        var works = await CostAsync(app, home, "maintenance", "1000", "2026-01-05");
+        var first = await AddAsync(app, account, "a", D(3, 5), -400m, "PRLV SEPA ARTISAN");
+        var second = await AddAsync(app, account, "b", D(3, 8), -600m, "PRLV SEPA ARTISAN");
+        var line = await AddAsync(app, account, "c", D(4, 5), -400m, "PRLV SEPA ARTISAN");
+        var rest = await AddAsync(app, account, "d", D(4, 8), -600m, "PRLV SEPA ARTISAN");
+
+        await LinkToChargeAsync(app, line, home, $"cost:{works:N}:2026-04-05");
+
+        Assert.Equal($"cost:{works:N}:2026-03-05", (await LinkOfAsync(app, first))!.TargetKey);
+        Assert.Equal($"cost:{works:N}:2026-03-05", (await LinkOfAsync(app, second))!.TargetKey);
+        Assert.Equal($"cost:{works:N}:2026-04-05", (await LinkOfAsync(app, rest))!.TargetKey); // its other part is the person's link
+    }
+
+    [Fact]
+    public async Task A_rule_links_a_bill_whose_amount_varies_each_month()
+    {
+        var (app, account) = await StartAsync(fixture);
+        await using var _ = app;
+        var home = await PropertyApi.NewPropertyAsync(app, PropertyApi.Home(app));
+        var energy = await CostAsync(app, home, "energy", "100", "2026-01-05");
+        var older = await AddAsync(app, account, "a", D(3, 5), -120m, "PRLV SEPA ENERGIE");
+        var line = await AddAsync(app, account, "b", D(4, 5), -95m, "PRLV SEPA ENERGIE");
+
+        await LinkToChargeAsync(app, line, home, $"cost:{energy:N}:2026-04-05");
+
+        var link = (await LinkOfAsync(app, older))!;
+        Assert.Equal(($"cost:{energy:N}:2026-03-05", LinkOutcome.PriceDiffers), (link.TargetKey, link.Outcome));
+    }
+
+    [Fact]
     public async Task A_different_price_proposes_a_change_price()
     {
         var (app, account) = await StartAsync(fixture);

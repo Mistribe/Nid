@@ -326,6 +326,25 @@ public class ReconciliationTests(PostgresFixture fixture) : IClassFixture<Postgr
     }
 
     [Fact]
+    public async Task A_rule_leaves_a_same_label_line_of_another_amount_unlinked()
+    {
+        // #836: whatever the module, two amounts within one charge's tolerance tell a label paid for several things.
+        await using var app = await StartAsync(fixture);
+        var courant = await CourantAsync(app);
+        var home = await PropertyApi.NewPropertyAsync(app, PropertyApi.Home(app));
+        await LoanApi.CreatedAsync(await app.RawAsync(app.AdultA, HttpMethod.Post, $"{PropertyApi.Properties}/{home}/recurring-costs",
+            new { category = "property_tax", amount = "600", every = new { count = 1, unit = "year" }, startsOn = "2025-10-15" }));
+        await RuleAsync(app, courant, "DGFIP IMPOT FONCIER", "realestate", new ItemId(home), app.AdultA);
+        var line = await AddAsync(app, courant, "a", D(10, 15), -600m, "PRLV SEPA DGFIP IMPOT FONCIER");
+        var other = await AddAsync(app, courant, "b", D(10, 17), -900m, "PRLV SEPA DGFIP IMPOT FONCIER");
+
+        Assert.Equal(1, (await PassAsync(app)).Linked);
+
+        Assert.Equal(LinkOutcome.AsExpected, (await LinkOfAsync(app, line))!.Outcome);
+        Assert.Null(await LinkOfAsync(app, other));
+    }
+
+    [Fact]
     public async Task A_single_candidate_is_proposed_once()
     {
         await using var app = await StartAsync(fixture);

@@ -88,8 +88,10 @@ public sealed class TransactionLinker(
 
     /// <summary>
     /// #851: the charge a rule links a line to: the nearest of the charge it was made from. A rule made before rules kept it takes the
-    /// item's plain charge (a loan's instalment), or its only one; between two others it does not guess. #863: nor does it take a
-    /// subscription's charge of another amount when the label paid several.
+    /// item's plain charge (a loan's instalment), or its only one; between two others it does not guess. #863, #836: nor does it take a
+    /// charge of another amount when the label paid several (<see cref="ChargeMatch.SeveralAmounts"/>: a payment intermediary, the tax
+    /// office), unless the label's lines near that charge pay it in parts (<see cref="ChargeMatch.PaidInParts"/>). A label of one line a
+    /// period keeps a price change or a varying bill linked.
     /// </summary>
     private async Task<ExpectedCharge?> RuleChargeAsync(BankTransaction line, BankRule rule, CancellationToken ct)
     {
@@ -97,17 +99,19 @@ public sealed class TransactionLinker(
         var family = rule.TargetCharge
             ?? (near.Select(c => ChargeFamily.Of(c.Key)).Distinct().ToList() is [var only] ? only : "");
         var charge = near.FirstOrDefault(c => ChargeFamily.Of(c.Key) == family);
-        return charge is null || charge.Module != "subscriptions" || await AgreesAsync(line, charge, ct) == true || !await SeveralAmountsAsync(line, rule, charge, ct)
-            ? charge
-            : null;
+        if (charge is null || await AgreesAsync(line, charge, ct) == true)
+            return charge;
+        // The account's lines of the label in the last year, of the line's direction.
+        var label = (await transactions.ListAsync([line.Account], line.BookedOn.PlusYears(-1), null, 0, int.MaxValue, ct))
+            .Where(l => l.Amount > 0 == line.Amount > 0 && TransactionLabel.RuleMatches(rule.LabelStem, l.NormalizedLabel)).ToList();
+        if (!ChargeMatch.SeveralAmounts(label.Select(LineOf), charge.ToleranceDays))
+            return charge;
+        // A part is a line no one linked elsewhere: unlinked, or linked to this very charge.
+        var linked = await links.ForTransactionsAsync([.. label.Where(l => l.LinkState == TransactionLinkState.Linked).Select(l => l.Id)], ct);
+        var parts = label.Where(l => l.LinkState == TransactionLinkState.Unlinked
+            || linked.GetValueOrDefault(l.Id) is { } link && link.TargetItem == rule.TargetItem && link.TargetKey == charge.Key);
+        return ChargeMatch.PaidInParts(parts.Select(LineOf), DueOf(charge, 0)) ? charge : null;
     }
-
-    /// <summary>#863: whether the rule's label is a payment intermediary's (<see cref="ChargeMatch.SeveralAmounts"/>), as its account's lines of the last year tell.</summary>
-    private async Task<bool> SeveralAmountsAsync(BankTransaction line, BankRule rule, ExpectedCharge charge, CancellationToken ct)
-        => ChargeMatch.SeveralAmounts(
-            (await transactions.ListAsync([line.Account], line.BookedOn.PlusYears(-1), null, 0, int.MaxValue, ct))
-                .Where(l => l.Amount > 0 == line.Amount > 0 && TransactionLabel.RuleMatches(rule.LabelStem, l.NormalizedLabel)).Select(LineOf),
-            charge.ToleranceDays);
 
     /// <summary><see cref="ChargeMatch.Agrees"/> at Nid's rate of the line's day.</summary>
     private async Task<bool?> AgreesAsync(BankTransaction line, ExpectedCharge charge, CancellationToken ct)

@@ -1,0 +1,4 @@
+{
+  "en": "A link rule no longer links every line of its label whatever the amount: when a label pays several amounts a few days apart (the tax office, a payment intermediary), its rule only links a line of the expected amount, or the lines that together pay it. A bill whose amount varies from month to month is still linked. Lines already linked by mistake stay linked: unlink them by hand.",
+  "fr": "Une règle de liaison ne relie plus toutes les opérations de son libellé quel que soit leur montant : quand un libellé porte plusieurs montants à quelques jours d’écart (le Trésor public, un intermédiaire de paiement), sa règle ne relie qu’une opération du montant attendu, ou les opérations qui le règlent ensemble. Une facture dont le montant varie d’un mois à l’autre reste reliée. Les opérations déjà reliées par erreur le restent : déliez-les à la main."
+}

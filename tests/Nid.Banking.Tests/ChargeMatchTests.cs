@@ -62,6 +62,14 @@ public class ChargeMatchTests
         => Assert.Equal(expected, ChargeMatch.SeveralAmounts([L(D(3, 5).PlusDays(days), (decimal)amount), L(D(3, 5), -12.99m), L(D(2, 5), -12.99m)], tolerance));
 
     [Theory]
+    [InlineData(-400.00, -600.00, 0, true)] // 1 000 in two lines
+    [InlineData(-400.00, -600.00, 6, false)] // the second is not near the charge
+    [InlineData(-400.00, -500.00, 0, false)]
+    [InlineData(-400.00, 600.00, 0, false)] // a refund is not a part
+    public void Lines_near_a_charge_that_add_up_to_it_pay_it_in_parts(double first, double second, int late, bool expected)
+        => Assert.Equal(expected, ChargeMatch.PaidInParts([L(D(3, 4), (decimal)first), L(D(3, 7).PlusDays(late), (decimal)second)], C(0, D(3, 5), 1000m)));
+
+    [Theory]
     [InlineData("2026-10-05", "")]
     [InlineData("insurance:2026-10-05", "insurance")]
     [InlineData("cost:0a1b:2026-10-05", "cost:0a1b")]
