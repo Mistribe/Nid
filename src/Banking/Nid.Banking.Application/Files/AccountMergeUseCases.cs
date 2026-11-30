@@ -55,7 +55,7 @@ public sealed record BankAccountMergeView(
 /// </summary>
 [RequestHandler<MergeBankAccountCommand, BankAccountMergeView>]
 public sealed class MergeBankAccountHandler(
-    IContextAccessor context, BankingAccess access, IAccountStore accounts, ITransactionStore transactions, IDocumentLinks documents,
+    IContextAccessor context, BankingAccess access, IConnectionStore connections, IAccountStore accounts, ITransactionStore transactions, IDocumentLinks documents,
     ReceiptAnchors receipts, IHouseholdCalendar calendar, IUnitOfWork unitOfWork, BankReconciliation reconciliation)
     : IRequestHandler<MergeBankAccountCommand, BankAccountMergeView>
 {
@@ -92,6 +92,9 @@ public sealed class MergeBankAccountHandler(
             return BankingAccess.Fail<BankAccountMergeView>(BankingCodes.CurrencyMismatch, "The two bank accounts are in different currencies.");
 
         await using var transaction = await unitOfWork.BeginAsync(ct);
+        // The import's lock, for its creator, whose file connection feeds it: an import of theirs into the source waits for the merge, then finds
+        // the target by the moved file key. ponytail: another adult's file source on the same account (rare) is not locked.
+        await connections.FileConnectionAsync(source.CreatedBy, ct);
         // In the order an import wrote them: D23 holds back the same day's first.
         var lines = (await transactions.FindManyAsync(await transactions.IdsOfAsync([source.Id], ct), ct)).OrderBy(l => l.BookedOn).ThenBy(l => l.Id).ToList();
         var near = await transactions.NearAsync(target.Id, [.. lines.Select(l => (l.BookedOn, l.Amount))], ct);

@@ -211,6 +211,42 @@ public class AccountMergeTests(PostgresFixture fixture) : IClassFixture<Postgres
     }
 
     [Fact]
+    public async Task A_dropped_line_hands_an_unlinked_twin_its_link_and_its_declined_rule()
+    {
+        await using var s = await StartAsync(fixture);
+        var lines = await LinesAsync(s.App);
+        var item = Guid.NewGuid();
+        await using (var db = Db(s.App))
+        {
+            // F2 (api-2's probable twin) linked by a person; F1 (api-1's exact twin) unlinked by one, so no rule links it again (#837).
+            (await db.Transactions.SingleAsync(t => t.Id == lines["F2"], TestContext.Current.CancellationToken)).LinkState = "linked";
+            db.Links.Add(new LinkRow { TransactionId = lines["F2"], TargetModule = "subscriptions", TargetItemId = item, Outcome = "as_expected", DecidedBy = "person:x", DecidedAt = Now });
+            (await db.Transactions.SingleAsync(t => t.Id == lines["F1"], TestContext.Current.CancellationToken)).RuleDeclined = true;
+            await db.SaveChangesAsync(TestContext.Current.CancellationToken);
+        }
+
+        Assert.Equal((1, 1, 1, true), Counts(await MergedAsync(s.App, s.Releve, s.Synced, confirm: true)));
+
+        await using var after = Db(s.App);
+        var stored = await after.Transactions.Where(t => t.AccountId == s.Synced).ToDictionaryAsync(t => t.ProviderRef, TestContext.Current.CancellationToken);
+        Assert.Equal(("linked", item), (stored["api-2"].LinkState, (await after.Links.SingleAsync(l => l.TransactionId == lines["api-2"], TestContext.Current.CancellationToken)).TargetItemId));
+        Assert.Equal(("unlinked", true), (stored["api-1"].LinkState, stored["api-1"].RuleDeclined));
+    }
+
+    [Fact]
+    public async Task A_dropped_ignored_line_leaves_its_twin_ignored()
+    {
+        await using var s = await StartAsync(fixture);
+        var lines = await LinesAsync(s.App);
+        await SendAsync(s.App, HttpMethod.Post, $"/transactions/{lines["F1"]}/ignore", new { });
+
+        Assert.Equal((1, 1, 1, true), Counts(await MergedAsync(s.App, s.Releve, s.Synced, confirm: true)));
+
+        await using var db = Db(s.App);
+        Assert.Equal("ignored", (await db.Transactions.SingleAsync(t => t.Id == lines["api-1"], TestContext.Current.CancellationToken)).LinkState);
+    }
+
+    [Fact]
     public async Task Kept_probable_duplicates_move_with_the_others()
     {
         await using var s = await StartAsync(fixture);
