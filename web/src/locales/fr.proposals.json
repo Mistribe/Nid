@@ -588,6 +588,8 @@
       "valuationId": "Valeur",
       "value": "Valeur",
       "registeredOn": "Mise en circulation",
+      "nextInspectionOn": "Prochain contrôle technique",
+      "nextServiceOn": "Prochain entretien",
       "visibility": "Visibilité",
       "weightGrams": "Poids (g)",
       "website": "Site web",
