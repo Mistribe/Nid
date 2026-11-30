@@ -19,8 +19,6 @@ jobs:
   build:
     runs-on: ubuntu-latest
     timeout-minutes: 30
-    outputs:
-      integration: ${{ steps.projects.outputs.integration }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -50,23 +48,55 @@ jobs:
           name: coverage-unit
           path: TestResults/*.coverage.xml
           retention-days: 1
-      # The integration projects of the tree: a new one joins the matrix below without editing this file.
+
+  # The integration jobs, from the tree. Not after `build`: each job builds its own projects anyway, so they start at once.
+  # One line per job, chosen so that every job takes about the same time (8 to 10 minutes on ubuntu-latest): the longest one
+  # tells when the pull request is done, and fewer jobs wait less for a free runner (20 at a time for the whole organisation).
+  # Nid.Host.IntegrationTests alone took 15 to 19 minutes: it runs in three parts, by namespace; the last part takes every
+  # namespace the others do not name, so a new one still runs. An integration project in no line gets a job of its own.
+  plan:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    outputs:
+      integration: ${{ steps.projects.outputs.integration }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          sparse-checkout: tests
       - id: projects
         run: |
-          projects=$(find tests -maxdepth 1 -type d -name '*.IntegrationTests' -printf '%f\n' | sort | jq -Rsc 'split("\n") | map(select(. != ""))')
-          echo "integration=$projects" >> "$GITHUB_OUTPUT"
+          groups='[
+            {"projects": ["Nid.Banking.IntegrationTests"]},
+            {"projects": ["Nid.Core.IntegrationTests"]},
+            {"projects": ["Nid.Investments.IntegrationTests", "Nid.Ai.IntegrationTests", "Nid.Income.IntegrationTests"]},
+            {"projects": ["Nid.Tax.IntegrationTests", "Nid.Platform.IntegrationTests"]},
+            {"projects": ["Nid.RealEstate.IntegrationTests", "Nid.Documents.IntegrationTests"]},
+            {"projects": ["Nid.Subscriptions.IntegrationTests", "Nid.Childcare.IntegrationTests"]},
+            {"projects": ["Nid.Assets.IntegrationTests", "Nid.Goals.IntegrationTests"]},
+            {"name": "Host-1", "projects": ["Nid.Host.IntegrationTests"], "filter": "--filter-namespace Nid.Host.IntegrationTests.Import Nid.Host.IntegrationTests.Export"},
+            {"name": "Host-2", "projects": ["Nid.Host.IntegrationTests"], "filter": "--filter-namespace Nid.Host.IntegrationTests.Mcp Nid.Host.IntegrationTests.Admin Nid.Host.IntegrationTests.Demo"},
+            {"name": "Host-3", "projects": ["Nid.Host.IntegrationTests"],
+             "filter": "--filter-not-namespace Nid.Host.IntegrationTests.Import Nid.Host.IntegrationTests.Export Nid.Host.IntegrationTests.Mcp Nid.Host.IntegrationTests.Admin Nid.Host.IntegrationTests.Demo"}
+          ]'
+          found=$(find tests -maxdepth 1 -type d -name '*.IntegrationTests' -printf '%f\n' | jq -Rsc 'split("\n") | map(select(. != ""))')
+          integration=$(jq -cn --argjson groups "$groups" --argjson found "$found" '
+            $groups + ($found - ($groups | map(.projects) | add) | map({projects: [.]}))
+            | map(.name //= (.projects | map(sub("^Nid\\."; "") | sub("\\.IntegrationTests$"; "")) | join("-"))
+                  | .projects |= join(" ") | .filter //= "")')
+          echo "$integration" | jq .
+          echo "integration=$integration" >> "$GITHUB_OUTPUT"
 
-  # Testcontainers needs the runner's Docker. One job per project, in parallel: together they took about 25 minutes in a row.
+  # Testcontainers needs the runner's Docker. A job's projects run one after the other, each against its own container.
   integration:
-    needs: build
-    if: needs.build.outputs.integration != '[]'
+    needs: plan
     runs-on: ubuntu-latest
     timeout-minutes: 30
     strategy:
-      fail-fast: false # every project's verdict, whatever the others did
+      fail-fast: false # every job's verdict, whatever the others did
       matrix:
-        project: ${{ fromJSON(needs.build.outputs.integration) }}
-    name: integration (${{ matrix.project }})
+        include: ${{ fromJSON(needs.plan.outputs.integration) }}
+    name: integration (${{ matrix.name }})
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -77,16 +107,23 @@ jobs:
       # A run takes under 10 minutes; a test still running after 10 is stuck. The hang dump then stops the run, so the job fails
       # with the test's name instead of being cancelled by the timeout above with no log at all.
       - run: |
-          coverage=()
-          [ "$COVERAGE" = true ] && coverage=(--coverage --coverage-output-format xml --coverage-output "$PROJECT.coverage.xml")
-          dotnet test --project "tests/$PROJECT" --configuration Release --hangdump --hangdump-timeout 10m --hangdump-type Mini "${coverage[@]}"
+          read -r -a filter <<< "$FILTER"
+          status=0
+          for project in $PROJECTS; do
+            coverage=()
+            [ "$COVERAGE" = true ] && coverage=(--coverage --coverage-output-format xml --coverage-output "$NAME.$project.coverage.xml")
+            dotnet test --project "tests/$project" --configuration Release --hangdump --hangdump-timeout 10m --hangdump-type Mini "${filter[@]}" "${coverage[@]}" || status=1
+          done
+          exit $status
         env:
-          PROJECT: ${{ matrix.project }}
+          NAME: ${{ matrix.name }}
+          PROJECTS: ${{ matrix.projects }}
+          FILTER: ${{ matrix.filter }}
           COVERAGE: ${{ inputs.coverage }}
       - if: ${{ !cancelled() && inputs.coverage }} # a failed test still reports the coverage of the others
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
-          name: coverage-${{ matrix.project }}
+          name: coverage-${{ matrix.name }}
           path: TestResults/*.coverage.xml
           retention-days: 1
       - name: Hung tests
@@ -97,7 +134,7 @@ jobs:
         if: failure()
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
-          name: hang-dump-${{ matrix.project }}
+          name: hang-dump-${{ matrix.name }}
           path: TestResults/*_hang.*
           retention-days: 7
           if-no-files-found: ignore
