@@ -4,6 +4,7 @@ import { present, toProblem } from '@/api/errors';
 import type { components } from '@/api/schema';
 import { ModalDialog } from '@/components/ModalDialog';
 import { ProblemMessage } from '@/components/ProblemMessage';
+import { presentConflict } from '@/components/form/fieldErrors';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import '@/locales/deletion';
@@ -58,7 +59,7 @@ export function DeleteItemDialog({ preview, previewError, closeHint, pending, er
               <Input id="delete-confirm" autoFocus autoComplete="off" value={typed} onChange={(event) => setTyped(event.target.value)} />
             </div>
           )}
-          {error ? <ProblemMessage problem={present(toProblem(error))} /> : null}
+          {error ? <ProblemMessage problem={presentConflict(t, error)} /> : null}
           <div className="flex justify-end gap-2">
             <Button type="button" variant="outline" onClick={onClose}>{t(blocked ? 'common.close' : 'common.cancel')}</Button>
             {blocked ? null : (

@@ -220,7 +220,7 @@ describe('Une proposition d’action du web', () => {
     let current = proposal({ kind: 'tax.delete_tax_year', targetItemId: null, targetName: null, subjectKey: null, payload: { id: '00000000-0000-7000-8000-0000000000f1' } });
     serve([current], { preview: {} });
     server.use(
-      http.get('*/api/v1/core/proposals/:id', () => HttpResponse.json({ proposal: current, preview: {}, canDecide: true })),
+      http.get('*/api/v1/core/proposals/:id', () => HttpResponse.json({ proposal: current, preview: {}, canDecide: true, overlaps: [] })),
       http.post('*/api/v1/core/proposals/:id/approve', () => {
         current = { ...current, version: current.version + 1 };
         return HttpResponse.json({ status: 409, code: 'core.proposal_conflict', detail: 'x' }, { status: 409 });

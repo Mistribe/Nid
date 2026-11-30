@@ -40018,6 +40018,7 @@ export interface components {
             /** Format: uint32 */
             version: number;
             editedPayload?: null | components["schemas"]["JsonElement"];
+            acknowledged?: null | string[];
         };
         ArrearsLetterView: {
             total: string;
@@ -45775,11 +45776,24 @@ export interface components {
             proposal: components["schemas"]["ProposalView"];
             preview?: null | components["schemas"]["JsonElement"];
             canDecide: boolean;
+            overlaps: components["schemas"]["ProposalOverlap"][];
         };
         ProposalList: {
             items: components["schemas"]["ProposalView"][];
             /** Format: int32 */
             total: number;
+        };
+        ProposalOverlap: {
+            /** Format: uuid */
+            id: string;
+            kind: string;
+            status: string;
+            /** Format: uuid */
+            createdByPersonId: string;
+            /** Format: uuid */
+            decidedByPersonId?: null | string;
+            /** Format: date-time */
+            decidedAt?: null | string;
         };
         ProposalView: {
             /** Format: uuid */

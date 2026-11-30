@@ -135,6 +135,18 @@
     "approved": "Proposition approuvée.",
     "rejected": "Proposition rejetée.",
     "conflict": "Cette proposition a changé.",
+    "stale": "L’élément a changé depuis cette proposition : rejetez-la et demandez-en une nouvelle.",
+    "overlap": {
+      "title": "Un changement a été approuvé depuis cette proposition",
+      "approved": "« {{action}} » approuvée par {{name}} le {{date}}.",
+      "effect": "Approuver celle-ci peut remplacer ce changement, ou l’enregistrer deux fois.",
+      "waiting": "Une autre personne a aussi une proposition en attente :",
+      "pending": "« {{action}} », proposée par {{name}}.",
+      "someone": "un autre adulte",
+      "see": "Voir",
+      "see_label": "Voir la proposition « {{action}} »",
+      "confirm": "Approuver quand même ?"
+    },
     "read_only": "Seul un adulte qui peut modifier cet élément peut décider.",
     "unsupported": "Cette proposition ne peut plus être appliquée : rejetez-la.",
     "unknown_kind": "Type de proposition inconnu : {{kind}}",

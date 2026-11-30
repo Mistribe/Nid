@@ -10,7 +10,7 @@ public static class ProposalEndpoints
 {
     public sealed record SubmitProposalBody(string Kind, Guid? TargetItemId, JsonElement Payload, string? SourceLabel);
 
-    public sealed record ApproveProposalBody(uint Version, JsonElement? EditedPayload);
+    public sealed record ApproveProposalBody(uint Version, JsonElement? EditedPayload, Guid[]? Acknowledged = null);
 
     public sealed record RejectProposalBody(uint Version, string? Note);
 
@@ -42,7 +42,7 @@ public static class ProposalEndpoints
             .Returns<ProposalDetail>();
 
         api.MapPost("/{id:guid}/approve", async (Guid id, ApproveProposalBody body, IInvoker invoker, CancellationToken ct)
-                => (await invoker.InvokeAsync(new ApproveProposalCommand(id, body.Version, body.EditedPayload), ct)).ToHttp(view => view))
+                => (await invoker.InvokeAsync(new ApproveProposalCommand(id, body.Version, body.EditedPayload, body.Acknowledged), ct)).ToHttp(view => view))
             .Returns<ProposalView>();
 
         api.MapPost("/{id:guid}/reject", async (Guid id, RejectProposalBody body, IInvoker invoker, CancellationToken ct)
