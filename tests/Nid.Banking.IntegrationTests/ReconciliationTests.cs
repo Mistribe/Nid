@@ -204,18 +204,49 @@ public class ReconciliationTests(PostgresFixture fixture) : IClassFixture<Postgr
         Assert.Equal(TransactionLinkState.Unlinked, (await LineAsync(app, purchase)).LinkState);
     }
 
+    /// <summary>#831: a refund on the card and its credit on the account a few days later: the account's credit is internal, the refund counts once.</summary>
     [Fact]
-    public async Task Two_identical_purchases_the_same_day_link_no_echo()
+    public async Task An_immediate_card_refund_echo_is_internal()
+    {
+        await using var app = await StartAsync(fixture);
+        var (courant, card) = await CardOfCourantAsync(app, CardDebit.Immediate);
+        var refund = await AddAsync(app, card, "c1", D(10, 12), 20m, "AVOIR 12/10/26 SHOP");
+        var echo = await AddAsync(app, courant, "e1", D(10, 15), 20m, "AVOIR 12/10/26 SHOP CB*0000");
+
+        Assert.Equal(1, (await PassAsync(app)).Internal);
+
+        var link = (await LinkOfAsync(app, echo))!;
+        Assert.Equal((LinkOutcome.CardSettlement, card, $"line:{refund:N}"), (link.Outcome, link.CounterpartAccount, link.TargetKey));
+        var echoed = await LineAsync(app, echo);
+        Assert.Equal((TransactionLinkState.Internal, CategorySeed.Find("internal.card")!.Id), (echoed.LinkState, echoed.Category));
+        Assert.Equal(TransactionLinkState.Unlinked, (await LineAsync(app, refund)).LinkState);
+    }
+
+    [Fact]
+    public async Task Two_identical_purchases_the_same_day_each_take_one_echo()
+    {
+        await using var app = await StartAsync(fixture);
+        var (courant, card) = await CardOfCourantAsync(app, CardDebit.Immediate);
+        var purchases = new[] { await AddAsync(app, card, "c1", D(10, 12), -42m, "CARTE SHOP"), await AddAsync(app, card, "c2", D(10, 12), -42m, "CARTE SHOP") };
+        var first = await AddAsync(app, courant, "e1", D(10, 13), -42m, "CARTE SHOP CB*0000");
+        var second = await AddAsync(app, courant, "e2", D(10, 13), -42m, "CARTE SHOP CB*0000");
+
+        Assert.Equal(2, (await PassAsync(app)).Internal);
+        Assert.Equal((TransactionLinkState.Internal, TransactionLinkState.Internal), ((await LineAsync(app, first)).LinkState, (await LineAsync(app, second)).LinkState));
+        Assert.Equal(purchases.Select(p => $"line:{p:N}").Order(), new[] { (await LinkOfAsync(app, first))!.TargetKey, (await LinkOfAsync(app, second))!.TargetKey }.Order());
+    }
+
+    [Fact]
+    public async Task Two_identical_purchases_the_same_day_and_one_echo_link_none()
     {
         await using var app = await StartAsync(fixture);
         var (courant, card) = await CardOfCourantAsync(app, CardDebit.Immediate);
         await AddAsync(app, card, "c1", D(10, 12), -42m, "CARTE SHOP");
         await AddAsync(app, card, "c2", D(10, 12), -42m, "CARTE SHOP");
-        var first = await AddAsync(app, courant, "e1", D(10, 13), -42m, "CARTE SHOP CB*0000");
-        var second = await AddAsync(app, courant, "e2", D(10, 13), -42m, "CARTE SHOP CB*0000");
+        var echo = await AddAsync(app, courant, "e1", D(10, 13), -42m, "CARTE SHOP CB*0000");
 
         Assert.Equal(0, (await PassAsync(app)).Internal);
-        Assert.Equal((TransactionLinkState.Unlinked, TransactionLinkState.Unlinked), ((await LineAsync(app, first)).LinkState, (await LineAsync(app, second)).LinkState));
+        Assert.Equal(TransactionLinkState.Unlinked, (await LineAsync(app, echo)).LinkState);
     }
 
     [Fact]
