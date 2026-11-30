@@ -452,12 +452,18 @@ public static class BankingEndpoints
                     return Results.Problem(statusCode: StatusCodes.Status400BadRequest, detail: "The file part is required.");
                 if (file.Length > StatementReader.MaxBytes)
                     return tooLarge;
-                Guid? envelopeId = null;
+                Guid? envelopeId = null, accountId = null;
                 if (Text("envelopeId") is { } rawEnvelope)
                 {
                     if (!Guid.TryParse(rawEnvelope, out var parsed))
                         return Results.Problem(statusCode: StatusCodes.Status400BadRequest, detail: "The envelopeId is not a valid identifier.");
                     envelopeId = parsed;
+                }
+                if (Text("accountId") is { } rawAccount)
+                {
+                    if (!Guid.TryParse(rawAccount, out var parsed))
+                        return Results.Problem(statusCode: StatusCodes.Status400BadRequest, detail: "The accountId is not a valid identifier.");
+                    accountId = parsed;
                 }
                 bool? Flag(string name) => Text(name) is not { } raw ? false : bool.TryParse(raw, out var value) ? value : null;
                 if (Flag("confirm") is not { } confirm || Flag("keepProbablyKnown") is not { } keep)
@@ -466,7 +472,7 @@ public static class BankingEndpoints
                 await using var stream = file.OpenReadStream();
                 var content = new byte[file.Length];
                 await stream.ReadExactlyAsync(content, ct);
-                return (await invoker.InvokeAsync(new ImportStatementCommand(content, envelopeId is { } id ? new ItemId(id) : null, confirm, keep), ct))
+                return (await invoker.InvokeAsync(new ImportStatementCommand(content, envelopeId is { } id ? new ItemId(id) : null, confirm, keep, accountId), ct))
                     .ToHttp(view => view);
             })
             .Accepts<StatementForm>("multipart/form-data")
@@ -510,7 +516,7 @@ public static class BankingEndpoints
     private const long FormSlack = 64 * 1024;
 
     /// <summary>The import form, for the OpenAPI document only: the route reads the form itself.</summary>
-    public sealed record StatementForm(IFormFile File, Guid? EnvelopeId, bool Confirm, bool KeepProbablyKnown);
+    public sealed record StatementForm(IFormFile File, Guid? EnvelopeId, bool Confirm, bool KeepProbablyKnown, Guid? AccountId);
 
     private static string Callback(IOptions<NidAuthOptions> auth) => auth.Value.PublicUrl.TrimEnd('/') + CallbackPath;
 

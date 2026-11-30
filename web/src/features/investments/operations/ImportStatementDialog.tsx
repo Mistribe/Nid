@@ -5,6 +5,7 @@ import { useApi } from '@/api/ApiProvider';
 import { toProblem, type Problem } from '@/api/errors';
 import { FormDialog } from '@/components/FormDialog';
 import { Field } from '@/components/form/Field';
+import { SelectField } from '@/components/form/SelectField';
 import { formatLocalDate } from '@/components/LocalDate';
 import { formatCurrency } from '@/components/Money';
 import { SwitchField } from '@/components/page/SwitchField';
@@ -21,7 +22,8 @@ const PROPOSALS = '/api/v1/core/proposals' as const;
 
 /**
  * Bank sync spec §5.2: a statement file read once to preview what it holds (nothing written), then sent again with « Importer ».
- * Dropped on an envelope (`envelopeId`), its account becomes that envelope's.
+ * Dropped on an envelope (`envelopeId`), its account becomes that envelope's. A file no account matches may go into one the preview offers
+ * (#832): picking it previews again, its counts being that account's.
  */
 export default function ImportStatementDialog({ envelopeId, onClose, onDone }: {
   envelopeId?: string; onClose: () => void; onDone: (message: string) => void;
@@ -32,6 +34,8 @@ export default function ImportStatementDialog({ envelopeId, onClose, onDone }: {
   const [file, setFile] = useState<File | null>(null);
   const [preview, setPreview] = useState<StatementImport | null>(null);
   const [keep, setKeep] = useState(false);
+  // '': a new account, the default.
+  const [account, setAccount] = useState('');
   const [problem, setProblem] = useState<Problem | null>(null);
   const [pending, setPending] = useState(false);
   // The file picked now: an answer about another one (picked while it was read) is dropped.
@@ -42,15 +46,16 @@ export default function ImportStatementDialog({ envelopeId, onClose, onDone }: {
     setFile(next);
     setPreview(null);
     setKeep(false);
+    setAccount('');
     setProblem(refused);
   };
 
-  const send = async (done: (message?: string) => void) => {
+  const send = async (done: (message?: string) => void, confirm: boolean, accountId = account) => {
     if (!file) return;
     setProblem(null);
     setPending(true);
     try {
-      const answer = await importStatement(fetchClient, file, { envelopeId, confirm: preview !== null, keepProbablyKnown: preview !== null && keep });
+      const answer = await importStatement(fetchClient, file, { envelopeId, accountId: accountId || undefined, confirm, keepProbablyKnown: confirm && keep });
       if (picked.current !== file) return;
       if (!answer.written) { setPreview(answer); return; }
       // The lines, the accounts, and the closing balance turned into a value or a proposal.
@@ -67,7 +72,7 @@ export default function ImportStatementDialog({ envelopeId, onClose, onDone }: {
   return (
     <FormDialog title={t('banks.import.title')} onClose={onClose} onDone={onDone}>
       {({ titleId, done }) => (
-        <form aria-labelledby={titleId} noValidate className="space-y-4" onSubmit={(event) => { event.preventDefault(); event.stopPropagation(); void send(done); }}>
+        <form aria-labelledby={titleId} noValidate className="space-y-4" onSubmit={(event) => { event.preventDefault(); event.stopPropagation(); void send(done, preview !== null); }}>
           {/* An alert, as a document upload's: the focus stays on the button. */}
           {problem ? <p role="alert" className="text-sm text-destructive">{statementErrorText(t, problem)}</p> : null}
           <Field label={t('banks.import.file')}>
@@ -76,6 +81,15 @@ export default function ImportStatementDialog({ envelopeId, onClose, onDone }: {
                 onFiles={([next]) => choose(next, null)} onRefused={() => choose(null, { status: 415, code: 'banking.file_format' })} />
             )}
           </Field>
+          {preview && preview.accounts.length > 0 ? (
+            <Field label={t('banks.import.target')} hint={t('banks.import.target_hint')}>
+              {(control) => (
+                <SelectField {...control} value={account} disabled={pending}
+                  onValueChange={(next) => { setAccount(next); setKeep(false); void send(done, false, next); }}
+                  options={[{ value: '', label: t('banks.import.new_account') }, ...preview.accounts.map((a) => ({ value: a.id, label: a.ibanMasked ? `${a.name} · ${a.ibanMasked}` : a.name }))]} />
+              )}
+            </Field>
+          ) : null}
           {/* Always on the page, empty at first: a live region added with its first message is not announced. */}
           <div aria-live="polite" className="space-y-1 text-sm">
             {preview ? (

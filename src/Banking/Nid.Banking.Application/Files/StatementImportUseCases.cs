@@ -18,9 +18,10 @@ namespace Nid.Banking.Application.Files;
 /// Spec §5.2: a statement file read, its account found or created, then previewed (<paramref name="Confirm"/> false: nothing written) or
 /// written. Two calls of the same command, no server state: the browser sends the file again to confirm. Dropped on
 /// <paramref name="Envelope"/>, the account must be, or become, that envelope's. <paramref name="KeepProbablyKnown"/> writes the lines D23
-/// sets aside.
+/// sets aside. <paramref name="Account"/> is the account the importer picked for a file no key finds (#832): the import goes into it, and
+/// its next one finds it by itself.
 /// </summary>
-public sealed record ImportStatementCommand(byte[] File, ItemId? Envelope, bool Confirm, bool KeepProbablyKnown)
+public sealed record ImportStatementCommand(byte[] File, ItemId? Envelope, bool Confirm, bool KeepProbablyKnown, Guid? Account = null)
     : ICommand<StatementImportView>, IBrowserOnly, IRecordsSecurityEvent, IRequiresBanking
 {
     /// <summary>Spec §10: a written import, under the account's envelope when it has one; counts only, never a label, an amount or an IBAN.</summary>
@@ -41,12 +42,16 @@ public sealed record ImportStatementCommand(byte[] File, ItemId? Envelope, bool 
 /// What an import finds: <paramref name="NewCount"/> lines written (or that would be), <paramref name="KnownCount"/> already stored,
 /// <paramref name="ProbablyKnownCount"/> held for lines the API gave (D23), written, and counted new, only when kept.
 /// <paramref name="AccountId"/> is <c>null</c> in the preview of a new account; <paramref name="ClosingBalance"/> a decimal string in the file's
-/// <paramref name="Currency"/>.
+/// <paramref name="Currency"/>. <paramref name="Accounts"/>: for a file without an IBAN no key finds, off an envelope, the accounts the importer
+/// may pick instead of a new one (#832); empty otherwise.
 /// </summary>
 public sealed record StatementImportView(
     string Format, Guid? AccountId, bool NewAccount, string AccountName, string? IbanMasked, LocalDate? From, LocalDate? To, int NewCount,
     int KnownCount, int ProbablyKnownCount, string Currency, string? ClosingBalance, LocalDate? ClosingBalanceOn, bool Written,
-    [property: JsonIgnore] Guid ImporterId = default, [property: JsonIgnore] Guid? EnvelopeId = null);
+    IReadOnlyList<StatementImportAccount> Accounts, [property: JsonIgnore] Guid ImporterId = default, [property: JsonIgnore] Guid? EnvelopeId = null);
+
+/// <summary>An account a statement may go into: its id, name and masked IBAN only.</summary>
+public sealed record StatementImportAccount(Guid Id, string Name, string? IbanMasked);
 
 /// <summary>
 /// A preview runs the import as a confirmation would, in one unit of work it never commits: its counts are the write's. An account the
@@ -86,6 +91,19 @@ public sealed class ImportStatementHandler(
         // First, for its lock: two imports of one person run one after the other.
         var fileConnection = await connections.FileConnectionAsync(access.Person, ct);
         var found = await accounts.FindFromFileAsync(file.Iban, file.AccountId, ct);
+        // #832: no key finds a synced account for a file without an IBAN; the importer may pick one of theirs instead of a new account.
+        IReadOnlyList<StatementImportAccount> offered = found is null && command.Envelope is null && file.Iban is null
+            ? await PickableAsync(currency, file.Card, ct)
+            : [];
+        var picked = false;
+        if (command.Account is { } pick && found?.Id != pick)
+        {
+            // An account of another kind or IBAN is another account; one the importer cannot write is refused below, as any.
+            if (found is not null || await accounts.FindAsync(pick, ct) is not { } picking
+                || (picking.Kind == BankAccountKind.Card) != file.Card || await accounts.HasOtherIbanAsync(picking.Id, file.Iban, ct))
+                return Mismatch();
+            (found, picked) = (picking, true);
+        }
         // A file not found by its keys (an OFX gives the bank's account number, a session may give no IBAN) goes into the chosen
         // envelope's account, unless their IBANs differ.
         if (found is null && command.Envelope is { } chosen && await accounts.ForEnvelopeAsync(chosen, ct) is { } held
@@ -102,6 +120,9 @@ public sealed class ImportStatementHandler(
         // Another person's import committed since the lookup: their account, which this one has not been allowed to write.
         if (account.CreatedBy != access.Person && found is null)
             return Mismatch();
+        // The next import of this file finds the picked account by itself. Only its owner's: a file source makes the importer an owner.
+        if (picked && await access.OwnsAsync(account, ct))
+            await accounts.AddFileSourceAsync(account.Id, fileConnection, file.Iban, file.AccountId, ct);
 
         if (command.Envelope is { } target && account.Envelope != target)
         {
@@ -122,7 +143,7 @@ public sealed class ImportStatementHandler(
         var view = new StatementImportView(
             file.Format, found is null && !command.Confirm ? null : account.Id, found is null, account.Name, account.IbanMasked, file.From, file.To,
             written.Added, written.Known, probable.Count(p => p), currency.Code, file.ClosingBalance?.ToString("0.00", CultureInfo.InvariantCulture), file.ClosingBalanceOn,
-            command.Confirm, access.Person.Value, account.Envelope?.Value);
+            command.Confirm, offered, access.Person.Value, account.Envelope?.Value);
         if (!command.Confirm)
             return Result.Success(view); // rolled back
 
@@ -132,6 +153,14 @@ public sealed class ImportStatementHandler(
             await valuation.ValueAsync(services, access.Person, account, await calendar.TodayAsync(ct), manual: false, ct);
         await transaction.CommitAsync(ct);
         return Result.Success(view);
+    }
+
+    /// <summary>The accounts of this currency and kind (a card, or not) the importer writes, not ignored, by name.</summary>
+    private async Task<IReadOnlyList<StatementImportAccount>> PickableAsync(Currency currency, bool card, CancellationToken ct)
+    {
+        var fitting = (await accounts.AllAsync(ct)).Where(a => !a.Ignored && a.Currency == currency && (a.Kind == BankAccountKind.Card) == card).ToList();
+        return [.. (await access.ReadableAsync(fitting, ct)).Where(r => r.CanWrite)
+            .Select(r => new StatementImportAccount(r.Account.Id, r.Account.Name, r.Account.IbanMasked)).OrderBy(a => a.Name, StringComparer.CurrentCulture)];
     }
 
     private static Result<StatementImportView> Mismatch()

@@ -19,14 +19,16 @@ export function useTransactions(envelopeId: string, from?: string, to?: string) 
 
 /**
  * One statement file as `multipart/form-data` (as a document upload: the client keeps the CSRF header, the browser writes the
- * boundary). `confirm: false` previews, writing nothing; the same file is sent again with `confirm: true`. A refusal is thrown as a `ProblemError`.
+ * boundary). `confirm: false` previews, writing nothing; the same file is sent again with `confirm: true`. `accountId` is an account the preview
+ * offered (#832). A refusal is thrown as a `ProblemError`.
  */
 export async function importStatement(
-  fetchClient: Api['fetchClient'], file: File, fields: { envelopeId?: string; confirm: boolean; keepProbablyKnown: boolean },
+  fetchClient: Api['fetchClient'], file: File, fields: { envelopeId?: string; accountId?: string; confirm: boolean; keepProbablyKnown: boolean },
 ): Promise<StatementImport> {
   const body = new FormData();
   body.append('file', file);
   if (fields.envelopeId) body.append('envelopeId', fields.envelopeId);
+  if (fields.accountId) body.append('accountId', fields.accountId);
   body.append('confirm', String(fields.confirm));
   body.append('keepProbablyKnown', String(fields.keepProbablyKnown));
   const { data, error } = await fetchClient.POST(STATEMENTS, { body: body as never });
