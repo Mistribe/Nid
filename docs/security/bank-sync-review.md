@@ -451,7 +451,8 @@ Amendement de la spec : §15, « 5C tel que construit ».
 ans d'historique dépose des centaines de propositions ; ou deux charges égales font relier la mauvaise.
 
 **Couverture.** La première liaison d'un libellé passe toujours par un humain (à la main, ou une proposition approuvée) ;
-ensuite seule une règle relie, et seulement quand elle désigne une cible unique avec une charge dans la tolérance. Une
+ensuite seule une règle relie, et seulement quand elle désigne une cible unique avec une charge dans la tolérance, de sa date ou
+du jour où la banque la prélève d'habitude (la médiane des derniers liens de cette charge, sur le même compte). Une
 opération qui a une règle applicable n'est jamais proposée vers une autre cible. Deux charges égales ne font aucun candidat.
 Une devise sans taux ne relie jamais automatiquement. Rien ne demande un humain pour une opération de plus de 45 jours ; au plus
 une proposition de liaison par élément et par passage ; un groupe récurrent n'est proposé qu'une fois pour toutes. Les opérations de

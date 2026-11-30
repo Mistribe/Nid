@@ -224,6 +224,18 @@ public class BankingNotificationTests(PostgresFixture fixture) : IClassFixture<P
     }
 
     [Fact]
+    public async Task A_charge_usually_taken_late_is_missing_later()
+    {
+        await using var app = await BankingApi.StartAsync(fixture);
+        var account = await AccountAsync(app);
+        var netflix = await MonthlyAsync(app);
+        await LinkedAsync(app, account, netflix, "subscriptions", "2026-04-05", D(4, 15), -12.99m, LinkOutcome.AsExpected, 12.99m, D(4, 16));
+
+        Assert.Empty(Findings(await SignalsAsync(app, app.AdultA, D(5, 21)), "banking.charge_missing"));
+        Assert.Single(Findings(await SignalsAsync(app, app.AdultA, D(5, 22)), "banking.charge_missing"));
+    }
+
+    [Fact]
     public async Task An_item_never_linked_has_no_missing_charge()
     {
         await using var app = await BankingApi.StartAsync(fixture);
