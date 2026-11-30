@@ -45,6 +45,17 @@ public static class ChargeMatch
             && Period.DaysBetween(p.First.BookedOn, p.Second.BookedOn) <= days);
     }
 
+    /// <summary>
+    /// #836: whether the lines near <paramref name="charge"/> (its direction, within its tolerance) add up to it: a cost or an instalment
+    /// debited in two lines. Only lines of the charge's currency count.
+    /// </summary>
+    public static bool PaidInParts(IEnumerable<Line> lines, Due charge)
+    {
+        var near = lines.Where(l => Near(l, [charge]).Count > 0).ToList();
+        return near.All(l => string.Equals(l.Currency, charge.Currency, StringComparison.Ordinal))
+            && Math.Round(Math.Abs(near.Sum(l => l.Amount)), 2) == Math.Round(charge.Amount, 2);
+    }
+
     /// <summary>The single near charge that agrees, or null (none, or two or more).</summary>
     public static int? SingleCandidate(Line line, IReadOnlyList<Due> charges, Func<Due, decimal?> converted)
     {

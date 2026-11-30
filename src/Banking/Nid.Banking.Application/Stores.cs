@@ -348,7 +348,8 @@ public interface ILinkStore
 
     /// <summary>
     /// Upserts the link and sets the line's <c>link_state</c> (linked or internal) in one transaction; with a <paramref name="categoryKey"/>,
-    /// the line takes that category as a <c>link</c> one, unless a person's choice holds it (<c>CategoryPrecedence</c>).
+    /// the line takes that category as a <c>link</c> one, unless a person's choice holds it (<c>CategoryPrecedence</c>). Linked, the line
+    /// loses its <see cref="BankTransaction.RuleDeclined"/> mark.
     /// </summary>
     Task SetAsync(BankLink link, TransactionLinkState state, CancellationToken ct, string? categoryKey = null);
 
@@ -357,7 +358,7 @@ public interface ILinkStore
 
     /// <summary>
     /// Deletes the link, if any, and sets the line's state (unlinked or ignored); clears a <c>link</c> category, and when ignored a
-    /// <c>rule</c> or <c>hint</c> one too.
+    /// <c>rule</c> or <c>hint</c> one too. A linked line unlinked is marked <see cref="BankTransaction.RuleDeclined"/>.
     /// </summary>
     Task ClearAsync(Guid transaction, TransactionLinkState state, CancellationToken ct);
 
