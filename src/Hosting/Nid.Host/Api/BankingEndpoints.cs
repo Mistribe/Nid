@@ -140,6 +140,12 @@ public static class BankingEndpoints
                 => (await invoker.InvokeAsync(new BankAccountOverviewQuery(id), ct)).ToHttp(overview => overview))
             .Returns<BankAccountOverview>();
 
+        // #873: « Fusionner dans un autre compte »: without intoAccountId, the accounts offered; confirm=false previews, writing nothing.
+        api.MapPost("/accounts/{id:guid}/merge", async (Guid id, BankAccountMergeBody body, IInvoker invoker, CancellationToken ct)
+                => (await invoker.InvokeAsync(new MergeBankAccountCommand(id, body.IntoAccountId, body.Confirm ?? false, body.KeepProbablyKnown ?? false), ct))
+                    .ToHttp(view => view))
+            .Returns<BankAccountMergeView>();
+
         // #346: « Créer une enveloppe » in « Régler »: the envelope and the link, together or neither.
         api.MapPost("/accounts/{id:guid}/envelope", async (Guid id, BankAccountEnvelopeBody body, IInvoker invoker, CancellationToken ct) =>
             {
@@ -612,6 +618,10 @@ public static class BankingEndpoints
     /// <summary>#449: a suggestion dismissed: its pattern, <c>direction</c> <c>debit</c> or <c>credit</c>, and its category.</summary>
     [JsonUnmappedMemberHandling(JsonUnmappedMemberHandling.Disallow)]
     public sealed record SuggestionDismissalBody(string? Pattern, string? Direction, Guid? CategoryId);
+
+    /// <summary>#873: the account to merge into (none: the accounts offered), and whether to write it.</summary>
+    [JsonUnmappedMemberHandling(JsonUnmappedMemberHandling.Disallow)]
+    public sealed record BankAccountMergeBody(Guid? IntoAccountId, bool? Confirm, bool? KeepProbablyKnown);
 
     /// <summary>Without <c>connectionId</c>, every connection of the person.</summary>
     [JsonUnmappedMemberHandling(JsonUnmappedMemberHandling.Disallow)]

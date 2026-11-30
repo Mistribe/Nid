@@ -48,6 +48,8 @@ public class McpRouteToolTests(PostgresFixture fixture) : IClassFixture<Postgres
         "/api/v1/banking/statements",
         // An envelope made and linked from « Régler » (#346): a tool creates the envelope, then bank_account_update links it.
         "POST /api/v1/banking/accounts/{id:guid}/envelope",
+        // #873: merging a statement account into another deletes it after a preview the person confirms: a click, not a proposal.
+        "POST /api/v1/banking/accounts/{id:guid}/merge",
         // A line linked to a charge: propose_bank_link proposes it, with the line and the charge in its preview.
         "POST /api/v1/banking/transactions/{id:guid}/link",
         // #83: the household's category list is edited in Réglages › Banques, and a line's category chosen in the browser; the

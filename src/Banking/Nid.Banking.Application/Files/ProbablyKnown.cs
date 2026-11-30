@@ -13,8 +13,12 @@ public static class ProbablyKnown
     /// (D23) and the API after a file (#779) write the same operation under two labels.
     /// </summary>
     public static async Task<bool[]> ForAsync(ITransactionStore transactions, Guid account, IReadOnlyList<NewBankTransaction> lines, string other, CancellationToken ct)
+        => [.. (await TwinsAsync(transactions, account, lines, other, ct)).Select(t => t is not null)];
+
+    /// <summary><see cref="ForAsync"/>, each line held back with the stored line that holds it (#873: its twin), null otherwise.</summary>
+    public static async Task<Guid?[]> TwinsAsync(ITransactionStore transactions, Guid account, IReadOnlyList<NewBankTransaction> lines, string other, CancellationToken ct)
     {
-        var probable = new bool[lines.Count];
+        var probable = new Guid?[lines.Count];
         if (!await transactions.HasFetchedViaAsync(account, other, ct))
             return probable;
 
@@ -30,16 +34,16 @@ public static class ProbablyKnown
             .Where(i => !storedFingerprints.Contains(fingerprints[i]) && !(lines[i].ProviderRef is { } r && storedRefs.Contains(r)))
             .GroupBy(i => (lines[i].Amount, lines[i].BookedOn))
             .ToDictionary(g => g.Key, g => new Queue<int>(g));
-        var unmatched = twins.Where(t => !Take(t.Amount, t.BookedOn)).ToList();
+        var unmatched = twins.Where(t => !Take(t, t.BookedOn)).ToList();
         foreach (var t in unmatched)
-            _ = Take(t.Amount, t.BookedOn.PlusDays(-1)) || Take(t.Amount, t.BookedOn.PlusDays(1));
+            _ = Take(t, t.BookedOn.PlusDays(-1)) || Take(t, t.BookedOn.PlusDays(1));
         return probable;
 
-        bool Take(decimal amount, LocalDate on)
+        bool Take(BankTransaction twin, LocalDate on)
         {
-            if (!open.TryGetValue((amount, on), out var waiting) || !waiting.TryDequeue(out var i))
+            if (!open.TryGetValue((twin.Amount, on), out var waiting) || !waiting.TryDequeue(out var i))
                 return false;
-            probable[i] = true;
+            probable[i] = twin.Id;
             return true;
         }
     }

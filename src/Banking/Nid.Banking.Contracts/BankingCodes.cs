@@ -89,6 +89,15 @@ public static class BankingCodes
     /// <summary>A statement file holding statements of more than one account (or currency).</summary>
     public const string FileSeveralAccounts = "banking.file_several_accounts";
 
+    /// <summary>#873: an account merged into another is on an envelope: it is detached first.</summary>
+    public const string MergeEnvelope = "banking.merge_envelope";
+
+    /// <summary>#873: only an account fed by statement files alone is merged into another (no bank connection, no line of the bank's).</summary>
+    public const string MergeSource = "banking.merge_source";
+
+    /// <summary>#873: an account is merged into another one, of its kind (a card into a card) and not of another IBAN.</summary>
+    public const string MergeTarget = "banking.merge_target";
+
     /// <summary>Linking or ignoring a line that is not <c>unlinked</c> (409).</summary>
     public const string TransactionLinked = "banking.transaction_linked";
 

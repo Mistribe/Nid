@@ -725,6 +725,9 @@ public static class RequestCatalogue
         new(typeof(UpdateBankAccountCommand), false, (_, item) => new UpdateBankAccountCommand(Guid.NewGuid(), item.Value, false, null, false, null, null)) { BuildOn = (_, id) => new UpdateBankAccountCommand(id, null, false, null, false, null, null) },
         // #353: an account's latest lines and a card's likely account, for its readers only (« not found » otherwise).
         new(typeof(BankAccountOverviewQuery), false, (_, _) => new BankAccountOverviewQuery(Guid.NewGuid())) { BuildOn = (_, id) => new BankAccountOverviewQuery(id) },
+        // #873: a merge's offered accounts and preview, rolled back: the actor's own accounts only (« not found » on another's).
+        new(typeof(Nid.Banking.Application.Files.MergeBankAccountCommand), false, (_, _) => new Nid.Banking.Application.Files.MergeBankAccountCommand(Guid.NewGuid(), null, false, false))
+            { BuildOn = (_, id) => new Nid.Banking.Application.Files.MergeBankAccountCommand(id, null, false, false) },
         new(typeof(Nid.Host.Composition.CreateBankAccountEnvelopeCommand), false,
             (_, _) => new Nid.Host.Composition.CreateBankAccountEnvelopeCommand(Guid.NewGuid(), "bench", "checking", false)) { BuildOn = (_, id) => new Nid.Host.Composition.CreateBankAccountEnvelopeCommand(id, "bench", "checking", false, Guid.NewGuid()) },
         new(typeof(Nid.Banking.Application.Sync.SyncAllCommand), false, (_, _) => new Nid.Banking.Application.Sync.SyncAllCommand()),

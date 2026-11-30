@@ -140,6 +140,19 @@ public interface IAccountStore
     /// </summary>
     Task AddFileSourceAsync(Guid account, Guid fileConnection, string? iban, string accountId, CancellationToken ct);
 
+    /// <summary>#873: those of <paramref name="accounts"/> fed by statement files alone: seen by <c>file</c> connections only, no <c>api</c> line.</summary>
+    Task<IReadOnlySet<Guid>> StatementOnlyAsync(IReadOnlyCollection<Guid> accounts, CancellationToken ct);
+
+    /// <summary>
+    /// #873: moves <paramref name="source"/> into <paramref name="target"/>, then deletes it. Its lines keep their ids, so their links, notes,
+    /// parts and categories follow; those of <paramref name="dropped"/> are deleted instead, after handing their twin (the value) their note,
+    /// a person's category or split, and their link or ignoring, each only when the twin has none. Link rules, recurring groups and category
+    /// rules move unless the target has their equivalent; other lines' links to the account and its attached cards follow it. With
+    /// <paramref name="moveSources"/>, its file sources move where the target has none on that connection; its IBAN goes to a target
+    /// without one. False, nothing written, when both accounts hold different IBANs.
+    /// </summary>
+    Task<bool> MergeAsync(Guid source, Guid target, IReadOnlyDictionary<Guid, Guid> dropped, bool moveSources, CancellationToken ct);
+
     /// <summary>
     /// A bank connection outranks a statement file: when the account's creator holds it through their <c>file</c> connection only, it
     /// becomes <paramref name="person"/>'s, its balance settings (auto-apply, ignored) reset. Whether it changed hands.

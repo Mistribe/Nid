@@ -665,6 +665,11 @@ public class StatementImportTests(PostgresFixture fixture) : IClassFixture<Postg
 
         public Task<bool> ClaimFromFileAsync(Guid account, PersonId person, CancellationToken ct) => inner.ClaimFromFileAsync(account, person, ct);
 
+        public Task<IReadOnlySet<Guid>> StatementOnlyAsync(IReadOnlyCollection<Guid> accounts, CancellationToken ct) => inner.StatementOnlyAsync(accounts, ct);
+
+        public Task<bool> MergeAsync(Guid source, Guid target, IReadOnlyDictionary<Guid, Guid> dropped, bool moveSources, CancellationToken ct)
+            => inner.MergeAsync(source, target, dropped, moveSources, ct);
+
         public Task<BankAccount?> ForEnvelopeAsync(ItemId envelope, CancellationToken ct) => inner.ForEnvelopeAsync(envelope, ct);
 
         public Task<bool> HasOtherIbanAsync(Guid account, string? iban, CancellationToken ct) => inner.HasOtherIbanAsync(account, iban, ct);

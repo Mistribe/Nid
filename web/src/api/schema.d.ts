@@ -16801,6 +16801,101 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/banking/accounts/{id}/merge": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    id: string;
+                };
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": components["schemas"]["BankAccountMergeBody"];
+                };
+            };
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["BankAccountMergeView"];
+                    };
+                };
+                /** @description Bad Request */
+                400: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/problem+json": components["schemas"]["ProblemDetails"];
+                    };
+                };
+                /** @description Unauthorized */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/problem+json": components["schemas"]["ProblemDetails"];
+                    };
+                };
+                /** @description Forbidden */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/problem+json": components["schemas"]["ProblemDetails"];
+                    };
+                };
+                /** @description Not Found */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/problem+json": components["schemas"]["ProblemDetails"];
+                    };
+                };
+                /** @description Conflict */
+                409: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/problem+json": components["schemas"]["ProblemDetails"];
+                    };
+                };
+                /** @description Unprocessable Entity */
+                422: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/problem+json": components["schemas"]["ProblemDetails"];
+                    };
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/banking/accounts/{id}/envelope": {
         parameters: {
             query?: never;
@@ -40268,6 +40363,24 @@ export interface components {
             dependentId?: null | string;
             visibility?: null | string;
         };
+        BankAccountMergeBody: {
+            /** Format: uuid */
+            intoAccountId?: null | string;
+            confirm?: null | boolean;
+            keepProbablyKnown?: null | boolean;
+        };
+        BankAccountMergeView: {
+            accounts: components["schemas"]["StatementImportAccount"][];
+            /** Format: uuid */
+            into?: null | string;
+            /** Format: int32 */
+            movedCount: number;
+            /** Format: int32 */
+            knownCount: number;
+            /** Format: int32 */
+            probablyKnownCount: number;
+            written: boolean;
+        };
         BankAccountOverview: {
             recent: components["schemas"]["BankTransactionView"][];
             /** Format: uuid */
@@ -40303,6 +40416,8 @@ export interface components {
             minPayments?: null | number;
             /** @default false */
             countWithdrawals: boolean;
+            /** @default false */
+            statementOnly: boolean;
         };
         BankCategoryView: {
             /** Format: uuid */

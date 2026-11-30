@@ -61,7 +61,7 @@ public partial class AuditCompletenessTests(PostgresFixture fixture) : IClassFix
         ["src/Ai/Nid.Ai.Infrastructure/Persistence/JobStore.cs"] = 3, // job: excluded (operational state, AiAuditMap), the purge of finished jobs (#483), a queued or running job re-classed (#599, #623), a deleted file's jobs (#600)
         ["src/Assets/Nid.Assets.Infrastructure/Persistence/AssetRecordStore.cs"] = 1, // the asset's row lock: writes nothing
         ["src/Banking/Nid.Banking.Infrastructure/Persistence/AccountReadLog.cs"] = 1, // account_read: excluded (fetched data), the week's purge
-        ["src/Banking/Nid.Banking.Infrastructure/Persistence/AccountStore.cs"] = 1,  // last_valued_on, balance_conflict_on: the sync's bookkeeping, not a decision (as last_used_at)
+        ["src/Banking/Nid.Banking.Infrastructure/Persistence/AccountStore.cs"] = 4,  // last_valued_on, balance_conflict_on: the sync's bookkeeping, not a decision (as last_used_at); #873's merge: transaction and recurring_group, excluded (its lines dropped or moved, the job's memory moved)
         ["src/Banking/Nid.Banking.Infrastructure/Persistence/ConnectionStore.cs"] = 1, // a person's file-import advisory lock: no row written
         ["src/Banking/Nid.Banking.Infrastructure/Persistence/CategoryStore.cs"] = 6, // transaction, transaction_part: excluded (a line's category, its categorised_by is its record; from its stored link, many lines at once)
         ["src/Banking/Nid.Banking.Infrastructure/Persistence/CategoryRuleStore.cs"] = 1, // last_used_at (not audited, as the link rules')
