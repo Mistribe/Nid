@@ -46829,6 +46829,14 @@ export interface components {
             envelopeId?: null | string;
             confirm: boolean;
             keepProbablyKnown: boolean;
+            /** Format: uuid */
+            accountId?: null | string;
+        };
+        StatementImportAccount: {
+            /** Format: uuid */
+            id: string;
+            name: string;
+            ibanMasked?: null | string;
         };
         StatementImportView: {
             format: string;
@@ -46852,6 +46860,7 @@ export interface components {
             /** Format: date */
             closingBalanceOn?: null | string;
             written: boolean;
+            accounts: components["schemas"]["StatementImportAccount"][];
         };
         StatementSummaryBody: {
             /** Format: int32 */

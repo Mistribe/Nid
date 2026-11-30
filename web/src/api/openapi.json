@@ -72041,6 +72041,35 @@
           },
           "keepProbablyKnown": {
             "type": "boolean"
+          },
+          "accountId": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "format": "uuid"
+          }
+        }
+      },
+      "StatementImportAccount": {
+        "required": [
+          "id",
+          "name"
+        ],
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "name": {
+            "type": "string"
+          },
+          "ibanMasked": {
+            "type": [
+              "null",
+              "string"
+            ]
           }
         }
       },
@@ -72053,7 +72082,8 @@
           "knownCount",
           "probablyKnownCount",
           "currency",
-          "written"
+          "written",
+          "accounts"
         ],
         "type": "object",
         "properties": {
@@ -72123,6 +72153,12 @@
           },
           "written": {
             "type": "boolean"
+          },
+          "accounts": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/StatementImportAccount"
+            }
           }
         }
       },

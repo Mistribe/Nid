@@ -537,6 +537,8 @@
       "read": "Lire le relevé",
       "submit": "Importer",
       "new_account": "Nouveau compte",
+      "target": "Ajouter à",
+      "target_hint": "Ce relevé ne dit pas à quel compte il appartient. Si ce compte est déjà dans Nid, choisissez-le : ses opérations ne seront pas en double.",
       "new_one": "{{count}} nouvelle",
       "new_other": "{{count}} nouvelles",
       "known_one": "{{count}} déjà connue",

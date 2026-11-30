@@ -134,6 +134,13 @@ public interface IAccountStore
         BankAccountKind kind = BankAccountKind.Checking, string? ibanLast4 = null);
 
     /// <summary>
+    /// #832: <paramref name="account"/> is a statement's of this IBAN or account id, as a file source on <paramref name="fileConnection"/>
+    /// keyed like <see cref="UpsertFromFileAsync"/>'s, so <see cref="FindFromFileAsync"/> finds it. An account that connection already
+    /// sees keeps its source.
+    /// </summary>
+    Task AddFileSourceAsync(Guid account, Guid fileConnection, string? iban, string accountId, CancellationToken ct);
+
+    /// <summary>
     /// A bank connection outranks a statement file: when the account's creator holds it through their <c>file</c> connection only, it
     /// becomes <paramref name="person"/>'s, its balance settings (auto-apply, ignored) reset. Whether it changed hands.
     /// </summary>

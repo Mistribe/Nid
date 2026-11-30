@@ -110,6 +110,16 @@ public sealed class AccountStore(BankingDbContext db) : IAccountStore
         return ToAccount(row);
     }
 
+    public async Task AddFileSourceAsync(Guid account, Guid fileConnection, string? iban, string accountId, CancellationToken ct)
+    {
+        // ponytail: one source per account and connection (the key): a second file key of an account the file connection already sees is not remembered.
+        if (await db.Sources.FindAsync([account, fileConnection], ct) is not null)
+            return;
+        var (_, identification) = FileKeys(iban, accountId);
+        db.Sources.Add(new AccountSourceRow { AccountId = account, ConnectionId = fileConnection, ProviderUid = identification, IdentificationHash = identification });
+        await db.SaveChangesAsync(ct);
+    }
+
     public async Task<bool> ClaimFromFileAsync(Guid account, PersonId person, CancellationToken ct)
     {
         var row = await db.Accounts.SingleAsync(a => a.Id == account, ct);
