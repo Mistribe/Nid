@@ -23,6 +23,22 @@ public class CardEchoesTests
     public void A_debit_too_far_another_currency_or_a_credit_is_none()
         => Assert.Empty(CardEchoes.Pair([L(Courant, 16, -42m), L(Courant, 12, -42m, "USD"), L(Courant, 12, 42m)], [L(Carte, 12, -42m)]));
 
+    /// <summary>#831: a refund on the card echoes on the checking account as a credit.</summary>
+    [Fact]
+    public void The_same_credit_within_three_days_is_an_echo()
+    {
+        var (echo, card) = (L(Courant, 15, 42m), L(Carte, 12, 42m));
+
+        Assert.Equal([(echo.Id, card.Id)], CardEchoes.Pair([echo, L(Courant, 13, -42m)], [card]));
+    }
+
+    [Fact]
+    public void A_debit_never_echoes_a_credit()
+    {
+        Assert.Empty(CardEchoes.Pair([L(Courant, 12, -42m)], [L(Carte, 12, 42m)]));
+        Assert.Empty(CardEchoes.Pair([L(Courant, 12, 42m)], [L(Carte, 12, -42m)]));
+    }
+
     [Fact]
     public void Each_line_pairs_once_nearest_first()
     {

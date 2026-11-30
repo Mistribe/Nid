@@ -115,7 +115,8 @@ public static class CardSettlement
 
 /// <summary>
 /// #416: an immediate-debit card's line and its echo, the same debit on the checking account the card is attached to within
-/// <see cref="InternalTransfers.Days"/> days. One echo per card line and one card line per echo, nearest first. #830: identical lines
+/// <see cref="InternalTransfers.Days"/> days (#831: or the same credit, a refund; never a debit for a credit). One echo per card line and one
+/// card line per echo, nearest first. #830: identical lines
 /// (same amount and currency, the echoes booked one day and the card lines one day) are interchangeable, so as many echoes as card lines
 /// pair one to one; any other tie (two candidates equally near, unequal counts) links to none of them.
 /// </summary>
@@ -132,7 +133,7 @@ public static class CardEchoes
         var candidates = (
             from d in checking
             from c in card
-            where d.Amount < 0 && c.Amount < 0
+            where d.Amount != 0 && Math.Sign(d.Amount) == Math.Sign(c.Amount)
                 && string.Equals(d.Currency, c.Currency, StringComparison.Ordinal)
                 && Math.Round(d.Amount, 2) == Math.Round(c.Amount, 2)
                 && Math.Abs(Period.DaysBetween(c.BookedOn, d.BookedOn)) <= InternalTransfers.Days
