@@ -84,6 +84,9 @@
       "transaction": "Opération",
       "charge": "Charge attendue",
       "gap": "Écart",
+      "linked_same": "Cette opération est déjà reliée à cette échéance : approuver clôt la proposition, sans rien changer.",
+      "linked_to": "Cette opération est déjà reliée à {{name}}, mais pas à l’échéance proposée : rejetez la proposition, ou déliez d’abord l’opération.",
+      "linked": "Cette opération est déjà reliée ou ignorée : rejetez la proposition, ou déliez d’abord l’opération.",
       "as_proposed": "Une opération se relie telle que proposée : approuvez, ou rejetez puis reliez-la à la main depuis « Opérations à relier »."
     },
     "recurring": {

@@ -32,11 +32,23 @@ public sealed class TransactionLinker(
     public static bool Linkable(string? module) => module is "subscriptions" or "realestate" or "childcare" or Assets;
 
     /// <summary>
-    /// The line, when the actor may link it to <paramref name="item"/>: they write its account, as unlinking asks (not found when they cannot
-    /// read it, forbidden when they only read it), write the item, the item is of a linkable <paramref name="module"/>
-    /// (<see cref="BankingCodes.LinkTarget"/>), and the line is unlinked (<see cref="BankingCodes.TransactionLinked"/>).
+    /// The line, when the actor may link it to <paramref name="item"/> (<see cref="LineAsync"/>) and it is unlinked
+    /// (<see cref="BankingCodes.TransactionLinked"/>).
     /// </summary>
     public async Task<Result<BankTransaction>> CheckAsync(Guid transaction, string module, ItemId item, CancellationToken ct)
+    {
+        var found = await LineAsync(transaction, module, item, ct);
+        return found.TryGetValue(out var line) && line!.LinkState != TransactionLinkState.Unlinked
+            ? Result.Failure<BankTransaction>(new ConflictFailure("This line is already linked or ignored.") { Code = BankingCodes.TransactionLinked })
+            : found;
+    }
+
+    /// <summary>
+    /// The line, whatever its state, when the actor may link it to <paramref name="item"/>: they write its account, as unlinking asks (not
+    /// found when they cannot read it, forbidden when they only read it), write the item, and the item is of a linkable
+    /// <paramref name="module"/> (<see cref="BankingCodes.LinkTarget"/>).
+    /// </summary>
+    public async Task<Result<BankTransaction>> LineAsync(Guid transaction, string module, ItemId item, CancellationToken ct)
     {
         if (await transactions.FindAsync(transaction, ct) is not { } line)
             return Result.Failure<BankTransaction>(new NotFoundFailure("bank transaction", transaction.ToString()));
@@ -52,9 +64,16 @@ public sealed class TransactionLinker(
             return BankingAccess.Fail<BankTransaction>(BankingCodes.LinkTarget, "This item is not of that module.");
         if (module == Assets && (line.Amount >= 0 || !await vehicles.IsWritableVehicleAsync(access.Person, item, ct)))
             return BankingAccess.Fail<BankTransaction>(BankingCodes.LinkTarget, "An expense line pays a running cost of a vehicle.");
-        return line.LinkState == TransactionLinkState.Unlinked
-            ? Result.Success(line)
-            : Result.Failure<BankTransaction>(new ConflictFailure("This line is already linked or ignored.") { Code = BankingCodes.TransactionLinked });
+        return Result.Success(line);
+    }
+
+    /// <summary>The item the line is linked to, its charge's key, and its name when the actor reads it; null when it is linked to none.</summary>
+    public async Task<(ItemId Item, string? Key, string? Name)?> LinkedToAsync(Guid transaction, CancellationToken ct)
+    {
+        if ((await links.ForTransactionsAsync([transaction], ct)).GetValueOrDefault(transaction) is not { TargetItem: { } item } link)
+            return null;
+        var readable = (await policy.CheckAsync(access.Person, item, AccessKind.Read, ct)).IsSuccess;
+        return (item, link.TargetKey, readable ? (await items.FindAsync(item, ct))?.DisplayName : null);
     }
 
     /// <summary>
