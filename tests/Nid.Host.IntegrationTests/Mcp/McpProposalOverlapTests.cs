@@ -29,7 +29,7 @@ public class McpProposalOverlapTests(PostgresFixture fixture) : IClassFixture<Po
         await using var client = await McpHarness.ClientAsync(app, (await TokenApi.CreateAsync(app, person, TokenPresets.Propose)).Secret);
         var result = await client.CallToolAsync(tool, JsonSerializer.Deserialize<Dictionary<string, object?>>(JsonSerializer.Serialize(args))!);
         Assert.False(result.IsError == true, McpHarness.TextOf(result));
-        return JsonDocument.Parse(McpHarness.TextOf(result)).RootElement.GetProperty("proposal").GetProperty("id").GetGuid();
+        return JsonElement.Parse(McpHarness.TextOf(result)).GetProperty("proposal").GetProperty("id").GetGuid();
     }
 
     private static Task<Guid> InsuranceAsync(NidApp app, PersonId person, ItemId subscription, string policy)
@@ -40,7 +40,7 @@ public class McpProposalOverlapTests(PostgresFixture fixture) : IClassFixture<Po
         => app.NewOwnedSubscriptionAsync("Home insurance", Visibility.Shared, (app.AdultA, 5_000), (app.AdultB, 5_000));
 
     private static async Task<JsonElement> DetailAsync(NidApp app, PersonId person, Guid proposal)
-        => JsonDocument.Parse(await app.GetRawAsync(person, $"{Proposals}/{proposal}")).RootElement;
+        => JsonElement.Parse(await app.GetRawAsync(person, $"{Proposals}/{proposal}"));
 
     private static async Task<(Guid Id, string? Status)[]> OverlapsAsync(NidApp app, PersonId person, Guid proposal)
         => [.. (await DetailAsync(app, person, proposal)).GetProperty("overlaps").EnumerateArray()
@@ -55,7 +55,7 @@ public class McpProposalOverlapTests(PostgresFixture fixture) : IClassFixture<Po
     }
 
     private static async Task<string?> PolicyAsync(NidApp app, ItemId subscription)
-        => JsonDocument.Parse(await app.GetRawAsync(app.AdultA, $"/api/v1/subscriptions/{subscription.Value}")).RootElement
+        => JsonElement.Parse(await app.GetRawAsync(app.AdultA, $"/api/v1/subscriptions/{subscription.Value}"))
             .GetProperty("insurance").GetProperty("policyNumber").GetString();
 
     [Fact]
@@ -138,7 +138,7 @@ public class McpProposalOverlapTests(PostgresFixture fixture) : IClassFixture<Po
     {
         await using var app = await StartAsync();
         var goal = await app.NewGoalAsync("Voyage", app.AdultA, owners: [(app.AdultA, 5_000), (app.AdultB, 5_000)]);
-        var version = JsonDocument.Parse(await app.GetRawAsync(app.AdultA, $"/api/v1/goals/{goal.Value}")).RootElement.GetProperty("version").GetUInt32();
+        var version = JsonElement.Parse(await app.GetRawAsync(app.AdultA, $"/api/v1/goals/{goal.Value}")).GetProperty("version").GetUInt32();
         Task<Guid> EditAsync(PersonId person, string name)
             => ProposeAsync(app, person, "propose_edit_goal", new { id = goal.Value, body = new { name, targetAmount = "10000", version } });
         var alice = await EditAsync(app.AdultA, "Vacances");
