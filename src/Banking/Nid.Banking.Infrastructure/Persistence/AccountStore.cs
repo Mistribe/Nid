@@ -169,6 +169,9 @@ public sealed class AccountStore(BankingDbContext db) : IAccountStore
                 if (twin.CategorySource is "link" or "rule" or "hint")
                     (twin.CategoryId, twin.CategorySource, twin.CategoryRuleId, twin.CategorisedAt, twin.CategorisedBy) = (null, null, null, null, null);
             }
+            // #837: a person unlinked it: no link rule links its twin either.
+            if (twin.LinkState == "unlinked")
+                twin.RuleDeclined |= line.RuleDeclined;
             if (!Chosen.Contains(twin.CategorySource) && twin.LinkState != "ignored" && (Chosen.Contains(line.CategorySource) || (linked && line.CategorySource == "link")))
             {
                 (twin.CategoryId, twin.CategorySource, twin.CategoryRuleId, twin.CategorisedAt, twin.CategorisedBy)
