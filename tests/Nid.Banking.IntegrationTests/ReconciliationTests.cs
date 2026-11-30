@@ -205,17 +205,30 @@ public class ReconciliationTests(PostgresFixture fixture) : IClassFixture<Postgr
     }
 
     [Fact]
-    public async Task Two_identical_purchases_the_same_day_link_no_echo()
+    public async Task Two_identical_purchases_the_same_day_each_take_one_echo()
+    {
+        await using var app = await StartAsync(fixture);
+        var (courant, card) = await CardOfCourantAsync(app, CardDebit.Immediate);
+        var purchases = new[] { await AddAsync(app, card, "c1", D(10, 12), -42m, "CARTE SHOP"), await AddAsync(app, card, "c2", D(10, 12), -42m, "CARTE SHOP") };
+        var first = await AddAsync(app, courant, "e1", D(10, 13), -42m, "CARTE SHOP CB*0000");
+        var second = await AddAsync(app, courant, "e2", D(10, 13), -42m, "CARTE SHOP CB*0000");
+
+        Assert.Equal(2, (await PassAsync(app)).Internal);
+        Assert.Equal((TransactionLinkState.Internal, TransactionLinkState.Internal), ((await LineAsync(app, first)).LinkState, (await LineAsync(app, second)).LinkState));
+        Assert.Equal(purchases.Select(p => $"line:{p:N}").Order(), new[] { (await LinkOfAsync(app, first))!.TargetKey, (await LinkOfAsync(app, second))!.TargetKey }.Order());
+    }
+
+    [Fact]
+    public async Task Two_identical_purchases_the_same_day_and_one_echo_link_none()
     {
         await using var app = await StartAsync(fixture);
         var (courant, card) = await CardOfCourantAsync(app, CardDebit.Immediate);
         await AddAsync(app, card, "c1", D(10, 12), -42m, "CARTE SHOP");
         await AddAsync(app, card, "c2", D(10, 12), -42m, "CARTE SHOP");
-        var first = await AddAsync(app, courant, "e1", D(10, 13), -42m, "CARTE SHOP CB*0000");
-        var second = await AddAsync(app, courant, "e2", D(10, 13), -42m, "CARTE SHOP CB*0000");
+        var echo = await AddAsync(app, courant, "e1", D(10, 13), -42m, "CARTE SHOP CB*0000");
 
         Assert.Equal(0, (await PassAsync(app)).Internal);
-        Assert.Equal((TransactionLinkState.Unlinked, TransactionLinkState.Unlinked), ((await LineAsync(app, first)).LinkState, (await LineAsync(app, second)).LinkState));
+        Assert.Equal(TransactionLinkState.Unlinked, (await LineAsync(app, echo)).LinkState);
     }
 
     [Fact]
