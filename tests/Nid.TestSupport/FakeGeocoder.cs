@@ -16,14 +16,19 @@ public sealed class FakeGeocoder : IGeocoder
 
     public List<string> Calls { get; } = [];
 
+    /// <summary>Run while a call is in flight, before it answers: another request racing the geocoder.</summary>
+    public Func<Task>? DuringCall { get; set; }
+
     /// <summary>What every test host uses unless a test installs its own: the geocoder is unavailable.</summary>
     public static FakeGeocoder Offline() => new() { Unavailable = true };
 
-    public Task<Result<Maybe<GeocodeMatch>>> LocateAsync(string address, CancellationToken ct)
+    public async Task<Result<Maybe<GeocodeMatch>>> LocateAsync(string address, CancellationToken ct)
     {
         lock (Calls) Calls.Add(address);
-        return Task.FromResult(Unavailable
+        if (DuringCall is { } during)
+            await during();
+        return Unavailable
             ? Result.Failure<Maybe<GeocodeMatch>>(new Failure(DvfCodes.GeocoderUnavailable, "Fake geocoder failure.", null))
-            : Result.Success(Answer is { } match ? Maybe.Some(match) : Maybe.None<GeocodeMatch>()));
+            : Result.Success(Answer is { } match ? Maybe.Some(match) : Maybe.None<GeocodeMatch>());
     }
 }

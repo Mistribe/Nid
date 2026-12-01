@@ -215,6 +215,77 @@ public class PropertyDvfEndpointTests(PostgresFixture fixture) : IClassFixture<P
     }
 
     [Fact]
+    public async Task Opt_out_during_the_geocoder_call_stays()
+    {
+        await using var app = await NidApp.StartAsync(fixture);
+        var id = await HomeAsync(app);
+        await SwitchAsync(app, true);
+        Online(app, Match);
+        app.Geocoder.DuringCall = async () =>
+        {
+            app.Geocoder.DuringCall = null;
+            Assert.Equal(HttpStatusCode.OK, (await app.RawAsync(app.AdultA, HttpMethod.Delete, Dvf(id))).StatusCode);
+        };
+
+        await OptInAsync(app, id);
+
+        var view = await GetAsync(app, id);
+        Assert.False(view.GetProperty("optedIn").GetBoolean());
+        Assert.Equal(JsonValueKind.Null, view.GetProperty("location").ValueKind);
+        Assert.Single(app.Geocoder.Calls);
+    }
+
+    [Fact]
+    public async Task Dwelling_changed_during_the_geocoder_call_stays()
+    {
+        await using var app = await NidApp.StartAsync(fixture);
+        var id = await HomeAsync(app);
+        await SwitchAsync(app, true);
+        Online(app, Match);
+        app.Geocoder.DuringCall = async () =>
+        {
+            app.Geocoder.DuringCall = null;
+            await OptInAsync(app, id, "house");
+        };
+
+        await OptInAsync(app, id);
+
+        var view = await GetAsync(app, id);
+        Assert.Equal("house", S(view, "dwelling"));
+        Assert.Equal(Match.Label, Label(view));
+    }
+
+    [Fact]
+    public async Task Address_change_without_opt_in_calls_nothing()
+    {
+        await using var app = await NidApp.StartAsync(fixture);
+        var id = await HomeAsync(app);
+        await SwitchAsync(app, true);
+        Online(app, Match);
+
+        await PatchAsync(app, id, new { postalAddress = "12 rue de l'Exemple, 69002 Lyon" });
+
+        Assert.Empty(app.Geocoder.Calls);
+    }
+
+    [Fact]
+    public async Task Type_changed_to_parking_is_not_eligible()
+    {
+        await using var app = await NidApp.StartAsync(fixture);
+        var id = await HomeAsync(app);
+        await SwitchAsync(app, true);
+        Online(app, Match);
+        await OptInAsync(app, id);
+
+        await PatchAsync(app, id, new { type = "parking", postalAddress = "12 rue de l'Exemple, 69002 Lyon" });
+
+        var view = await GetAsync(app, id);
+        Assert.False(view.GetProperty("eligible").GetBoolean());
+        Assert.Equal("not_eligible", S(view, "reason"));
+        Assert.Single(app.Geocoder.Calls);
+    }
+
+    [Fact]
     public async Task Reader_cannot_opt_in()
     {
         await using var app = await NidApp.StartAsync(fixture);

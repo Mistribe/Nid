@@ -702,6 +702,30 @@ public class McpRouteToolTests(PostgresFixture fixture) : IClassFixture<Postgres
         Assert.Equal((2, "month"), (terms.GetProperty("notice").GetProperty("count").GetInt32(), terms.GetProperty("notice").GetProperty("unit").GetString()));
     }
 
+    /// <summary>#11: a proposed address change is only a dry run: the address reaches the geocoder once the adult approves it.</summary>
+    [Fact]
+    public async Task A_proposed_address_is_geocoded_only_once_approved()
+    {
+        await using var app = await NidApp.StartAsync(fixture);
+        var body = PropertyApi.Home(app);
+        body["postalAddress"] = "10 rue de l'Exemple, 69002 Lyon";
+        var id = await PropertyApi.NewPropertyAsync(app, body);
+        (await app.RawAsync(app.AdultA, HttpMethod.Patch, "/api/v1/admin/household", new { dvfEnabled = true })).EnsureSuccessStatusCode();
+        app.Geocoder.Unavailable = false;
+        app.Geocoder.Answer = new Nid.RealEstate.Contracts.GeocodeMatch(45.75m, 4.83m, "10 Rue de l'Exemple 69002 Lyon", 0.9m, "69382");
+        Assert.Equal(HttpStatusCode.OK, (await app.RawAsync(app.AdultA, HttpMethod.Put, $"{PropertyApi.Properties}/{id}/dvf", new { dwelling = "flat" })).StatusCode);
+        await using var propose = await ClientAsync(app, TokenPresets.Propose);
+
+        var proposed = await AnswerAsync(propose, "propose_edit_property", new
+        {
+            id, body = new { postalAddress = "12 rue de l'Exemple, 69002 Lyon", version = await PropertyApi.VersionAsync(app, id) },
+        });
+        Assert.Single(app.Geocoder.Calls);
+
+        Assert.Equal(HttpStatusCode.OK, (await ApproveAsync(app, app.AdultA, proposed.GetProperty("proposal").GetProperty("id").GetGuid())).StatusCode);
+        Assert.Equal(new[] { "10 rue de l'Exemple, 69002 Lyon", "12 rue de l'Exemple, 69002 Lyon" }, app.Geocoder.Calls);
+    }
+
     /// <summary>Issue #208: the insurance is proposed through set_insurance, approved, then read back by the web's route.</summary>
     [Fact]
     public async Task Insurance_is_proposed_through_set_insurance_and_set_when_approved()

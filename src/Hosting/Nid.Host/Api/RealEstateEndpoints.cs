@@ -795,10 +795,10 @@ public static class RealEstateEndpoints
     /// <summary>Spec 3C1 §4: an estimate, under the envelopes' member names; the amount an invariant decimal string (precision 1).</summary>
     public sealed record PropertyValuationBody(string? AsOf, string? Amount, string? Note);
 
-    /// <summary>Property return spec §3: every field optional; amounts and rates as decimal strings, rates as fractions.</summary>
     /// <summary><c>Dwelling</c>: <c>flat</c> or <c>house</c>.</summary>
     public sealed record PropertyDvfBody(string? Dwelling);
 
+    /// <summary>Property return spec §3: every field optional; amounts and rates as decimal strings, rates as fractions.</summary>
     public sealed record PropertyReturnAssumptionsBody(
         int? YearsAfterPinel, string? ResalePrice, string? ValueGrowth, string? RentGrowth, string? ChargesGrowth, int? VacancyMonths,
         string? RentAfterPinel, string? MarginalRate, string? ResaleFees);

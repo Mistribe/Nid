@@ -48,6 +48,8 @@ public sealed partial class PropertyStore(RealEstateDbContext db) : IPropertySto
     public async Task SaveDvfAsync(ItemId item, PropertyDvf dvf, CancellationToken ct)
     {
         var row = await db.Properties.SingleAsync(p => p.ItemId == item.Value, ct);
+        // An opt-in then its location save the row twice in one request; another request may have written it in between.
+        await db.Entry(row).ReloadAsync(ct);
         var l = dvf.Location;
         row.DvfOptIn = dvf.OptedIn;
         row.DvfOptedInBy = dvf.OptedInBy?.Value;

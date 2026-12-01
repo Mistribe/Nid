@@ -40,7 +40,7 @@ public sealed record PropertyLocationView(string Label, Instant LocatedAt);
 /// eligible, and an address other than the one already sent. Never from a read.
 /// </summary>
 public sealed partial class PropertyLocator(
-    IHouseholdSettings household, IPropertyStore properties, IGeocoder geocoder, DvfOptions options, IClock clock)
+    IHouseholdSettings household, IPropertyStore properties, IGeocoder geocoder, DvfOptions options, IClock clock, IUnitOfWork unitOfWork)
 {
     public async Task LocateAsync(ItemId item, CancellationToken ct)
     {
@@ -51,7 +51,7 @@ public sealed partial class PropertyLocator(
         if (string.IsNullOrWhiteSpace(address))
         {
             if (dvf.Location is not null || dvf.UnlocatedAddress is not null)
-                await properties.SaveDvfAsync(item, dvf with { Location = null, UnlocatedAddress = null }, ct);
+                await SaveAsync(item, null, d => d with { Location = null, UnlocatedAddress = null }, ct);
             return;
         }
         if (!DvfRules.Eligible(property.Details.Type) || !DvfRules.NeedsGeocoding(dvf, address) || !(await household.ReadAsync(ct)).DvfEnabled)
@@ -62,9 +62,27 @@ public sealed partial class PropertyLocator(
         if (!located.TryGetValue(out var found))
             return; // unavailable: nothing stored, the next write tries again
         var match = found.Some(out var m) ? m : null;
-        await properties.SaveDvfAsync(item, DvfRules.Accept(match, options.MinScore)
-            ? dvf with { Location = new PropertyLocation(match!.Latitude, match.Longitude, match.Label, match.Score, match.CityCode, sent, clock.GetCurrentInstant()), UnlocatedAddress = null }
-            : dvf with { Location = null, UnlocatedAddress = sent }, ct);
+        var location = DvfRules.Accept(match, options.MinScore)
+            ? new PropertyLocation(match!.Latitude, match.Longitude, match.Label, match.Score, match.CityCode, sent, clock.GetCurrentInstant())
+            : null;
+        await SaveAsync(item, sent, d => d with { Location = location, UnlocatedAddress = location is null ? sent : null }, ct);
+    }
+
+    /// <summary>
+    /// Applies <paramref name="change"/> to the DVF block as it is now, under the row lock: an opt-out, a new dwelling or a newer address
+    /// written during the geocoder call stays. Dropped unless still opted in with the address <paramref name="sent"/> (null: still none).
+    /// Tracked writes, as every other property write, so the audit log sees them.
+    /// </summary>
+    private async Task SaveAsync(ItemId item, string? sent, Func<PropertyDvf, PropertyDvf> change, CancellationToken ct)
+    {
+        await using var transaction = await unitOfWork.BeginAsync(ct);
+        await properties.LockAsync(item, ct);
+        var dvf = await properties.FindDvfAsync(item, ct);
+        var address = (await properties.FindAsync(item, ct))?.Details.PostalAddress?.Trim();
+        if (!dvf.OptedIn || (string.IsNullOrEmpty(address) ? null : address) != sent)
+            return;
+        await properties.SaveDvfAsync(item, change(dvf), ct);
+        await transaction.CommitAsync(ct);
     }
 
     /// <summary>
