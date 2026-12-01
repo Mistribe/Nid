@@ -55,7 +55,7 @@ public interface IProposalSubmitter
 {
     Task<Result<bool>> SubmitAsync(string kind, ItemId? item, JsonElement payload, string? sourceLabel, CancellationToken ct);
 
-    /// <summary>The payloads of the pending proposals of <paramref name="kind"/> on <paramref name="item"/>, whoever submitted them.</summary>
+    /// <summary>The payloads of the pending proposals of <paramref name="kind"/> on <paramref name="item"/>, whoever submitted them. No access check: for in-process callers (jobs) only, never a route.</summary>
     Task<IReadOnlyList<JsonElement>> PendingAsync(string kind, ItemId item, CancellationToken ct);
 }
 

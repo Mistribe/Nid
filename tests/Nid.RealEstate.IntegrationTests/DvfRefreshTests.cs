@@ -253,4 +253,24 @@ public class DvfRefreshTests(PostgresFixture fixture) : IClassFixture<PostgresFi
         Assert.Single(await ProposalsAsync(app, id));
         Assert.Empty(await PendingAsync(app, refused));
     }
+
+    [Fact]
+    public async Task A_property_that_throws_does_not_stop_the_others()
+    {
+        await using var app = await StartAsync();
+        var broken = await FlatAsync(app);
+        var id = await FlatAsync(app);
+        // A stored cadence nothing parses: reading this property whole throws, its candidate row still lists.
+        await using (var realEstate = PostgresFixture.NewRealEstateContext(app.ConnectionString))
+        {
+            await realEstate.Database.ExecuteSqlRawAsync("alter table realestate.property drop constraint ck_property_cadence", TestContext.Current.CancellationToken);
+            await realEstate.Properties.Where(p => p.ItemId == broken).ExecuteUpdateAsync(x => x.SetProperty(p => p.ValuationCadence, "garbage"), TestContext.Current.CancellationToken);
+        }
+
+        var run = await CollectAsync(app);
+
+        Assert.Equal(("succeeded", "Suggested: 1."), (run.Status, run.Message));
+        Assert.Single(await ProposalsAsync(app, id));
+        Assert.Empty(await PendingAsync(app, broken));
+    }
 }
