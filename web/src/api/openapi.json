@@ -55127,6 +55127,12 @@
               "null",
               "boolean"
             ]
+          },
+          "dvfEnabled": {
+            "type": [
+              "null",
+              "boolean"
+            ]
           }
         },
         "additionalProperties": false
@@ -55183,7 +55189,8 @@
           "pricesEnabled",
           "irlEnabled",
           "bankingEnabled",
-          "inflationEnabled"
+          "inflationEnabled",
+          "dvfEnabled"
         ],
         "type": "object",
         "properties": {
@@ -55221,6 +55228,9 @@
             "format": "int32"
           },
           "inflationEnabled": {
+            "type": "boolean"
+          },
+          "dvfEnabled": {
             "type": "boolean"
           }
         }

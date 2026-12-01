@@ -12,7 +12,7 @@ import '@/locales/admin';
 type Key = NavItem['to'] extends infer P ? P extends `/admin/${infer K}` ? K : never : never;
 
 const GROUPS: readonly (readonly ['reference' | 'operations' | 'access' | 'system', readonly Key[]])[] = [
-  ['reference', ['fx', 'prices', 'irl', 'inflation']],
+  ['reference', ['fx', 'prices', 'irl', 'dvf', 'inflation']],
   ['operations', ['jobs', 'banking', 'catalog']],
   ['access', ['users', 'household', 'security']],
   ['system', ['system', 'ai', 'notifications']],

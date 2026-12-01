@@ -42997,6 +42997,7 @@ export interface components {
             bankRetentionMonths?: null | number;
             clearBankRetention?: null | boolean;
             inflationEnabled?: null | boolean;
+            dvfEnabled?: null | boolean;
         };
         HouseholdPointView: {
             /** Format: date */
@@ -43023,6 +43024,7 @@ export interface components {
             /** Format: int32 */
             bankRetentionMonths?: null | number;
             inflationEnabled: boolean;
+            dvfEnabled: boolean;
         };
         IconRefusal: {
             key: string;

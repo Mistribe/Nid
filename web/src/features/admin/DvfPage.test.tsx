@@ -1,0 +1,36 @@
+import { screen, waitFor } from '@testing-library/react';
+import { http, HttpResponse } from 'msw/http';
+import { describe, expect, it } from 'vitest';
+import { expectNoAxeViolations } from '@/test/axe';
+import { adminCapabilities } from '@/test/fixtures';
+import { renderApp } from '@/test/renderApp';
+import { server } from '@/test/server';
+
+const settings = { maxAdults: 2, referenceCurrency: 'EUR', adultCount: 2, pricesEnabled: false, dvfEnabled: false };
+
+describe('Administration › DVF', () => {
+  it('shows the switch off and says what leaves the server', async () => {
+    server.use(http.get('*/api/v1/admin/household', () => HttpResponse.json(settings)));
+    const { container } = await renderApp('/admin/dvf', { capabilities: adminCapabilities });
+
+    expect(await screen.findByRole('switch', { name: 'Estimer les biens avec les ventes publiques' })).not.toBeChecked();
+    expect(screen.getByRole('heading', { level: 1, name: 'Ventes publiques (DVF)' })).toBeInTheDocument();
+    expect(screen.getByText(/son adresse postale est envoyée une fois à la Géoplateforme de l’IGN/)).toBeInTheDocument();
+    await expectNoAxeViolations(container);
+  });
+
+  it('turns the data on from the switch', async () => {
+    const sent: unknown[] = [];
+    server.use(
+      http.get('*/api/v1/admin/household', () => HttpResponse.json(settings)),
+      http.patch('*/api/v1/admin/household', async ({ request }) => {
+        sent.push(await request.json());
+        return HttpResponse.json({ ...settings, dvfEnabled: true });
+      }),
+    );
+    const { user } = await renderApp('/admin/dvf', { capabilities: adminCapabilities });
+
+    await user.click(await screen.findByRole('switch', { name: 'Estimer les biens avec les ventes publiques' }));
+    await waitFor(() => expect(sent).toEqual([{ dvfEnabled: true }]));
+  });
+});

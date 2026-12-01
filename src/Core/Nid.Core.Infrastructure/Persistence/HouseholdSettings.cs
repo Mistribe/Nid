@@ -26,7 +26,7 @@ public sealed partial class HouseholdSettings(CoreDbContext db) : IHouseholdSett
         var adults = await db.Persons.CountAsync(p => p.Kind == "adult", ct);
         return new HouseholdSettingsInfo(
             row.MaxAdults, Currency.TryCreate(row.ReferenceCurrency.Trim(), out var currency) ? currency : Currency.Eur, adults, row.PricesEnabled, row.IrlEnabled,
-            row.BankingEnabled, row.InflationEnabled);
+            row.BankingEnabled, row.InflationEnabled, row.DvfEnabled);
     }
 
     public async Task<Result<HouseholdSettingsInfo>> UpdateAsync(HouseholdSettingsChange change, CancellationToken ct)
@@ -73,6 +73,9 @@ public sealed partial class HouseholdSettings(CoreDbContext db) : IHouseholdSett
 
         if (change.BankingEnabled is { } banking)
             row.BankingEnabled = banking;
+
+        if (change.DvfEnabled is { } dvf)
+            row.DvfEnabled = dvf;
 
         await db.SaveChangesAsync(ct);
         if (transaction is not null)

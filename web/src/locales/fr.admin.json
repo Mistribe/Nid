@@ -13,6 +13,7 @@
       "fx_hint": "Collecte quotidienne et saisie manuelle des taux",
       "prices_hint": "Collecte des cours des titres",
       "irl_hint": "Indice de référence des loyers de l’INSEE",
+      "dvf_hint": "Ventes publiques de logements, pour estimer un bien",
       "inflation_hint": "Indice des prix à la consommation de l’INSEE",
       "jobs_hint": "Planification et historique des tâches",
       "banking_hint": "Synchronisation bancaire et conservation des opérations",
@@ -234,6 +235,12 @@
       "not_found": "Introuvables",
       "source_errors": "Erreurs",
       "failure": "Échec"
+    },
+    "dvf": {
+      "title": "Ventes publiques (DVF)",
+      "enabled": "Estimer les biens avec les ventes publiques",
+      "saved": "Enregistré",
+      "hint": "Quand un bien l’active, son adresse postale est envoyée une fois à la Géoplateforme de l’IGN pour le situer. Les fichiers DVF sont téléchargés ; rien d’autre n’est envoyé."
     },
     "irl": {
       "title": "IRL",
