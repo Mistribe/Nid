@@ -35,7 +35,7 @@
 
 ## 3. Client HTTP sortant unique (SSRF)
 
-Toute requête que `nid` émet vers l'extérieur passe par un **`SafeHttpClient`** (D21) : taux de change, catalogue, icônes, fournisseurs LLM, SMTP. Les [bonnes pratiques MCP](https://modelcontextprotocol.io/specification/draft/basic/security_best_practices) décrivent les mêmes attaques (plages privées, métadonnées cloud, redirections, liaison DNS).
+Toute requête que `nid` émet vers l'extérieur passe par un **`SafeHttpClient`** (D21) : taux de change, catalogue, icônes, fournisseurs LLM, SMTP ; **exception**, comme celle des workers : le téléchargement des fichiers DVF (plusieurs dizaines de Mo, lus au fil de l'eau), par un `HttpClient` de `MyelinHandler` (adresses publiques seulement, aucune redirection suivie) et le contrôle d'URL de Nid (https, sans identifiants, hôte autorisé), en attendant le gestionnaire gardé de Myelin (UnambitiousFx/Myelin#13). Les [bonnes pratiques MCP](https://modelcontextprotocol.io/specification/draft/basic/security_best_practices) décrivent les mêmes attaques (plages privées, métadonnées cloud, redirections, liaison DNS).
 
 | Règle | Détail |
 |---|---|
@@ -46,7 +46,7 @@ Toute requête que `nid` émet vers l'extérieur passe par un **`SafeHttpClient`
 | Bornes | Délais, taille maximale de réponse |
 | **Liste d'hôtes** | Configurable et **explicite** : dépôt `SubTracker-Data` (`raw.githubusercontent.com`), historique de la BCE (`www.ecb.europa.eu`), hôtes d'icônes (`1000logos.net`, `upload.wikimedia.org`, `www.nounou-top.fr`, `raw.githubusercontent.com`), sources de cours des titres (`www.boursorama.com`, `query2.finance.yahoo.com`), série IRL de l'INSEE (`bdm.insee.fr`), API d'Enable Banking (`api.enablebanking.com`, synchronisation bancaire, étape 5), géocodage d'un bien inscrit aux estimations DVF (`data.geopf.fr`), `www.data.gouv.fr` et `static.data.gouv.fr` pour télécharger les ventes publiques (DVF), hôtes des profils LLM **activés**, hôtes des workers appariés (`../ai/README.md` §3.5), serveur SMTP. Tout autre hôte est refusé |
 | `User-Agent` | Envoyé sur **chaque** requête (`Nid/1.0 (+https://github.com/Mistribe/Nid)`) : `upload.wikimedia.org` refuse une requête qui n'en porte pas (`403`) |
-| Journal | Chaque refus est journalisé (hôte, motif) |
+| Journal | Chaque refus est journalisé (hôte, motif) ; pour le téléchargement DVF, le refus du contrôle d'URL aboutit dans le message de la collecte |
 | Traces | Les appels dont l'URL porte un secret ne sont pas tracés par OpenTelemetry : webhooks Discord (jeton dans le chemin) et `api.enablebanking.com` (identifiant de session ou `uid` d'un compte dans le chemin). Le géocodage (`data.geopf.fr`) porte l'adresse du bien dans la requête (`?q=…`) : il reste tracé, car le runtime .NET (9 et suivants) masque la chaîne de requête dans `url.full` (`?*`) tant que le commutateur `System.Net.Http.DisableUriRedaction` n'est pas activé, ce que Nid ne fait pas |
 
 Un éventuel proxy de sortie (par exemple Smokescreen) peut s'ajouter côté hébergeur.
