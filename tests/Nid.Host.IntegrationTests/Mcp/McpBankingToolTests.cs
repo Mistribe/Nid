@@ -116,6 +116,31 @@ public class McpBankingToolTests(PostgresFixture fixture) : IClassFixture<Postgr
         Assert.True((await CallAsync(read, "propose_bank_link", new { transactionId = s.Open, module = "subscriptions", itemId = s.Netflix.Value })).Error);
     }
 
+    /// <summary>#892: the assistant proposes a line's note; an adult approves it, the listings give it and a new read of the bank keeps it.</summary>
+    [Fact]
+    public async Task propose_set_bank_note_writes_the_note_once_approved_and_a_sync_keeps_it()
+    {
+        await using var s = await StartAsync();
+        var line = await AddLineAsync(s.App, s.Account, "r-7", "PRLV SEPA PAYPAL");
+        await using var client = await ClientAsync(s.App, TokenPresets.Propose);
+        async Task<string?> NoteAsync() => JsonDocument.Parse(await ReadAsync(client, "list_uncategorised_bank_transactions", new { })).RootElement
+            .GetProperty("items").EnumerateArray().Single(l => l.GetProperty("id").GetGuid() == line).GetProperty("note").GetString();
+
+        var proposal = JsonDocument.Parse(await ReadAsync(client, "propose_set_bank_note", new { id = line, body = new { note = "Valve : jeu" } }))
+            .RootElement.GetProperty("proposal");
+        Assert.Equal("banking.set_bank_note", proposal.GetProperty("kind").GetString());
+        Assert.Null(await NoteAsync()); // nothing changes until an adult approves
+
+        var id = proposal.GetProperty("id").GetGuid();
+        var version = JsonDocument.Parse(await s.App.GetRawAsync(s.App.AdultA, $"{ProposalKindHelpers.Proposals}/{id}")).RootElement
+            .GetProperty("proposal").GetProperty("version").GetUInt32();
+        (await s.App.RawAsync(s.App.AdultA, HttpMethod.Post, $"{ProposalKindHelpers.Proposals}/{id}/approve", new { version })).EnsureSuccessStatusCode();
+        Assert.Equal("Valve : jeu", await NoteAsync());
+
+        await AddLineAsync(s.App, s.Account, "r-7", "PRLV SEPA PAYPAL"); // the same line read again
+        Assert.Equal("Valve : jeu", await NoteAsync());
+    }
+
     private static async Task<Guid> AddLineAsync(NidApp app, Guid account, string reference, string label)
     {
         await using var scope = app.Services.CreateAsyncScope();

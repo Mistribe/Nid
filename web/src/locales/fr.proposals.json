@@ -308,6 +308,7 @@
       "bank_account_update": "Réglage d’un compte bancaire",
       "unlink_bank_transaction": "Ligne bancaire déliée",
       "ignore_bank_transaction": "Ligne bancaire ignorée",
+      "set_bank_note": "Note d’une ligne bancaire",
       "delete_bank_rule": "Suppression d’une règle bancaire"
     },
     "field": {

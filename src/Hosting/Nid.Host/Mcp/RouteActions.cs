@@ -420,6 +420,11 @@ public static class RouteActions
             Destructive: true, OnItem: false),
         new("ignore_bank_transaction", "POST", "/api/v1/banking/transactions/{id:guid}/ignore", null,
             "Mark an unlinked bank line as ignored: no charge is expected for it. id is the line's id, from list_bank_transactions.", OnItem: false),
+        // #892: a line's note says what its label does not (a PayPal line's merchant); a sync never overwrites it.
+        new("set_bank_note", "PUT", "/api/v1/banking/transactions/{id:guid}/note", typeof(LineNoteBody),
+            "Set a bank line's note, 500 characters at most, e.g. what a payment intermediary's line bought (« Valve : jeu Steam »). Replaces the "
+            + "line's note, which list_bank_transactions gives; an empty note removes it. id is the line's id, from list_bank_transactions.",
+            Destructive: true, OnItem: false),
         new("delete_bank_rule", "DELETE", "/api/v1/banking/rules/{id:guid}", null,
             "Delete one of your bank rules (a label linked to an item on an account); the lines it linked stay linked. id is the rule's id.",
             Destructive: true, OnItem: false),
