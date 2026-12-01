@@ -28,7 +28,7 @@ public sealed partial class GeoplateformeGeocoder(SafeHttpClient http, DvfOption
         }
         catch (OutboundRefusedException refused)
         {
-            return Fail(refused.Message);
+            return Fail($"{url.Host} was refused ({refused.Reason}).");
         }
         catch (Exception e) when (e is HttpRequestException or IOException or JsonException
                                    || (e is OperationCanceledException && !ct.IsCancellationRequested))

@@ -64,7 +64,7 @@ public class GeoplateformeGeocoderTests
     }
 
     [Fact]
-    public async Task No_feature_is_null()
+    public async Task No_feature_is_none()
     {
         var result = await Client(new StubHandler(HttpStatusCode.OK)).LocateAsync(Address, TestContext.Current.CancellationToken);
 
@@ -72,15 +72,41 @@ public class GeoplateformeGeocoderTests
         Assert.True(maybe.IsNone);
     }
 
-    [Fact]
-    public async Task A_feature_missing_its_city_code_is_null()
+    [Theory]
+    [InlineData("""{"features":[{"geometry":{"coordinates":[4.832,45.758]},"properties":{"label":"x","score":0.9}}]}""")]
+    [InlineData("""{"features":[{"geometry":{"coordinates":[4.832,45.758]},"properties":{"label":"x","citycode":"69382"}}]}""")]
+    [InlineData("""{"features":[{"geometry":{"coordinates":[4.832,45.758]},"properties":{"score":0.9,"citycode":"69382"}}]}""")]
+    [InlineData("""{"features":[{"geometry":{},"properties":{"label":"x","score":0.9,"citycode":"69382"}}]}""")]
+    [InlineData("""{"features":[{"geometry":{"coordinates":[4.832]},"properties":{"label":"x","score":0.9,"citycode":"69382"}}]}""")]
+    public async Task A_feature_missing_a_field_is_none(string body)
     {
-        const string body = """{"features":[{"geometry":{"coordinates":[4.832,45.758]},"properties":{"label":"x","score":0.9}}]}""";
-
         var result = await Client(new StubHandler(HttpStatusCode.OK, body)).LocateAsync(Address, TestContext.Current.CancellationToken);
 
         Assert.True(result.TryGetValue(out var maybe));
         Assert.True(maybe.IsNone);
+    }
+
+    [Fact]
+    public async Task Malformed_json_is_unavailable_without_the_address()
+    {
+        var result = await Client(new StubHandler(HttpStatusCode.OK, "{not json")).LocateAsync(Address, TestContext.Current.CancellationToken);
+
+        Assert.True(result.TryGetFailure(out var failure));
+        Assert.Equal(DvfCodes.GeocoderUnavailable, failure!.Code);
+        Assert.DoesNotContain("Exemple", failure.Message);
+        Assert.DoesNotContain("rue", failure.Message);
+    }
+
+    [Fact]
+    public async Task An_oversized_body_is_unavailable()
+    {
+        var body = new string(' ', GeoplateformeGeocoder.MaxBytes + 1);
+
+        var result = await Client(new StubHandler(HttpStatusCode.OK, body)).LocateAsync(Address, TestContext.Current.CancellationToken);
+
+        Assert.True(result.TryGetFailure(out var failure));
+        Assert.Equal(DvfCodes.GeocoderUnavailable, failure!.Code);
+        Assert.DoesNotContain("Exemple", failure.Message);
     }
 
     [Fact]
@@ -110,6 +136,8 @@ public class GeoplateformeGeocoderTests
 
         Assert.True(result.TryGetFailure(out var failure));
         Assert.Equal(DvfCodes.GeocoderUnavailable, failure!.Code);
+        Assert.DoesNotContain("Exemple", failure.Message);
+        Assert.DoesNotContain("rue", failure.Message);
         Assert.Empty(handler.Requested);
     }
 }

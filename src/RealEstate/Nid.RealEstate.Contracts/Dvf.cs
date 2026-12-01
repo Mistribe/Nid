@@ -8,7 +8,7 @@ public static class DvfCodes
     public const string GeocoderUnavailable = "realestate.geocoder_unavailable";
 }
 
-/// <summary>Public sales data (DVF) settings: bound from the <c>Dvf</c> section by the host, defaults otherwise.</summary>
+/// <summary>Public sales data (DVF) settings: the host registers the defaults (not bound from configuration: nothing needs to change them yet).</summary>
 public sealed class DvfOptions
 {
     public string GeocoderUrl { get; set; } = "https://data.geopf.fr/geocodage/search";

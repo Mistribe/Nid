@@ -8,7 +8,7 @@ namespace Nid.TestSupport;
 /// <summary>Answers every address with <see cref="Answer"/>; never touches the network.</summary>
 public sealed class FakeGeocoder : IGeocoder
 {
-    /// <summary>The match served; <c>null</c> is no match.</summary>
+    /// <summary>The match served; <c>null</c> means no match (the client answers <c>Maybe.None</c>).</summary>
     public GeocodeMatch? Answer { get; set; }
 
     /// <summary>When set, every request fails with <see cref="DvfCodes.GeocoderUnavailable"/>.</summary>
