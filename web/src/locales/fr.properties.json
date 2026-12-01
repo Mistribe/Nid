@@ -1,8 +1,8 @@
 {
   "property_dvf": {
     "title": "Estimation à partir des ventes voisines",
-    "tip": "Nid compare votre bien aux ventes publiques (DVF) autour de lui. Pour le situer, son adresse est envoyée une fois par adresse à la Géoplateforme de l'IGN.",
-    "tip_label": "l'estimation à partir des ventes voisines",
+    "tip": "Nid compare votre bien aux ventes publiques (DVF) autour de lui. Pour le situer, son adresse est envoyée une fois par adresse à la Géoplateforme de l’IGN.",
+    "tip_label": "l’estimation à partir des ventes voisines",
     "switch": "Suggérer une estimation",
     "dwelling": "Type de bien",
     "flat": "Appartement",
@@ -11,7 +11,7 @@
     "on_located": "Activée · Situé : {{label}}",
     "on": "Activée",
     "off": "Désactivée",
-    "no_address": "Ajoutez l'adresse postale dans Réglages pour situer le bien",
+    "no_address": "Ajoutez l’adresse postale dans Réglages pour situer le bien",
     "not_found": "Adresse introuvable : précisez-la dans Réglages",
     "pending": "Localisation en attente.",
     "retry": "Réessayer",

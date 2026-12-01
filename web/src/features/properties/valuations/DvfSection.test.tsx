@@ -75,7 +75,7 @@ describe('DVF section', () => {
   });
 
   it.each([
-    ['no_address', "Ajoutez l'adresse postale dans Réglages pour situer le bien"],
+    ['no_address', "Ajoutez l’adresse postale dans Réglages pour situer le bien"],
     ['not_found', 'Adresse introuvable : précisez-la dans Réglages'],
     ['pending', 'Localisation en attente.'],
   ] as const)('says what %s means', async (reason, sentence) => {
