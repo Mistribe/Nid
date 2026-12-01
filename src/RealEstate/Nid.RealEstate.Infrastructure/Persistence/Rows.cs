@@ -134,6 +134,16 @@ public sealed class PropertyRow : IImportMarked
     public string? EnergyClass { get; set; }
     public string? PostalAddress { get; set; }
     public string? ReturnAssumptions { get; set; }
+    public bool DvfOptIn { get; set; }
+    public Guid? DvfOptedInBy { get; set; }
+    public string? Dwelling { get; set; }
+    public decimal? Latitude { get; set; }
+    public decimal? Longitude { get; set; }
+    public string? GeocodedLabel { get; set; }
+    public decimal? GeocodedScore { get; set; }
+    public string? GeocodedCityCode { get; set; }
+    public string? GeocodedAddress { get; set; }
+    public Instant? GeocodedAt { get; set; }
     public string? ImportRef { get; set; }
     public string? ImportHash { get; set; }
     public Guid? ImportedBy { get; set; }

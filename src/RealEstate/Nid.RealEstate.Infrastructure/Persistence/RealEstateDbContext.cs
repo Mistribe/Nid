@@ -152,6 +152,10 @@ public sealed class RealEstateDbContext(DbContextOptions<RealEstateDbContext> op
                 t.HasCheckConstraint("ck_property_stale_after_days", "stale_after_days is null or stale_after_days between 1 and 3650");
                 t.HasCheckConstraint("ck_property_rental_starts_on", "rental_starts_on is null or rental_starts_on >= purchase_date");
                 t.HasCheckConstraint("ck_property_energy_class", "energy_class is null or energy_class in ('A','B','C','D','E','F','G')");
+                t.HasCheckConstraint("ck_property_dwelling", "dwelling is null or dwelling in ('flat','house')");
+                t.HasCheckConstraint("ck_property_geocoded",
+                    "(latitude is null and longitude is null and geocoded_label is null and geocoded_score is null and geocoded_city_code is null)"
+                    + " or (latitude is not null and longitude is not null and geocoded_label is not null and geocoded_score is not null and geocoded_city_code is not null)");
                 t.HasCheckConstraint("ck_property_import", ImportCheck);
             });
             e.HasKey(x => x.ItemId);
@@ -162,6 +166,10 @@ public sealed class RealEstateDbContext(DbContextOptions<RealEstateDbContext> op
             e.Property(x => x.OtherAcquisitionCosts).HasColumnType("numeric(19,4)");
             e.Property(x => x.SurfaceM2).HasColumnType("numeric(19,4)");
             e.Property(x => x.ReturnAssumptions).HasColumnType("jsonb");
+            e.Property(x => x.DvfOptIn).HasDefaultValue(false);
+            e.Property(x => x.Latitude).HasColumnType("numeric(9,6)");
+            e.Property(x => x.Longitude).HasColumnType("numeric(9,6)");
+            e.Property(x => x.GeocodedScore).HasColumnType("numeric(4,3)");
             MapXmin(e.Property(x => x.Version));
         });
 

@@ -1,3 +1,6 @@
+using Nid.Core.Contracts;
+using NodaTime;
+
 namespace Nid.RealEstate.Contracts;
 
 public static class DvfCodes
@@ -19,3 +22,18 @@ public sealed class DvfOptions
 
 /// <summary>The geocoder's best match for an address; <see cref="CityCode"/> is the INSEE commune code.</summary>
 public sealed record GeocodeMatch(decimal Latitude, decimal Longitude, string Label, decimal Score, string CityCode);
+
+/// <summary>Wire <c>flat</c> / <c>house</c> through <see cref="LoanWire"/>.</summary>
+public enum Dwelling { Flat, House }
+
+/// <summary>Where the geocoder put a property; <c>Address</c> is the text that was sent.</summary>
+public sealed record PropertyLocation(decimal Latitude, decimal Longitude, string Label, decimal Score, string CityCode, string Address, Instant LocatedAt);
+
+/// <summary>
+/// A property's DVF block. <c>UnlocatedAddress</c> is the text last sent that found nothing (or scored below the minimum),
+/// so it is not sent again.
+/// </summary>
+public sealed record PropertyDvf(bool OptedIn, PersonId? OptedInBy, Dwelling? Dwelling, PropertyLocation? Location, string? UnlocatedAddress)
+{
+    public static readonly PropertyDvf Off = new(false, null, null, null, null);
+}

@@ -32,6 +32,36 @@ public sealed partial class PropertyStore(RealEstateDbContext db) : IPropertySto
         await db.SaveChangesAsync(ct);
     }
 
+    public async Task<PropertyDvf> FindDvfAsync(ItemId item, CancellationToken ct)
+    {
+        var r = await db.Properties.AsNoTracking().SingleOrDefaultAsync(p => p.ItemId == item.Value, ct);
+        if (r is null || !r.DvfOptIn)
+            return PropertyDvf.Off;
+
+        var location = r.Latitude is { } lat && r.Longitude is { } lon && r.GeocodedAt is { } at
+            ? new PropertyLocation(lat, lon, r.GeocodedLabel!, r.GeocodedScore!.Value, r.GeocodedCityCode!, r.GeocodedAddress!, at)
+            : null;
+        return new PropertyDvf(true, r.DvfOptedInBy is { } by ? new PersonId(by) : null,
+            r.Dwelling is null ? null : Parse<Dwelling>(r.Dwelling), location, location is null ? r.GeocodedAddress : null);
+    }
+
+    public async Task SaveDvfAsync(ItemId item, PropertyDvf dvf, CancellationToken ct)
+    {
+        var row = await db.Properties.SingleAsync(p => p.ItemId == item.Value, ct);
+        var l = dvf.Location;
+        row.DvfOptIn = dvf.OptedIn;
+        row.DvfOptedInBy = dvf.OptedInBy?.Value;
+        row.Dwelling = dvf.Dwelling is { } d ? LoanWire.Of(d) : null;
+        row.Latitude = l?.Latitude;
+        row.Longitude = l?.Longitude;
+        row.GeocodedLabel = l?.Label;
+        row.GeocodedScore = l?.Score;
+        row.GeocodedCityCode = l?.CityCode;
+        row.GeocodedAddress = l?.Address ?? dvf.UnlocatedAddress;
+        row.GeocodedAt = l?.LocatedAt;
+        await db.SaveChangesAsync(ct);
+    }
+
     public async Task CreateAsync(ItemId item, PropertyDetails details, CancellationToken ct)
     {
         var row = new PropertyRow { ItemId = item.Value };

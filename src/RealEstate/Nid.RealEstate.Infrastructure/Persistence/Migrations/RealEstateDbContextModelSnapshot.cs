@@ -17,7 +17,7 @@ partial class RealEstateDbContextModelSnapshot : ModelSnapshot
     // If you encounter a merge conflict in the line below, it means you need to
     // discard one of the migration branches and recreate its migrations on top of
     // the other branch. See https://aka.ms/efcore-docs-migrations-conflicts for more info.
-    public override string LastMigrationId => "20261128162556_LoanInsurancePaidApart";
+    public override string LastMigrationId => "20261201084518_PropertyDvf11";
 
     protected override void BuildModel(ModelBuilder modelBuilder)
     {
@@ -781,9 +781,43 @@ partial class RealEstateDbContextModelSnapshot : ModelSnapshot
                     .HasColumnType("numeric(19,4)")
                     .HasColumnName("agency_fees");
 
+                b.Property<bool>("DvfOptIn")
+                    .ValueGeneratedOnAdd()
+                    .HasColumnType("boolean")
+                    .HasDefaultValue(false)
+                    .HasColumnName("dvf_opt_in");
+
+                b.Property<Guid?>("DvfOptedInBy")
+                    .HasColumnType("uuid")
+                    .HasColumnName("dvf_opted_in_by");
+
+                b.Property<string>("Dwelling")
+                    .HasColumnType("text")
+                    .HasColumnName("dwelling");
+
                 b.Property<string>("EnergyClass")
                     .HasColumnType("text")
                     .HasColumnName("energy_class");
+
+                b.Property<string>("GeocodedAddress")
+                    .HasColumnType("text")
+                    .HasColumnName("geocoded_address");
+
+                b.Property<Instant?>("GeocodedAt")
+                    .HasColumnType("timestamp with time zone")
+                    .HasColumnName("geocoded_at");
+
+                b.Property<string>("GeocodedCityCode")
+                    .HasColumnType("text")
+                    .HasColumnName("geocoded_city_code");
+
+                b.Property<string>("GeocodedLabel")
+                    .HasColumnType("text")
+                    .HasColumnName("geocoded_label");
+
+                b.Property<decimal?>("GeocodedScore")
+                    .HasColumnType("numeric(4,3)")
+                    .HasColumnName("geocoded_score");
 
                 b.Property<string>("ImportHash")
                     .HasColumnType("char(64)")
@@ -797,9 +831,17 @@ partial class RealEstateDbContextModelSnapshot : ModelSnapshot
                     .HasColumnType("uuid")
                     .HasColumnName("imported_by");
 
+                b.Property<decimal?>("Latitude")
+                    .HasColumnType("numeric(9,6)")
+                    .HasColumnName("latitude");
+
                 b.Property<string>("LocationLabel")
                     .HasColumnType("text")
                     .HasColumnName("location_label");
+
+                b.Property<decimal?>("Longitude")
+                    .HasColumnType("numeric(9,6)")
+                    .HasColumnName("longitude");
 
                 b.Property<decimal>("NotaryFees")
                     .HasColumnType("numeric(19,4)")
@@ -869,9 +911,13 @@ partial class RealEstateDbContextModelSnapshot : ModelSnapshot
                     {
                         t.HasCheckConstraint("ck_property_cadence", "valuation_cadence in ('yearly','manual')");
 
+                        t.HasCheckConstraint("ck_property_dwelling", "dwelling is null or dwelling in ('flat','house')");
+
                         t.HasCheckConstraint("ck_property_energy_class", "energy_class is null or energy_class in ('A','B','C','D','E','F','G')");
 
                         t.HasCheckConstraint("ck_property_fees", "notary_fees >= 0 and agency_fees >= 0 and other_acquisition_costs >= 0");
+
+                        t.HasCheckConstraint("ck_property_geocoded", "(latitude is null and longitude is null and geocoded_label is null and geocoded_score is null and geocoded_city_code is null) or (latitude is not null and longitude is not null and geocoded_label is not null and geocoded_score is not null and geocoded_city_code is not null)");
 
                         t.HasCheckConstraint("ck_property_import", "(import_ref is null) = (import_hash is null) and (import_ref is null) = (imported_by is null)");
 

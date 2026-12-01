@@ -40,6 +40,12 @@ public interface IPropertyStore
     /// <summary>Property return spec §3: null clears them, back to the defaults.</summary>
     Task SaveReturnAssumptionsAsync(ItemId item, ReturnAssumptions? assumptions, CancellationToken ct);
 
+    /// <summary>The DVF block: <see cref="PropertyDvf.Off"/> when nothing is stored.</summary>
+    Task<PropertyDvf> FindDvfAsync(ItemId item, CancellationToken ct);
+
+    /// <summary>The block's ten columns in place.</summary>
+    Task SaveDvfAsync(ItemId item, PropertyDvf dvf, CancellationToken ct);
+
     Task AddCostAsync(ItemId property, Guid id, RecurringCost cost, CancellationToken ct);
 
     /// <summary>Every value in place; the cost's version always moves.</summary>
