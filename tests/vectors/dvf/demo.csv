@@ -1,0 +1,17 @@
+id_mutation,date_mutation,numero_disposition,nature_mutation,valeur_fonciere,adresse_numero,adresse_suffixe,adresse_nom_voie,adresse_code_voie,code_postal,code_commune,nom_commune,code_departement,ancien_code_commune,ancien_nom_commune,id_parcelle,ancien_id_parcelle,numero_volume,lot1_numero,lot1_surface_carrez,lot2_numero,lot2_surface_carrez,lot3_numero,lot3_surface_carrez,lot4_numero,lot4_surface_carrez,lot5_numero,lot5_surface_carrez,nombre_lots,code_type_local,type_local,surface_reelle_bati,nombre_pieces_principales,code_nature_culture,nature_culture,code_nature_culture_speciale,nature_culture_speciale,surface_terrain,longitude,latitude
+2025-D1,2025-01-10,000001,Vente,180000.00,1,,RUE DU TEST,,69000,69382,Ville,69,,,69382000A0001,,,,,,,,,,,,,0,,Appartement,45,2,,,,,,4.8357,45.7640
+2025-D1,2025-01-10,000001,Vente,180000.00,1,,RUE DU TEST,,69000,69382,Ville,69,,,69382000A0001,,,,,,,,,,,,,0,,Dépendance,0,0,,,,,,4.8357,45.7640
+2025-D2,2025-02-11,000001,Vente,320000.00,1,,RUE DU TEST,,69000,69123,Ville,69,,,69123000A0001,,,,,,,,,,,,,0,,Maison,90,4,,,,,,4.7285,45.7578
+2025-D2,2025-02-11,000001,Vente,320000.00,1,,RUE DU TEST,,69000,69123,Ville,69,,,69123000A0001,,,,,,,,,,,,,0,,Maison,90,4,,,,,,4.7285,45.7578
+2025-D3,2025-03-01,000001,Vente,250000.00,1,,RUE DU TEST,,69000,69382,Ville,69,,,69382000A0001,,,,,,,,,,,,,0,,Appartement,40,2,,,,,,4.8357,45.7640
+2025-D3,2025-03-01,000001,Vente,250000.00,1,,RUE DU TEST,,69000,69382,Ville,69,,,69382000A0001,,,,,,,,,,,,,0,,Appartement,60,3,,,,,,4.8357,45.7640
+2025-D4,2025-03-02,000001,Vente,400000.00,1,,RUE DU TEST,,69000,69123,Ville,69,,,69123000A0001,,,,,,,,,,,,,0,,Maison,100,5,,,,,,4.7285,45.7578
+2025-D4,2025-03-02,000001,Vente,400000.00,1,,RUE DU TEST,,69000,69123,Ville,69,,,69123000A0001,,,,,,,,,,,,,0,,Local industriel. commercial ou assimilé,200,0,,,,,,4.7285,45.7578
+2025-D5,2025-03-03,000001,Vente en l'état futur d'achèvement,210000.00,1,,RUE DU TEST,,69000,69382,Ville,69,,,69382000A0001,,,,,,,,,,,,,0,,Appartement,50,2,,,,,,4.8357,45.7640
+2025-D6,2025-03-04,000001,Vente,,1,,RUE DU TEST,,69000,69382,Ville,69,,,69382000A0001,,,,,,,,,,,,,0,,Appartement,50,2,,,,,,4.8357,45.7640
+2025-D7,2025-03-05,000001,Vente,150000.00,1,,RUE DU TEST,,69000,69382,Ville,69,,,69382000A0001,,,,,,,,,,,,,0,,Appartement,,2,,,,,,4.8357,45.7640
+2025-D8,2025-03-06,000001,Vente,150000.00,1,,RUE DU TEST,,69000,69382,Ville,69,,,69382000A0001,,,,,,,,,,,,,0,,Appartement,30,1,,,,,,,
+2025-D9,2025-03-07,000001,Vente,abc,1,,RUE DU TEST,,69000,69382,Ville,69,,,69382000A0001,,,,,,,,,,,,,0,,Appartement,30,1,,,,,,4.8357,45.7640
+2025-D10,2025-04-01,000001,Vente,200000.00,1,,RUE DU TEST,,69000,69123,Ville,69,,,69123000A0001,,,,,,,,,,,,,0,,Appartement,55,3,,,,,,4.7300,45.7600
+2025-M1,2025-05-01,000001,Vente,260000.00,1,,RUE DU TEST,,13000,13055,Marseille,13,,,13055000A0001,,,,,,,,,,,,,0,,Appartement,62,3,,,,,,5.3698,43.2965
+2025-P1,2025-06-01,000001,Vente,500000.00,1,,RUE DU TEST,,75000,75101,Paris,75,,,75101000A0001,,,,,,,,,,,,,0,,Appartement,35,2,,,,,,2.3522,48.8566

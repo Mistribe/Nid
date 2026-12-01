@@ -37,3 +37,9 @@ public sealed record PropertyDvf(bool OptedIn, PersonId? OptedInBy, Dwelling? Dw
 {
     public static readonly PropertyDvf Off = new(false, null, null, null, null);
 }
+
+/// <summary>One single-dwelling sale of the public sales files: <c>MutationId</c> is the file's <c>id_mutation</c>, <c>Price</c> its <c>valeur_fonciere</c>.</summary>
+public sealed record DvfSale(string MutationId, LocalDate SoldOn, string CommuneCode, Dwelling Dwelling, decimal SurfaceM2, int? Rooms, decimal Price, decimal Latitude, decimal Longitude);
+
+/// <summary>What a pass over a sales file kept, by département; <c>Stopped</c> when the caller asked to stop (<c>Sales</c> is then empty).</summary>
+public sealed record DvfRead(IReadOnlyDictionary<string, IReadOnlyList<DvfSale>> Sales, bool Stopped);
