@@ -100,7 +100,9 @@ public class GeoplateformeGeocoderTests
     [Fact]
     public async Task An_oversized_body_is_unavailable()
     {
-        var body = new string(' ', GeoplateformeGeocoder.MaxBytes + 1);
+        // A valid match, read whole, would succeed: only the cap refuses it.
+        var label = new string('x', GeoplateformeGeocoder.MaxBytes);
+        var body = $$$"""{"features":[{"geometry":{"coordinates":[4.832,45.758]},"properties":{"label":"{{{label}}}","score":0.93,"citycode":"69382"}}]}""";
 
         var result = await Client(new StubHandler(HttpStatusCode.OK, body)).LocateAsync(Address, TestContext.Current.CancellationToken);
 

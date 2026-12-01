@@ -73,15 +73,23 @@ public sealed partial class PropertyLocator(
     /// written during the geocoder call stays. Dropped unless still opted in with the address <paramref name="sent"/> (null: still none).
     /// Tracked writes, as every other property write, so the audit log sees them.
     /// </summary>
-    private async Task SaveAsync(ItemId item, string? sent, Func<PropertyDvf, PropertyDvf> change, CancellationToken ct)
+    private Task SaveAsync(ItemId item, string? sent, Func<PropertyDvf, PropertyDvf> change, CancellationToken ct)
+        => LockedAsync(item, (dvf, address) => dvf.OptedIn && (string.IsNullOrEmpty(address) ? null : address) == sent ? change(dvf) : null, ct);
+
+    /// <summary>Opts in from the DVF block as it is now, under the row lock: a PATCH or a location written meanwhile never meets a stale row.</summary>
+    public Task OptInAsync(ItemId item, PersonId? by, Dwelling dwelling, CancellationToken ct)
+        => LockedAsync(item, (dvf, _) => dvf with { OptedIn = true, OptedInBy = by, Dwelling = dwelling }, ct);
+
+    /// <summary>Locks the property's row, re-reads its DVF block and trimmed address, and saves what <paramref name="change"/> answers (null: nothing).</summary>
+    private async Task LockedAsync(ItemId item, Func<PropertyDvf, string?, PropertyDvf?> change, CancellationToken ct)
     {
         await using var transaction = await unitOfWork.BeginAsync(ct);
         await properties.LockAsync(item, ct);
         var dvf = await properties.FindDvfAsync(item, ct);
         var address = (await properties.FindAsync(item, ct))?.Details.PostalAddress?.Trim();
-        if (!dvf.OptedIn || (string.IsNullOrEmpty(address) ? null : address) != sent)
+        if (change(dvf, address) is not { } changed)
             return;
-        await properties.SaveDvfAsync(item, change(dvf), ct);
+        await properties.SaveDvfAsync(item, changed, ct);
         await transaction.CommitAsync(ct);
     }
 
@@ -162,8 +170,8 @@ public sealed class OptInPropertyDvfHandler(
         if (!DvfRules.Eligible(found.Property.Details.Type))
             return Result.Failure<PropertyDvfView>(new Failure(DvfCodes.NotEligible, "Only a home or a rental has public sales to compare with.", null));
 
-        var dvf = await properties.FindDvfAsync(command.ItemId, ct);
-        await properties.SaveDvfAsync(command.ItemId, dvf with { OptedIn = true, OptedInBy = actor.Current!.PersonId, Dwelling = command.Dwelling }, ct);
+        await locator.OptInAsync(command.ItemId, actor.Current!.PersonId, command.Dwelling, ct);
+        // Outside the lock: the geocoder call holds no row.
         await locator.LocateAsync(command.ItemId, ct);
         return Result.Success(await PropertyDvfViews.ReadAsync(household, properties, found.Property, ct));
     }
