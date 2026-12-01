@@ -13,10 +13,11 @@ namespace Nid.RealEstate.Application.Dvf;
 /// #11: one load of the public sales files for the located properties, journaled as <c>IrlCollector</c> journals its runs. Each yearly
 /// file is read once for every département needed, and only when data.gouv.fr published it again or a département is new; a year is
 /// replaced only once its whole file was read. The collector never calls the geocoder itself: <see cref="PropertyLocator"/> does.
+/// The départements whose sales changed then refresh their properties' suggestions (<see cref="DvfRefresh"/>).
 /// </summary>
 public sealed class DvfCollector(
     IDvfSource source, IDvfSaleStore sales, IDvfRunLog runs, IPropertyStore properties, PropertyLocator locator, IHouseholdSettings settings,
-    DvfOptions options, IClock clock)
+    DvfRefresh refresh, DvfOptions options, IClock clock)
 {
     public const int RetentionDays = 400;
 
@@ -58,6 +59,7 @@ public sealed class DvfCollector(
                 var loads = await sales.LoadsAsync(ct);
                 var missing = loads.Select(l => l.Year).Where(y => y >= oldest && yearFiles.All(f => f.Year != y)).Distinct().Order().ToList();
                 List<string> failures = [];
+                HashSet<string> refreshed = [];
                 var stopped = false;
 
                 foreach (var file in yearFiles.Where(f => f.Year >= oldest).OrderByDescending(f => f.Year))
@@ -82,6 +84,9 @@ public sealed class DvfCollector(
                     }
                     foreach (var departement in plan.Load)
                     {
+                        // Read again only for another département: this one's sales are the same.
+                        if (!loads.Any(l => l.Departement == departement && l.Year == file.Year && l.SourceVersion >= file.LastModified))
+                            refreshed.Add(departement);
                         kept += await sales.ReplaceAsync(departement, file.Year, read.Sales.GetValueOrDefault(departement) ?? [], file.LastModified, ct);
                     }
                     files++;
@@ -94,6 +99,12 @@ public sealed class DvfCollector(
                 if (missing.Count > 0) parts.Add("Missing: " + string.Join(", ", missing) + ".");
                 if (plan.NotCovered.Count > 0) parts.Add("Not covered: " + string.Join(", ", plan.NotCovered.Order(StringComparer.Ordinal)) + ".");
                 else if (plan.Load.Count == 0) parts.Add("Nothing to load: no located property.");
+                if (!stopped && refreshed.Count > 0)
+                {
+                    var done = await refresh.RunAsync(candidates, refreshed, ct);
+                    if (done.Suggested > 0) parts.Add($"Suggested: {done.Suggested}.");
+                    if (done.Unreviewable > 0) parts.Add($"No one can review: {done.Unreviewable}.");
+                }
                 message = parts.Count == 0 ? null : string.Join(" ", parts);
             }
         }

@@ -238,10 +238,13 @@ internal static class ProposalAccess
             : Result.Success();
 }
 
-public sealed class ProposalSubmitter(IInvoker invoker) : IProposalSubmitter
+public sealed class ProposalSubmitter(IInvoker invoker, IProposalStore store) : IProposalSubmitter
 {
     public async Task<Result<bool>> SubmitAsync(string kind, ItemId? item, JsonElement payload, string? sourceLabel, CancellationToken ct)
         => (await invoker.InvokeAsync(new SubmitProposalCommand(kind, item, payload, sourceLabel), ct)).Map(submitted => submitted.Created);
+
+    public async Task<IReadOnlyList<JsonElement>> PendingAsync(string kind, ItemId item, CancellationToken ct)
+        => [.. (await store.ListAsync(new HashSet<ItemId> { item }, null, ProposalStatus.Pending, ct)).Where(p => p.Kind == kind).Select(p => p.Payload)];
 }
 
 [RequestHandler<SubmitProposalCommand, SubmittedProposal>]

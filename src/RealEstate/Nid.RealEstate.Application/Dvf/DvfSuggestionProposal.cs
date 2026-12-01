@@ -96,7 +96,7 @@ public sealed partial class DvfSuggestionProposal(
     private static DatedAmount? View(Valuation? v) => v is null ? null : new(Iso(v.AsOf), new PropertyMoneyView(LoanReading.Amount(v.Value.Amount), v.Value.Currency.Code));
 
     /// <summary>The date and the amount: an ISO date, a positive amount in euros with two decimals at most.</summary>
-    private static Result<(LocalDate AsOf, decimal Amount)> Read(JsonElement payload)
+    internal static Result<(LocalDate AsOf, decimal Amount)> Read(JsonElement payload)
     {
         var errors = new List<FieldError>();
         LocalDate asOf = default;
