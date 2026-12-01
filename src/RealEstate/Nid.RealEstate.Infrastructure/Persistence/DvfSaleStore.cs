@@ -13,7 +13,7 @@ public sealed class DvfSaleStore(RealEstateDbContext db, IClock clock) : IDvfSal
         => (await db.DvfLoads.AsNoTracking().OrderBy(l => l.Departement).ThenBy(l => l.Year).ToListAsync(ct))
             .Select(l => new DvfLoad(l.Departement, l.Year, l.SourceVersion, l.Sales)).ToList();
 
-    public async Task ReplaceAsync(string departement, int year, IReadOnlyList<DvfSale> sales, Instant sourceVersion, CancellationToken ct)
+    public async Task<int> ReplaceAsync(string departement, int year, IReadOnlyList<DvfSale> sales, Instant sourceVersion, CancellationToken ct)
     {
         // ChangeTracker.Clear() below assumes this store runs in its own scope with no other tracked work (the collector resolves it so).
         await using var transaction = db.Database.CurrentTransaction is null ? await db.Database.BeginTransactionAsync(ct) : null;
@@ -47,6 +47,7 @@ public sealed class DvfSaleStore(RealEstateDbContext db, IClock clock) : IDvfSal
         await db.SaveChangesAsync(ct);
         db.ChangeTracker.Clear();
         if (transaction is not null) await transaction.CommitAsync(ct);
+        return kept;
     }
 
     /// <summary>Within numeric(14,2), numeric(9,2), numeric(9,6), smallint and a smallint year.</summary>

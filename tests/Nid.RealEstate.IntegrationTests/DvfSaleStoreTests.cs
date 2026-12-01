@@ -63,7 +63,7 @@ public class DvfSaleStoreTests(PostgresFixture fixture) : IClassFixture<Postgres
     {
         var ct = TestContext.Current.CancellationToken;
         var store = await StoreAsync();
-        await store.ReplaceAsync("69", 2024, [Sale("a", 2024), Sale("a", 2024, 6), Sale("big", 2024, price: 2e12m), Sale("rooms", 2024, rooms: 40_000)], V1, ct);
+        Assert.Equal(1, await store.ReplaceAsync("69", 2024, [Sale("a", 2024), Sale("a", 2024, 6), Sale("big", 2024, price: 2e12m), Sale("rooms", 2024, rooms: 40_000)], V1, ct));
         Assert.Equal(1, Assert.Single(await store.LoadsAsync(ct)).Sales);
     }
 
@@ -72,7 +72,7 @@ public class DvfSaleStoreTests(PostgresFixture fixture) : IClassFixture<Postgres
     {
         var ct = TestContext.Current.CancellationToken;
         var store = await StoreAsync();
-        await store.ReplaceAsync("69", 2024, Enumerable.Range(0, 5_001).Select(i => Sale($"m{i}", 2024)).ToList(), V1, ct);
+        Assert.Equal(5_001, await store.ReplaceAsync("69", 2024, Enumerable.Range(0, 5_001).Select(i => Sale($"m{i}", 2024)).ToList(), V1, ct));
         Assert.Equal(5_001, Assert.Single(await store.LoadsAsync(ct)).Sales);
         Assert.Equal(5_001, Assert.Single(await store.SummaryAsync(ct)).Sales);
     }

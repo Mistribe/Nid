@@ -48,6 +48,8 @@ public sealed class DvfCollector(
             var listed = await source.YearFilesAsync(ct);
             if (listed.TryGetFailure(out var failure) || !listed.TryGetValue(out var yearFiles))
                 (failed, message) = (true, failure?.Message);
+            else if (yearFiles.Count == 0)
+                (failed, message) = (true, "data.gouv.fr lists no yearly file.");
             else
             {
                 var oldest = yearFiles.Min(f => f.Year);
@@ -79,9 +81,7 @@ public sealed class DvfCollector(
                     }
                     foreach (var departement in plan.Load)
                     {
-                        var found = read.Sales.GetValueOrDefault(departement) ?? [];
-                        await sales.ReplaceAsync(departement, file.Year, found, file.LastModified, ct);
-                        kept += found.Count;
+                        kept += await sales.ReplaceAsync(departement, file.Year, read.Sales.GetValueOrDefault(departement) ?? [], file.LastModified, ct);
                     }
                     files++;
                 }
@@ -95,7 +95,7 @@ public sealed class DvfCollector(
                 message = parts.Count == 0 ? null : string.Join(" ", parts);
             }
         }
-        catch (OperationCanceledException) when (ct.IsCancellationRequested)
+        catch (Exception) when (ct.IsCancellationRequested) // a shutdown may surface as an IOException of a cut read
         {
             (failed, interrupted, message) = (true, true, "The run was interrupted before it finished (host shutting down).");
         }
@@ -139,17 +139,15 @@ public sealed class DvfCollector(
             if (opened.TryGetFailure(out var failure) || !opened.TryGetValue(out stream))
             {
                 ct.ThrowIfCancellationRequested();
-                return (null, deadline.IsCancellationRequested ? TimedOut() : failure?.Code switch
-                {
-                    DvfCodes.SourceMalformed => OverCap(),
-                    DvfCodes.SourceRefused => "refused",
-                    _ => "unreachable",
-                });
+                // The source's own reason (an HTTP status, a redirect and its host), but the size cap in short.
+                return (null, deadline.IsCancellationRequested ? TimedOut()
+                    : failure?.Code == DvfCodes.SourceMalformed ? OverCap()
+                    : failure?.Message.TrimEnd('.') ?? "unreachable");
             }
             using var reader = DvfCsv.Open(stream);
             return (await DvfCsv.ReadAsync(reader, departements, async () => (await settings.ReadAsync(deadline.Token)).DvfEnabled, deadline.Token), null);
         }
-        catch (Exception e) when (e is OperationCanceledException or IOException or HttpRequestException or InvalidDataException or FormatException
+        catch (Exception e) when (e is (OperationCanceledException or IOException or HttpRequestException or InvalidDataException or FormatException)
                                   && !ct.IsCancellationRequested)
         {
             return (null, deadline.IsCancellationRequested ? TimedOut() : e switch

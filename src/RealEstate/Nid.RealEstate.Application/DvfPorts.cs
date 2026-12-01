@@ -33,8 +33,9 @@ public interface IDvfSaleStore
     /// <summary>
     /// One transaction: the département's sales of <paramref name="year"/> are swapped for <paramref name="sales"/> and the load recorded,
     /// also when there is none. A sale a column cannot hold, or a repeated mutation, is left out (and not counted in the load).
+    /// Answers the number of sales kept.
     /// </summary>
-    Task ReplaceAsync(string departement, int year, IReadOnlyList<DvfSale> sales, Instant sourceVersion, CancellationToken ct);
+    Task<int> ReplaceAsync(string departement, int year, IReadOnlyList<DvfSale> sales, Instant sourceVersion, CancellationToken ct);
 
     /// <summary>Sales and loads of every département not in <paramref name="keep"/>.</summary>
     Task PurgeDepartementsAsync(IReadOnlySet<string> keep, CancellationToken ct);

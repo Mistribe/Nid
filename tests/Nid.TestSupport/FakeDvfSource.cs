@@ -16,7 +16,7 @@ public sealed class FakeDvfSource : IDvfSource
     private const string Filler = "F{0},{1}-01-02,000001,Echange,1000.00,1,,RUE DU TEST,,01000,01053,Ville,01,,,01053000A0001,,,,,,,,,,,,,0,,Maison,90,4,,,,,,5.2250,46.2050";
 
     private readonly ConcurrentDictionary<int, byte[]> bodies = new();
-    private readonly ConcurrentDictionary<int, string> failOpen = new();
+    private readonly ConcurrentDictionary<int, (string Code, string Message)> failOpen = new();
     private readonly ConcurrentDictionary<int, int> cutAfter = new();
     private readonly ConcurrentDictionary<int, bool> slow = new();
     private readonly ConcurrentDictionary<int, Func<Task>> midway = new();
@@ -44,8 +44,8 @@ public sealed class FakeDvfSource : IDvfSource
         Put(year, lastModified, string.Join('\n', lines.Take(1).Concat(filler).Concat(lines.Skip(1))) + "\n");
     }
 
-    /// <summary>Opening the year's file fails with <paramref name="code"/>.</summary>
-    public void FailOpen(int year, string code) => failOpen[year] = code;
+    /// <summary>Opening the year's file fails with <paramref name="code"/> and <paramref name="message"/>, as the client words it.</summary>
+    public void FailOpen(int year, string code, string message = "Fake source failure.") => failOpen[year] = (code, message);
 
     /// <summary>The year's body throws <see cref="IOException"/> after <paramref name="bytes"/> bytes, as a connection cut mid-stream.</summary>
     public void CutAfter(int year, int bytes) => cutAfter[year] = bytes;
@@ -67,8 +67,10 @@ public sealed class FakeDvfSource : IDvfSource
     public Task<Result<Stream>> OpenAsync(DvfYearFile file, CancellationToken ct)
     {
         Opened.Enqueue(file.Year);
-        if (failOpen.TryGetValue(file.Year, out var code) || !bodies.TryGetValue(file.Year, out var body))
-            return Task.FromResult(Result.Failure<Stream>(new Failure(code ?? DvfCodes.SourceUnavailable, "Fake source failure.", null)));
+        if (failOpen.TryGetValue(file.Year, out var failure))
+            return Task.FromResult(Result.Failure<Stream>(new Failure(failure.Code, failure.Message, null)));
+        if (!bodies.TryGetValue(file.Year, out var body))
+            return Task.FromResult(Result.Failure<Stream>(new Failure(DvfCodes.SourceUnavailable, "Fake source failure.", null)));
         return Task.FromResult(Result.Success<Stream>(new Served(body, cutAfter.TryGetValue(file.Year, out var cut) ? cut : null,
             slow.ContainsKey(file.Year), midway.TryRemove(file.Year, out var action) ? action : null)));
     }

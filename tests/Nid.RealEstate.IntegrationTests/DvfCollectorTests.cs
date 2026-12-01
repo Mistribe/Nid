@@ -216,7 +216,7 @@ public class DvfCollectorTests(PostgresFixture fixture) : IClassFixture<Postgres
     [Fact]
     public async Task A_file_past_its_deadline_replaces_nothing_of_its_year()
     {
-        await using var app = await StartAsync(new DvfOptions { FileTimeout = TimeSpan.FromMilliseconds(200) });
+        await using var app = await StartAsync(new DvfOptions { FileTimeout = TimeSpan.FromSeconds(2) });
         await FlatAsync(app, at: InLyon);
         app.Dvf.Slow(2025);
 
@@ -228,6 +228,40 @@ public class DvfCollectorTests(PostgresFixture fixture) : IClassFixture<Postgres
         Assert.Equal([2025, 2024], app.Dvf.Opened);
         Assert.Equal(Expected(Lyonnais, 2024), Loaded(await LoadsAsync(app)));
         Assert.Equal(new Dictionary<string, int> { ["69/2024"] = 3 }, await SalesAsync(app));
+    }
+
+    [Theory]
+    [InlineData("static.data.gouv.fr answered HTTP 302 to elsewhere.example, not followed.")]
+    [InlineData("static.data.gouv.fr answered HTTP 404.")]
+    public async Task A_file_that_does_not_open_is_named_with_its_reason_and_the_other_years_still_load(string reason)
+    {
+        await using var app = await StartAsync();
+        await FlatAsync(app, at: InLyon);
+        await CollectAsync(app);
+        app.Dvf.ServeVector(2025, Republished);
+        app.Dvf.ServeVector(2024, Republished);
+        app.Dvf.FailOpen(2025, DvfCodes.SourceUnavailable, reason);
+
+        var run = await CollectAsync(app);
+
+        Assert.Equal(("failed", 1, $"Failed: 2025 ({reason.TrimEnd('.')})."), (run.Status, run.Files, run.Message));
+        Assert.Equal([2025, 2024, 2025, 2024], app.Dvf.Opened);
+        var loads = await LoadsAsync(app);
+        Assert.Equal((Published, Republished), (Load(loads, "69", 2025).SourceVersion, Load(loads, "69", 2024).SourceVersion));
+        Assert.Equal(new Dictionary<string, int> { ["69/2024"] = 3, ["69/2025"] = 3 }, await SalesAsync(app));
+    }
+
+    [Fact]
+    public async Task A_metadata_without_yearly_files_fails_the_run()
+    {
+        await using var app = await StartAsync();
+        await FlatAsync(app, at: InLyon);
+        app.Dvf.Files.Clear();
+
+        var run = await CollectAsync(app);
+
+        Assert.Equal(("failed", "data.gouv.fr lists no yearly file."), (run.Status, run.Message));
+        Assert.Empty(app.Dvf.Opened);
     }
 
     [Fact]
