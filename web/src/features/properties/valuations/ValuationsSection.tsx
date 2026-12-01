@@ -17,6 +17,7 @@ import { money } from '../../loans/format';
 import { invalidateProperties, VALUATION, type PropertyDetail, type PropertyValuation } from '@/api/properties';
 import { RowActions } from '@/components/page/RowActions';
 import { presentRefusal } from '../../loans/refusal';
+import { DvfSection } from './DvfSection';
 import '@/locales/loans';
 import '@/locales/properties';
 import '@/locales/series';
@@ -38,39 +39,42 @@ export function ValuationsSection({ property }: { property: PropertyDetail }) {
     { enabled: newestFirst.length > 0 });
 
   return (
-    <Section title={t('property_valuations.title')} headingRef={headingRef}
-      actions={<SeriesLink keys={[`property:${property.id}:value`, `property:${property.id}:cost`, `property:${property.id}:net`]} />}>
-      {newestFirst.length === 0 ? null : chart.error ? <ProblemMessage problem={present(toProblem(chart.error))} />
-        : chart.data ? <SeriesView answer={chart.data} mode="value" asTable={false} caption={t('series.chart_table')} />
-        : <Skeleton className="h-72 w-full" />}
-      <Table aria-label={t('property_valuations.table')}>
-        <TableHeader>
-          <TableRow>
-            <TableHead>{t('loan_detail.col_date')}</TableHead>
-            <TableHead className="text-right">{t('property_valuations.value')}</TableHead>
-            <TableHead>{t('loan_detail.col_note')}</TableHead>
-            {writable ? <TableHead className="w-0"><span className="sr-only">{t('loan_detail.col_actions')}</span></TableHead> : null}
-          </TableRow>
-        </TableHeader>
-        <TableBody>
-          {newestFirst.length === 0 ? (
-            <TableRow><TableCell colSpan={writable ? 4 : 3} className="text-muted-foreground">{t('property_valuations.empty')}</TableCell></TableRow>
-          ) : newestFirst.map((v) => (
-            <TableRow key={v.id}>
-              <TableCell><LocalDate value={v.asOf} /></TableCell>
-              <TableCell className="text-right tabular-nums">{money(property.currency, v.amount)}</TableCell>
-              <TableCell className="whitespace-normal">{v.note}<SourceLink documentId={v.documentId} /></TableCell>
-              {writable ? (
-                <TableCell>
-                  <DeleteValuation property={property} valuation={v}
-                    onDeleted={announce} onReloaded={() => headingRef.current?.focus()} />
-                </TableCell>
-              ) : null}
+    <>
+      <Section title={t('property_valuations.title')} headingRef={headingRef}
+        actions={<SeriesLink keys={[`property:${property.id}:value`, `property:${property.id}:cost`, `property:${property.id}:net`]} />}>
+        {newestFirst.length === 0 ? null : chart.error ? <ProblemMessage problem={present(toProblem(chart.error))} />
+          : chart.data ? <SeriesView answer={chart.data} mode="value" asTable={false} caption={t('series.chart_table')} />
+          : <Skeleton className="h-72 w-full" />}
+        <Table aria-label={t('property_valuations.table')}>
+          <TableHeader>
+            <TableRow>
+              <TableHead>{t('loan_detail.col_date')}</TableHead>
+              <TableHead className="text-right">{t('property_valuations.value')}</TableHead>
+              <TableHead>{t('loan_detail.col_note')}</TableHead>
+              {writable ? <TableHead className="w-0"><span className="sr-only">{t('loan_detail.col_actions')}</span></TableHead> : null}
             </TableRow>
-          ))}
-        </TableBody>
-      </Table>
-    </Section>
+          </TableHeader>
+          <TableBody>
+            {newestFirst.length === 0 ? (
+              <TableRow><TableCell colSpan={writable ? 4 : 3} className="text-muted-foreground">{t('property_valuations.empty')}</TableCell></TableRow>
+            ) : newestFirst.map((v) => (
+              <TableRow key={v.id}>
+                <TableCell><LocalDate value={v.asOf} /></TableCell>
+                <TableCell className="text-right tabular-nums">{money(property.currency, v.amount)}</TableCell>
+                <TableCell className="whitespace-normal">{v.note}<SourceLink documentId={v.documentId} /></TableCell>
+                {writable ? (
+                  <TableCell>
+                    <DeleteValuation property={property} valuation={v}
+                      onDeleted={announce} onReloaded={() => headingRef.current?.focus()} />
+                  </TableCell>
+                ) : null}
+              </TableRow>
+            ))}
+          </TableBody>
+        </Table>
+      </Section>
+      <DvfSection property={property} />
+    </>
   );
 }
 

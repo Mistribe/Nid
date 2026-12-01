@@ -17,7 +17,7 @@ partial class RealEstateDbContextModelSnapshot : ModelSnapshot
     // If you encounter a merge conflict in the line below, it means you need to
     // discard one of the migration branches and recreate its migrations on top of
     // the other branch. See https://aka.ms/efcore-docs-migrations-conflicts for more info.
-    public override string LastMigrationId => "20261128162556_LoanInsurancePaidApart";
+    public override string LastMigrationId => "20261201115011_DvfSaleNearby11";
 
     protected override void BuildModel(ModelBuilder modelBuilder)
     {
@@ -131,6 +131,153 @@ partial class RealEstateDbContextModelSnapshot : ModelSnapshot
                         t.ExcludeFromMigrations();
 
                         t.HasCheckConstraint("ck_audit_log_category", "category in ('write','security','import')");
+                    });
+            });
+
+        modelBuilder.Entity("Nid.RealEstate.Infrastructure.Persistence.DvfLoadRow", b =>
+            {
+                b.Property<string>("Departement")
+                    .HasColumnType("text")
+                    .HasColumnName("departement");
+
+                b.Property<int>("Year")
+                    .HasColumnType("integer")
+                    .HasColumnName("year");
+
+                b.Property<Instant>("LoadedAt")
+                    .HasColumnType("timestamp with time zone")
+                    .HasColumnName("loaded_at");
+
+                b.Property<LocalDate?>("NewestSale")
+                    .HasColumnType("date")
+                    .HasColumnName("newest_sale");
+
+                b.Property<int>("Sales")
+                    .HasColumnType("integer")
+                    .HasColumnName("sales");
+
+                b.Property<Instant>("SourceVersion")
+                    .HasColumnType("timestamp with time zone")
+                    .HasColumnName("source_version");
+
+                b.HasKey("Departement", "Year")
+                    .HasName("pk_dvf_load");
+
+                b.ToTable("dvf_load", "realestate");
+            });
+
+        modelBuilder.Entity("Nid.RealEstate.Infrastructure.Persistence.DvfRunRow", b =>
+            {
+                b.Property<Guid>("Id")
+                    .HasColumnType("uuid")
+                    .HasColumnName("id");
+
+                b.Property<int>("Files")
+                    .HasColumnType("integer")
+                    .HasColumnName("files");
+
+                b.Property<Instant?>("FinishedAt")
+                    .HasColumnType("timestamp with time zone")
+                    .HasColumnName("finished_at");
+
+                b.Property<int>("Located")
+                    .HasColumnType("integer")
+                    .HasColumnName("located");
+
+                b.Property<string>("Message")
+                    .HasColumnType("text")
+                    .HasColumnName("message");
+
+                b.Property<int>("Sales")
+                    .HasColumnType("integer")
+                    .HasColumnName("sales");
+
+                b.Property<Instant>("StartedAt")
+                    .HasColumnType("timestamp with time zone")
+                    .HasColumnName("started_at");
+
+                b.Property<string>("Status")
+                    .IsRequired()
+                    .HasColumnType("text")
+                    .HasColumnName("status");
+
+                b.HasKey("Id")
+                    .HasName("pk_dvf_run");
+
+                b.HasIndex("StartedAt")
+                    .HasDatabaseName("ix_dvf_run_started_at");
+
+                b.HasIndex("Status")
+                    .IsUnique()
+                    .HasDatabaseName("ix_dvf_run_status")
+                    .HasFilter("status = 'running'");
+
+                b.ToTable("dvf_run", "realestate", t =>
+                    {
+                        t.HasCheckConstraint("ck_dvf_run_status", "status in ('running','succeeded','failed')");
+                    });
+            });
+
+        modelBuilder.Entity("Nid.RealEstate.Infrastructure.Persistence.DvfSaleRow", b =>
+            {
+                b.Property<string>("MutationId")
+                    .HasColumnType("text")
+                    .HasColumnName("mutation_id");
+
+                b.Property<string>("Departement")
+                    .HasColumnType("text")
+                    .HasColumnName("departement");
+
+                b.Property<short>("Year")
+                    .HasColumnType("smallint")
+                    .HasColumnName("year");
+
+                b.Property<string>("CommuneCode")
+                    .IsRequired()
+                    .HasColumnType("text")
+                    .HasColumnName("commune_code");
+
+                b.Property<string>("Dwelling")
+                    .IsRequired()
+                    .HasColumnType("text")
+                    .HasColumnName("dwelling");
+
+                b.Property<decimal>("Latitude")
+                    .HasColumnType("numeric(9,6)")
+                    .HasColumnName("latitude");
+
+                b.Property<decimal>("Longitude")
+                    .HasColumnType("numeric(9,6)")
+                    .HasColumnName("longitude");
+
+                b.Property<decimal>("Price")
+                    .HasColumnType("numeric(14,2)")
+                    .HasColumnName("price");
+
+                b.Property<short?>("Rooms")
+                    .HasColumnType("smallint")
+                    .HasColumnName("rooms");
+
+                b.Property<LocalDate>("SoldOn")
+                    .HasColumnType("date")
+                    .HasColumnName("sold_on");
+
+                b.Property<decimal>("SurfaceM2")
+                    .HasColumnType("numeric(9,2)")
+                    .HasColumnName("surface_m2");
+
+                b.HasKey("MutationId", "Departement", "Year")
+                    .HasName("pk_dvf_sale");
+
+                b.HasIndex("Departement", "Year")
+                    .HasDatabaseName("ix_dvf_sale_departement_year");
+
+                b.HasIndex("Dwelling", "Latitude", "Longitude")
+                    .HasDatabaseName("ix_dvf_sale_dwelling_latitude_longitude");
+
+                b.ToTable("dvf_sale", "realestate", t =>
+                    {
+                        t.HasCheckConstraint("ck_dvf_sale_dwelling", "dwelling in ('flat','house')");
                     });
             });
 
@@ -781,9 +928,43 @@ partial class RealEstateDbContextModelSnapshot : ModelSnapshot
                     .HasColumnType("numeric(19,4)")
                     .HasColumnName("agency_fees");
 
+                b.Property<bool>("DvfOptIn")
+                    .ValueGeneratedOnAdd()
+                    .HasColumnType("boolean")
+                    .HasDefaultValue(false)
+                    .HasColumnName("dvf_opt_in");
+
+                b.Property<Guid?>("DvfOptedInBy")
+                    .HasColumnType("uuid")
+                    .HasColumnName("dvf_opted_in_by");
+
+                b.Property<string>("Dwelling")
+                    .HasColumnType("text")
+                    .HasColumnName("dwelling");
+
                 b.Property<string>("EnergyClass")
                     .HasColumnType("text")
                     .HasColumnName("energy_class");
+
+                b.Property<string>("GeocodedAddress")
+                    .HasColumnType("text")
+                    .HasColumnName("geocoded_address");
+
+                b.Property<Instant?>("GeocodedAt")
+                    .HasColumnType("timestamp with time zone")
+                    .HasColumnName("geocoded_at");
+
+                b.Property<string>("GeocodedCityCode")
+                    .HasColumnType("text")
+                    .HasColumnName("geocoded_city_code");
+
+                b.Property<string>("GeocodedLabel")
+                    .HasColumnType("text")
+                    .HasColumnName("geocoded_label");
+
+                b.Property<decimal?>("GeocodedScore")
+                    .HasColumnType("numeric(4,3)")
+                    .HasColumnName("geocoded_score");
 
                 b.Property<string>("ImportHash")
                     .HasColumnType("char(64)")
@@ -797,9 +978,17 @@ partial class RealEstateDbContextModelSnapshot : ModelSnapshot
                     .HasColumnType("uuid")
                     .HasColumnName("imported_by");
 
+                b.Property<decimal?>("Latitude")
+                    .HasColumnType("numeric(9,6)")
+                    .HasColumnName("latitude");
+
                 b.Property<string>("LocationLabel")
                     .HasColumnType("text")
                     .HasColumnName("location_label");
+
+                b.Property<decimal?>("Longitude")
+                    .HasColumnType("numeric(9,6)")
+                    .HasColumnName("longitude");
 
                 b.Property<decimal>("NotaryFees")
                     .HasColumnType("numeric(19,4)")
@@ -869,9 +1058,13 @@ partial class RealEstateDbContextModelSnapshot : ModelSnapshot
                     {
                         t.HasCheckConstraint("ck_property_cadence", "valuation_cadence in ('yearly','manual')");
 
+                        t.HasCheckConstraint("ck_property_dwelling", "dwelling is null or dwelling in ('flat','house')");
+
                         t.HasCheckConstraint("ck_property_energy_class", "energy_class is null or energy_class in ('A','B','C','D','E','F','G')");
 
                         t.HasCheckConstraint("ck_property_fees", "notary_fees >= 0 and agency_fees >= 0 and other_acquisition_costs >= 0");
+
+                        t.HasCheckConstraint("ck_property_geocoded", "(latitude is null and longitude is null and geocoded_label is null and geocoded_score is null and geocoded_city_code is null) or (latitude is not null and longitude is not null and geocoded_label is not null and geocoded_score is not null and geocoded_city_code is not null)");
 
                         t.HasCheckConstraint("ck_property_import", "(import_ref is null) = (import_hash is null) and (import_ref is null) = (imported_by is null)");
 

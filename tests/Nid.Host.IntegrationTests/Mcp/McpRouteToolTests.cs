@@ -18,7 +18,10 @@ public class McpRouteToolTests(PostgresFixture fixture) : IClassFixture<Postgres
     private static readonly string[] NotProposed =
     [
         "/api/v1/admin/", "/api/v1/ai/", "/api/v1/platform/imports", "/api/v1/core/proposals", "/api/v1/core/me/", "/api/v1/core/fx-rates/",
-        "/api/v1/subscriptions/catalog/sync", "/api/v1/investments/prices/sync", "/price/accept", "/api/v1/realestate/irl/sync", "PUT /api/v1/realestate/irl/{year:int}/{quarter:int}", "/api/v1/core/inflation/sync", "PUT /api/v1/core/inflation/{year:int}/{month:int}", "/api/v1/realestate/loans/{id:guid}/simulations", "/api/v1/realestate/loans/overview/simulations",
+        "/api/v1/subscriptions/catalog/sync", "/api/v1/investments/prices/sync", "/price/accept", "/api/v1/realestate/irl/sync",
+        // #11: an admin's « update now » of the public sales data, a heavy download that writes nothing of the household's.
+        "/api/v1/realestate/dvf/sync",
+        "PUT /api/v1/realestate/irl/{year:int}/{quarter:int}", "/api/v1/core/inflation/sync", "PUT /api/v1/core/inflation/{year:int}/{month:int}", "/api/v1/realestate/loans/{id:guid}/simulations", "/api/v1/realestate/loans/overview/simulations",
         "/api/v1/realestate/loans/{id:guid}/bank-schedule/preview", "PUT /api/v1/realestate/loans/{id:guid}/bank-schedule",
         "/api/v1/tax/", "PUT /api/v1/dashboard/allocation-target", "PUT /api/v1/investments/fee-references", "/api/v1/scenarios/", "/api/v1/platform/notifications/",
         // Other assets (#186): create_asset, update_asset and add_asset_valuation are tools; the other writes stay a click.
@@ -76,6 +79,10 @@ public class McpRouteToolTests(PostgresFixture fixture) : IClassFixture<Postgres
         "PUT /api/v1/core/items/{id:guid}/sharing",
         // Property return (#313, spec §1 « Hors périmètre ») : its what-if assumptions are set in the web app, no assistant tool.
         "/api/v1/realestate/properties/{id:guid}/return-assumptions",
+        // #11: a property's DVF opt-in is a household choice about outbound data, not something to propose.
+        "PUT /api/v1/realestate/properties/{id:guid}/dvf", "DELETE /api/v1/realestate/properties/{id:guid}/dvf",
+        // #11: « Recalculer » submits a proposal itself; the assistant reads it in À valider.
+        "POST /api/v1/realestate/properties/{id:guid}/dvf/suggestion",
         // #414: « Pas disponible » on an expected document is the person's own answer, a click in the web app.
         "POST /api/v1/documents/expected/dismissals",
         // #156: renaming or removing a child is done in Réglages › Personnes (a follow-up may give the assistant a tool).
@@ -698,6 +705,30 @@ public class McpRouteToolTests(PostgresFixture fixture) : IClassFixture<Postgres
         var terms = JsonDocument.Parse(await app.GetRawAsync(app.AdultA, $"/api/v1/subscriptions/{id.Value}")).RootElement.GetProperty("contractTerms");
         Assert.Equal("2026-03-01", terms.GetProperty("anniversaryOn").GetString());
         Assert.Equal((2, "month"), (terms.GetProperty("notice").GetProperty("count").GetInt32(), terms.GetProperty("notice").GetProperty("unit").GetString()));
+    }
+
+    /// <summary>#11: a proposed address change is only a dry run: the address reaches the geocoder once the adult approves it.</summary>
+    [Fact]
+    public async Task A_proposed_address_is_geocoded_only_once_approved()
+    {
+        await using var app = await NidApp.StartAsync(fixture);
+        var body = PropertyApi.Home(app);
+        body["postalAddress"] = "10 rue de l'Exemple, 69002 Lyon";
+        var id = await PropertyApi.NewPropertyAsync(app, body);
+        (await app.RawAsync(app.AdultA, HttpMethod.Patch, "/api/v1/admin/household", new { dvfEnabled = true })).EnsureSuccessStatusCode();
+        app.Geocoder.Unavailable = false;
+        app.Geocoder.Answer = new Nid.RealEstate.Contracts.GeocodeMatch(45.75m, 4.83m, "10 Rue de l'Exemple 69002 Lyon", 0.9m, "69382");
+        Assert.Equal(HttpStatusCode.OK, (await app.RawAsync(app.AdultA, HttpMethod.Put, $"{PropertyApi.Properties}/{id}/dvf", new { dwelling = "flat" })).StatusCode);
+        await using var propose = await ClientAsync(app, TokenPresets.Propose);
+
+        var proposed = await AnswerAsync(propose, "propose_edit_property", new
+        {
+            id, body = new { postalAddress = "12 rue de l'Exemple, 69002 Lyon", version = await PropertyApi.VersionAsync(app, id) },
+        });
+        Assert.Single(app.Geocoder.Calls);
+
+        Assert.Equal(HttpStatusCode.OK, (await ApproveAsync(app, app.AdultA, proposed.GetProperty("proposal").GetProperty("id").GetGuid())).StatusCode);
+        Assert.Equal(new[] { "10 rue de l'Exemple, 69002 Lyon", "12 rue de l'Exemple, 69002 Lyon" }, app.Geocoder.Calls);
     }
 
     /// <summary>Issue #208: the insurance is proposed through set_insurance, approved, then read back by the web's route.</summary>

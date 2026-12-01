@@ -92,6 +92,8 @@ public partial class AuditCompletenessTests(PostgresFixture fixture) : IClassFix
         ["src/Platform/Nid.Platform.Infrastructure/Persistence/ImportStagingStore.cs"] = 4, // import staging: excluded
         ["src/Core/Nid.Core.Infrastructure/Persistence/CpiRunLog.cs"] = 3, // cpi_run: excluded
         ["src/Core/Nid.Core.Infrastructure/Persistence/CpiStore.cs"] = 1, // cpi: excluded (reference data, like fx_rate)
+        ["src/RealEstate/Nid.RealEstate.Infrastructure/Persistence/DvfRunLog.cs"] = 3, // dvf_run: excluded
+        ["src/RealEstate/Nid.RealEstate.Infrastructure/Persistence/DvfSaleStore.cs"] = 5, // dvf_sale, dvf_load: excluded (reference data, like irl): a département-year's replacement, the purges
         ["src/RealEstate/Nid.RealEstate.Infrastructure/Persistence/IrlRunLog.cs"] = 3, // irl_run: excluded
         ["src/RealEstate/Nid.RealEstate.Infrastructure/Persistence/IrlStore.cs"] = 1, // irl: excluded (reference data, like fx_rate)
         ["src/RealEstate/Nid.RealEstate.Infrastructure/Persistence/LoanStore.cs"] = 1, // the loan's row lock (3A2 precision 5): writes nothing

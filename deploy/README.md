@@ -83,7 +83,7 @@ Vous pouvez le relancer : **il ne remplace jamais un secret existant**, sauf le 
 définissez `Auth__AccessGroup` et `Auth__AdminGroup` pour `nid` dans un `deploy/compose.override.yaml`.
 
 Une liste `Outbound:AllowedHosts` configurée remplace celle par défaut : elle doit contenir `www.boursorama.com` et
-`query2.finance.yahoo.com` pour la collecte des cours, `bdm.insee.fr` pour celle de l'IRL, `discord.com` et `discordapp.com` pour les webhooks Discord des notifications et `api.enablebanking.com` pour la synchronisation bancaire.
+`query2.finance.yahoo.com` pour la collecte des cours, `bdm.insee.fr` pour celle de l'IRL, `discord.com` et `discordapp.com` pour les webhooks Discord des notifications, `api.enablebanking.com` pour la synchronisation bancaire, `data.geopf.fr` pour situer un bien inscrit aux ventes publiques (DVF) et `www.data.gouv.fr` et `static.data.gouv.fr` pour télécharger les ventes publiques (DVF).
 
 ## 3. Brancher le proxy
 

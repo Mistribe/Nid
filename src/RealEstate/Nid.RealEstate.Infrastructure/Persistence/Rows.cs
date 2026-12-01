@@ -134,6 +134,16 @@ public sealed class PropertyRow : IImportMarked
     public string? EnergyClass { get; set; }
     public string? PostalAddress { get; set; }
     public string? ReturnAssumptions { get; set; }
+    public bool DvfOptIn { get; set; }
+    public Guid? DvfOptedInBy { get; set; }
+    public string? Dwelling { get; set; }
+    public decimal? Latitude { get; set; }
+    public decimal? Longitude { get; set; }
+    public string? GeocodedLabel { get; set; }
+    public decimal? GeocodedScore { get; set; }
+    public string? GeocodedCityCode { get; set; }
+    public string? GeocodedAddress { get; set; }
+    public Instant? GeocodedAt { get; set; }
     public string? ImportRef { get; set; }
     public string? ImportHash { get; set; }
     public Guid? ImportedBy { get; set; }
@@ -193,6 +203,46 @@ public sealed class IrlRow
     public LocalDate? PublishedOn { get; set; }
     public LocalDate FetchedOn { get; set; }
     public string Source { get; set; } = "";
+}
+
+/// <summary>realestate.dvf_sale (#11): one single-dwelling sale of a département's file of <c>Year</c>; keyed by the file's mutation id.</summary>
+public sealed class DvfSaleRow
+{
+    public string MutationId { get; set; } = "";
+    public string Departement { get; set; } = "";
+    public short Year { get; set; }
+    public LocalDate SoldOn { get; set; }
+    public string CommuneCode { get; set; } = "";
+    public string Dwelling { get; set; } = "";
+    public decimal SurfaceM2 { get; set; }
+    public short? Rooms { get; set; }
+    public decimal Price { get; set; }
+    public decimal Latitude { get; set; }
+    public decimal Longitude { get; set; }
+}
+
+/// <summary>realestate.dvf_load (#11): a département-year read, at the file's <c>SourceVersion</c>.</summary>
+public sealed class DvfLoadRow
+{
+    public string Departement { get; set; } = "";
+    public int Year { get; set; }
+    public Instant SourceVersion { get; set; }
+    public Instant LoadedAt { get; set; }
+    public int Sales { get; set; }
+    public LocalDate? NewestSale { get; set; }
+}
+
+/// <summary>realestate.dvf_run (#11): one collection of the sales files.</summary>
+public sealed class DvfRunRow
+{
+    public Guid Id { get; set; }
+    public Instant StartedAt { get; set; }
+    public Instant? FinishedAt { get; set; }
+    public string Status { get; set; } = "";
+    public int Located { get; set; }
+    public int Files { get; set; }
+    public int Sales { get; set; }
+    public string? Message { get; set; }
 }
 
 /// <summary>realestate.irl_run (rental spec §3): one collection of the series.</summary>

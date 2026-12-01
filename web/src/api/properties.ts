@@ -11,6 +11,7 @@ export type PropertyList = components['schemas']['PropertyList'];
 export type PropertyDetail = components['schemas']['PropertyDetail'];
 export type PropertyWarning = components['schemas']['PropertyWarningView'];
 export type PropertyValuation = components['schemas']['PropertyValuationView'];
+export type PropertyDvf = components['schemas']['PropertyDvfView'];
 export type PropertyFlow = components['schemas']['PropertyFlowView'];
 export type PropertyTenancy = components['schemas']['PropertyTenancyView'];
 export type PropertyRecurringCost = components['schemas']['PropertyRecurringCostView'];
@@ -35,6 +36,8 @@ export const PROPERTIES_OVERVIEW = '/api/v1/realestate/properties/overview' as c
 export const PROPERTIES_RENTAL = '/api/v1/realestate/properties/overview/rental' as const;
 export const PROPERTIES_COSTS = '/api/v1/realestate/properties/overview/costs' as const;
 export const PROPERTIES_VALUATION = '/api/v1/realestate/properties/overview/valuation' as const;
+export const PROPERTY_DVF = '/api/v1/realestate/properties/{id}/dvf' as const;
+export const PROPERTY_DVF_SUGGESTION = '/api/v1/realestate/properties/{id}/dvf/suggestion' as const;
 export const VALUATIONS = '/api/v1/realestate/properties/{id}/valuations' as const;
 export const VALUATION = '/api/v1/realestate/properties/{id}/valuations/{valuationId}' as const;
 export const FLOWS = '/api/v1/realestate/properties/{id}/flows' as const;
@@ -53,5 +56,5 @@ export const RETURN_ASSUMPTIONS = '/api/v1/realestate/properties/{id}/return-ass
  * (§7); the income page and the home income too, which count the rents (income dashboard §5).
  */
 export function invalidateProperties(queryClient: QueryClient): Promise<void> {
-  return Promise.all([PROPERTIES, PROPERTIES_OVERVIEW, PROPERTIES_RENTAL, PROPERTIES_COSTS, PROPERTIES_VALUATION, PROPERTY, PROPERTY_RECEIPTS, PROPERTY_ARREARS, PROPERTY_RETURN, OVERVIEW, DASHBOARD, TAX_SALE, SERIES_POINTS, SERIES_CATALOGUE].map((path) => queryClient.invalidateQueries({ queryKey: ['get', path] }))).then(() => undefined);
+  return Promise.all([PROPERTIES, PROPERTIES_OVERVIEW, PROPERTIES_RENTAL, PROPERTIES_COSTS, PROPERTIES_VALUATION, PROPERTY, PROPERTY_RECEIPTS, PROPERTY_ARREARS, PROPERTY_RETURN, PROPERTY_DVF, OVERVIEW, DASHBOARD, TAX_SALE, SERIES_POINTS, SERIES_CATALOGUE].map((path) => queryClient.invalidateQueries({ queryKey: ['get', path] }))).then(() => undefined);
 }

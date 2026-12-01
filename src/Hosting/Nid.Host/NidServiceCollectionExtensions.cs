@@ -157,6 +157,18 @@ public static class NidServiceCollectionExtensions
         services.TryAddSingleton(new IrlOptions());
         services.TryAddSingleton<IIrlSourceClient, Nid.RealEstate.Infrastructure.Irl.IrlSourceClient>();
         services.TryAddSingleton<IIrlJobTrigger, JobsDisabledIrlTrigger>();
+        services.TryAddSingleton<IDvfJobTrigger, JobsDisabledDvfTrigger>();
+        services.TryAddSingleton(new DvfOptions());
+        services.TryAddSingleton<IGeocoder, Nid.RealEstate.Infrastructure.Dvf.GeoplateformeGeocoder>();
+        // The yearly files are streamed (up to 512 MiB): one client for the host's life over Myelin's guarded handler, as
+        // WorkerClient's below (an IHttpClientFactory client keeps every disposed host alive, HostLifetimeTests).
+        services.TryAddSingleton<IDvfSource>(sp =>
+        {
+            var options = sp.GetRequiredService<DvfOptions>();
+            var download = Nid.RealEstate.Infrastructure.Dvf.DvfSourceClient.CreateDownloadClient(
+                sp.GetRequiredService<Microsoft.Extensions.Options.IOptionsMonitor<MyelinOptions>>(), options);
+            return new Nid.RealEstate.Infrastructure.Dvf.DvfSourceClient(sp.GetRequiredService<SafeHttpClient>(), download, options);
+        });
         services.TryAddSingleton(new InflationOptions());
         services.TryAddSingleton<ICpiSourceClient, Nid.Core.Infrastructure.Inflation.CpiSourceClient>();
         services.TryAddSingleton<ICpiJobTrigger, JobsDisabledCpiTrigger>();
@@ -524,7 +536,10 @@ public static class NidServiceCollectionExtensions
         services.AddScoped<ISeriesContribution, Nid.RealEstate.Application.PropertySeries>();
         services.AddScoped<ISeriesContribution, Nid.RealEstate.Application.TenancySeries>();
         services.AddScoped<IIrlRunLog, IrlRunLog>();
+        services.AddScoped<IDvfSaleStore, DvfSaleStore>();
+        services.AddScoped<IDvfRunLog, DvfRunLog>();
         services.AddScoped<Nid.Platform.Contracts.ISyncHealth, Nid.RealEstate.Infrastructure.Persistence.IrlSyncHealth>();
+        services.AddScoped<Nid.Platform.Contracts.ISyncHealth, Nid.RealEstate.Infrastructure.Persistence.DvfSyncHealth>();
         services.AddScoped<Nid.Core.Application.ICpiStore, Nid.Core.Infrastructure.Persistence.CpiStore>();
         services.AddScoped<Nid.Core.Application.ICpiRunLog, Nid.Core.Infrastructure.Persistence.CpiRunLog>();
         services.AddScoped<IInflation, ObservedInflation>();
@@ -535,11 +550,13 @@ public static class NidServiceCollectionExtensions
         services.AddScoped<CpiCollector>();
         services.AddScoped<Nid.Platform.Contracts.ISyncHealth, Nid.Core.Infrastructure.Persistence.CpiSyncHealth>();
         services.AddScoped<Nid.RealEstate.Application.Irl.IrlCollector>();
+        services.AddScoped<Nid.RealEstate.Application.Dvf.DvfCollector>();
         services.AddScoped<IRealEstateImports, RealEstateImports>();
         services.AddScoped<ILoanSimulator, Nid.RealEstate.Application.ScenarioLoans>();
         services.AddScoped<IRealEstateProjection, Nid.RealEstate.Application.RealEstateScenarioProjection>();
         services.AddSingleton<IRealEstateItems, Nid.RealEstate.Application.RealEstateItems>();
         services.AddScoped<Nid.RealEstate.Application.PropertyReading>();
+        services.AddScoped<Nid.RealEstate.Application.PropertyLocator>();
         services.AddScoped<INetWorthContribution, Nid.RealEstate.Application.RealEstateNetWorth>();
         services.AddScoped<INetWorthContribution, Nid.Assets.Application.AssetsNetWorth>();
         services.AddScoped<IUpcomingEvents, Nid.Assets.Application.AssetsUpcoming>();
@@ -562,6 +579,9 @@ public static class NidServiceCollectionExtensions
         services.AddScoped<IPropertyIncome, Nid.RealEstate.Application.RealEstatePropertyIncome>();
         services.AddScoped<ILoanFinancing, Nid.RealEstate.Application.LoanFinancing>();
         services.AddScoped<IProposalHandler, Nid.RealEstate.Application.AmortizationProposal>();
+        services.AddScoped<Nid.RealEstate.Application.Dvf.DvfSuggestions>();
+        services.AddScoped<Nid.RealEstate.Application.Dvf.DvfRefresh>();
+        services.AddScoped<IProposalHandler, Nid.RealEstate.Application.Dvf.DvfSuggestionProposal>();
         services.AddSingleton<IFactConventions, Nid.RealEstate.Application.RealEstateFactConventions>();
         services.AddSingleton<IFactConventions, Nid.Investments.Application.InvestmentsFactConventions>();
         services.AddSingleton<IFactConventions, Nid.Assets.Application.AssetsFactConventions>();
