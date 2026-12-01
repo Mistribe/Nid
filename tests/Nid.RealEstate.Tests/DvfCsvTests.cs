@@ -18,6 +18,87 @@ public class DvfCsvTests
 
     private static string[] Ids(DvfRead read, string departement) => [.. read.Sales[departement].Select(s => s.MutationId)];
 
+    private static string[] Header => VectorLines[0].Split(',');
+
+    /// <summary>A flat row of the vector (D10) with some fields replaced by column name.</summary>
+    private static string Row(params (string Column, string Value)[] set)
+    {
+        var f = VectorLines.First(l => l.StartsWith("2025-D10,")).Split(',');
+        foreach (var (column, value) in set) f[Array.IndexOf(Header, column)] = value;
+        return string.Join(',', f);
+    }
+
+    private static string File_(string newline, params string[] rows) => string.Join(newline, [VectorLines[0], .. rows]) + newline;
+
+    [Fact]
+    public async Task Drops_a_sale_with_a_zero_price_or_surface()
+    {
+        var text = File_("\n", Row(("id_mutation", "Z1"), ("valeur_fonciere", "0.00")), Row(("id_mutation", "Z2"), ("surface_reelle_bati", "0")), Row(("id_mutation", "Z3")));
+
+        var read = await Read(text, ["69"]);
+
+        Assert.Equal(["Z3"], Ids(read, "69"));
+    }
+
+    [Fact]
+    public async Task A_dwelling_over_two_parcels_is_kept_once_with_the_first_coordinates()
+    {
+        var text = File_("\n", Row(("longitude", "4.1"), ("latitude", "45.1")), Row(("longitude", "4.2"), ("latitude", "45.2")));
+
+        var read = await Read(text, ["69"]);
+
+        var sale = Assert.Single(read.Sales["69"]);
+        Assert.Equal(4.1m, sale.Longitude);
+        Assert.Equal(45.1m, sale.Latitude);
+    }
+
+    [Fact]
+    public async Task Reads_crlf_line_endings()
+    {
+        var read = await Read(Vector.ReplaceLineEndings("\r\n"), ["69"]);
+
+        Assert.Equal(["2025-D1", "2025-D2", "2025-D10"], Ids(read, "69"));
+    }
+
+    [Fact]
+    public async Task Reads_a_file_starting_with_a_byte_order_mark()
+    {
+        var bytes = new UTF8Encoding(true).GetPreamble().Concat(Encoding.UTF8.GetBytes(Vector)).ToArray();
+
+        var read = await DvfCsv.ReadAsync(new StreamReader(new MemoryStream(bytes)), new HashSet<string> { "69" }, Go, CancellationToken.None);
+
+        Assert.Equal(3, read.Sales["69"].Count);
+    }
+
+    [Fact]
+    public async Task A_short_line_in_a_skipped_departement_is_ignored()
+    {
+        var text = File_("\n", "garbage", "2025-X,2025-01-01", Row(("id_mutation", "S1")));
+
+        var read = await Read(text, ["69"]);
+
+        Assert.Equal(["S1"], Ids(read, "69"));
+    }
+
+    [Fact]
+    public async Task Other_departements_lines_between_the_rows_of_a_sale_do_not_split_it()
+    {
+        var other = Row(("id_mutation", "O1"), ("code_departement", "13"));
+        var text = File_("\n", Row(("id_mutation", "S1")), other, Row(("id_mutation", "S1")));
+
+        var read = await Read(text, ["69"]);
+
+        Assert.Equal(["S1"], Ids(read, "69"));
+    }
+
+    [Fact]
+    public async Task Refuses_a_line_that_is_too_long()
+    {
+        var text = File_("\n", new string('x', DvfCsv.MaxLineChars + 1));
+
+        await Assert.ThrowsAsync<FormatException>(() => Read(text, ["69"]));
+    }
+
     [Fact]
     public async Task Reads_the_demo_vector()
     {
