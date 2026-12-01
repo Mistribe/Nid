@@ -13,5 +13,12 @@ public static class DvfRules
         => dvf.OptedIn && !string.IsNullOrWhiteSpace(postalAddress)
             && !string.Equals(postalAddress.Trim(), (dvf.Location?.Address ?? dvf.UnlocatedAddress)?.Trim(), StringComparison.Ordinal);
 
+    /// <summary>The stored location, only while it was found for the property's current address (an edited address makes it stale).</summary>
+    public static PropertyLocation? CurrentLocation(PropertyType type, PropertyDvf dvf, string? postalAddress)
+        => Eligible(type) && dvf.OptedIn && dvf.Location is { } location && !string.IsNullOrWhiteSpace(postalAddress)
+            && string.Equals(location.Address.Trim(), postalAddress.Trim(), StringComparison.Ordinal)
+            ? location
+            : null;
+
     public static bool Accept(GeocodeMatch? match, decimal minScore) => match is not null && match.Score >= minScore;
 }

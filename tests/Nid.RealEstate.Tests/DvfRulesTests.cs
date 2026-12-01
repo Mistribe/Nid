@@ -35,6 +35,18 @@ public class DvfRulesTests
     }
 
     [Fact]
+    public void Current_location_needs_the_same_address()
+    {
+        const string Lyon = "10 rue de l'Exemple, 69002 Lyon";
+        var dvf = On with { Location = Located with { Address = Lyon } };
+        Assert.Equal(dvf.Location, DvfRules.CurrentLocation(PropertyType.PrimaryResidence, dvf, $" {Lyon} "));
+        Assert.Null(DvfRules.CurrentLocation(PropertyType.PrimaryResidence, dvf, "3 quai de la Fosse 44000 Nantes"));
+        Assert.Null(DvfRules.CurrentLocation(PropertyType.PrimaryResidence, dvf with { OptedIn = false }, Lyon));
+        Assert.Null(DvfRules.CurrentLocation(PropertyType.Parking, dvf, Lyon));
+        Assert.Null(DvfRules.CurrentLocation(PropertyType.PrimaryResidence, On, Lyon));
+    }
+
+    [Fact]
     public void Accepts_from_the_minimum_score()
     {
         Assert.True(DvfRules.Accept(new GeocodeMatch(1m, 2m, "x", 0.6m, "44109"), 0.6m));
