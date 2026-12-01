@@ -81,8 +81,8 @@ public sealed class TransactionLinker(
 
     /// <summary>
     /// The charge a line of <paramref name="item"/> pays, as <paramref name="person"/> may write it: the one of <paramref name="key"/>, else
-    /// the nearest within tolerance (one of the line's amount first), else (a debit only) the nearest of the line's amount within
-    /// <see cref="NearestDays"/>, when the item has one kind of charge; null when none. Without a key, never one other lines already pay.
+    /// the nearest within tolerance (<see cref="Unpaid"/>, one of the line's amount first), else (a debit only) the nearest of the line's
+    /// amount within <see cref="NearestDays"/> that other lines do not already pay, when the item has one kind of charge; null when none.
     /// </summary>
     public async Task<ExpectedCharge?> ChargeAsync(BankTransaction line, ItemId item, string? key, PersonId person, CancellationToken ct)
     {
@@ -90,7 +90,7 @@ public sealed class TransactionLinker(
         if (key is not null)
             return own.FirstOrDefault(c => c.Key == key);
         var linked = await OtherLinksAsync(line, item, ct);
-        var near = Near(line, own, linked).Where(c => !Paid(c, linked)).ToList();
+        var near = Unpaid(Near(line, own, linked), linked);
         if ((await AgreeingAsync(line, near, ct) ?? near.FirstOrDefault()) is { } charge)
             return charge;
         var debits = own.Where(c => !c.Credit).ToList();
@@ -102,9 +102,9 @@ public sealed class TransactionLinker(
     }
 
     /// <summary>
-    /// #851: the charge a rule links a line to: the nearest of the charge it was made from that other lines do not already pay, one of the
-    /// line's amount first. A rule made before rules kept it takes the item's plain charge (a loan's instalment), or its only one; between two others it does not guess. #863, #836: nor does it take a
-    /// charge of another amount when the label paid several (<see cref="ChargeMatch.SeveralAmounts"/>: a payment intermediary, the tax
+    /// #851: the charge a rule links a line to: the nearest of the charge it was made from (<see cref="Unpaid"/>, one of the line's
+    /// amount first). A rule made before rules kept it takes the item's plain charge (a loan's instalment), or its only one; between two
+    /// others it does not guess. #863, #836: nor does it take a charge of another amount when the label paid several (<see cref="ChargeMatch.SeveralAmounts"/>: a payment intermediary, the tax
     /// office), unless the label's lines near that charge pay it in parts (<see cref="ChargeMatch.PaidInParts"/>). A label of one line a
     /// period keeps a price change or a varying bill linked.
     /// </summary>
@@ -114,7 +114,7 @@ public sealed class TransactionLinker(
         var near = Near(line, await OwnAsync(line, rule.TargetItem, rule.CreatedBy, ct), paid);
         var family = rule.TargetCharge
             ?? (near.Select(c => ChargeFamily.Of(c.Key)).Distinct().ToList() is [var only] ? only : "");
-        near = near.Where(c => ChargeFamily.Of(c.Key) == family && !Paid(c, paid)).ToList();
+        near = Unpaid(near.Where(c => ChargeFamily.Of(c.Key) == family).ToList(), paid);
         if (await AgreeingAsync(line, near, ct) is { } agreeing)
             return agreeing;
         if (near.FirstOrDefault() is not { } charge)
@@ -149,6 +149,10 @@ public sealed class TransactionLinker(
 
     private static bool Paid(ExpectedCharge charge, List<(BankLink Link, BankTransaction Line)> linked)
         => ChargeMatch.Paid(DueOf(charge, 0), linked.Where(x => x.Link.TargetKey == charge.Key).Select(x => LineOf(x.Line)));
+
+    /// <summary>The charges other lines do not already pay; all of them when none is left (the rent that follows one paid late).</summary>
+    private static List<ExpectedCharge> Unpaid(List<ExpectedCharge> near, List<(BankLink Link, BankTransaction Line)> linked)
+        => near.Where(c => !Paid(c, linked)).ToList() is { Count: > 0 } unpaid ? unpaid : near;
 
     private async Task<List<ExpectedCharge>> OwnAsync(BankTransaction line, ItemId item, PersonId person, CancellationToken ct)
         => (await charges.LinkableAsync(person, line.BookedOn.PlusDays(-AskDays), line.BookedOn.PlusDays(AskDays), ct))
