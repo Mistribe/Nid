@@ -157,6 +157,8 @@ public static class NidServiceCollectionExtensions
         services.TryAddSingleton(new IrlOptions());
         services.TryAddSingleton<IIrlSourceClient, Nid.RealEstate.Infrastructure.Irl.IrlSourceClient>();
         services.TryAddSingleton<IIrlJobTrigger, JobsDisabledIrlTrigger>();
+        services.TryAddSingleton(new DvfOptions());
+        services.TryAddSingleton<IGeocoder, Nid.RealEstate.Infrastructure.Dvf.GeoplateformeGeocoder>();
         services.TryAddSingleton(new InflationOptions());
         services.TryAddSingleton<ICpiSourceClient, Nid.Core.Infrastructure.Inflation.CpiSourceClient>();
         services.TryAddSingleton<ICpiJobTrigger, JobsDisabledCpiTrigger>();
