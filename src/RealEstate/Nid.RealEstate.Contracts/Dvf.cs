@@ -64,6 +64,9 @@ public sealed record PropertyDvf(bool OptedIn, PersonId? OptedInBy, Dwelling? Dw
 /// <summary>One single-dwelling sale of the public sales files: <c>MutationId</c> is the file's <c>id_mutation</c>, <c>Price</c> its <c>valeur_fonciere</c>.</summary>
 public sealed record DvfSale(string MutationId, LocalDate SoldOn, string CommuneCode, Dwelling Dwelling, decimal SurfaceM2, int? Rooms, decimal Price, decimal Latitude, decimal Longitude);
 
+/// <summary>The box and surfaces a valuation reads its candidate sales from: the widest circle, surfaces within the tolerance.</summary>
+public sealed record DvfArea(Dwelling Dwelling, decimal MinSurface, decimal MaxSurface, decimal South, decimal North, decimal West, decimal East);
+
 /// <summary>What a pass over a sales file kept, by département; <c>Stopped</c> when the caller asked to stop (<c>Sales</c> is then empty).</summary>
 public sealed record DvfRead(IReadOnlyDictionary<string, IReadOnlyList<DvfSale>> Sales, bool Stopped);
 
