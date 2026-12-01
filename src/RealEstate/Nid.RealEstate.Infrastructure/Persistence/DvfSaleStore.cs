@@ -88,7 +88,7 @@ public sealed class DvfSaleStore(RealEstateDbContext db, IClock clock) : IDvfSal
             .Where(s => s.Dwelling == dwelling && s.Latitude >= area.South && s.Latitude <= area.North && s.Longitude >= area.West && s.Longitude <= area.East
                         && s.SurfaceM2 >= area.MinSurface && s.SurfaceM2 <= area.MaxSurface)
             .OrderBy(s => (s.Latitude - centreLatitude) * (s.Latitude - centreLatitude) + (s.Longitude - centreLongitude) * (s.Longitude - centreLongitude) * cos2)
-            .ThenBy(s => s.MutationId)
+            .ThenBy(s => s.MutationId).ThenBy(s => s.Departement).ThenBy(s => s.Year)
             .Take(cap)
             .ToListAsync(ct);
         return rows.Select(r => new DvfSale(r.MutationId, r.SoldOn, r.CommuneCode, area.Dwelling, r.SurfaceM2, r.Rooms, r.Price, r.Latitude, r.Longitude)).ToList();

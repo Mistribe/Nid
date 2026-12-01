@@ -147,6 +147,27 @@ public class DvfSaleStoreTests(PostgresFixture fixture) : IClassFixture<Postgres
     }
 
     [Fact]
+    public async Task Ties_are_ordered_by_mutation_id()
+    {
+        var ct = TestContext.Current.CancellationToken;
+        var store = await StoreAsync();
+        await store.ReplaceAsync("69", 2025, [At("c", Dwelling.Flat, 50m, 45.76m, 4.83m), At("a", Dwelling.Flat, 50m, 45.76m, 4.83m), At("b", Dwelling.Flat, 50m, 45.76m, 4.83m)], V1, ct);
+
+        Assert.Equal(["a", "b"], (await store.NearAsync(Box, 45.75m, 4.83m, ct, cap: 2)).Select(s => s.MutationId));
+    }
+
+    [Fact]
+    public async Task Surface_bounds_are_inclusive()
+    {
+        var ct = TestContext.Current.CancellationToken;
+        var store = await StoreAsync();
+        await store.ReplaceAsync("69", 2025, [At("low", Dwelling.Flat, 40m, 45.75m, 4.83m), At("high", Dwelling.Flat, 60m, 45.75m, 4.83m),
+            At("under", Dwelling.Flat, 39.99m, 45.75m, 4.83m), At("over", Dwelling.Flat, 60.01m, 45.75m, 4.83m)], V1, ct);
+
+        Assert.Equal(["high", "low"], (await store.NearAsync(Box, 45.75m, 4.83m, ct)).Select(s => s.MutationId).Order(StringComparer.Ordinal));
+    }
+
+    [Fact]
     public async Task Lists_the_opted_in_properties()
     {
         var ct = TestContext.Current.CancellationToken;

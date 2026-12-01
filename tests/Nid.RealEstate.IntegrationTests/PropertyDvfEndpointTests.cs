@@ -349,11 +349,13 @@ public class PropertyDvfEndpointTests(PostgresFixture fixture) : IClassFixture<P
     {
         var (app, id) = await LocatedFlatAsync(10);
         await using var _ = app;
+        var geocoded = app.Geocoder.Calls.Count; // the opt-in located the address once
 
         Assert.True((await OkAsync(await app.RawAsync(app.AdultA, HttpMethod.Post, Suggestion(id)))).GetProperty("created").GetBoolean());
         Assert.Equal(1, await PendingAsync(app, id));
         Assert.False((await OkAsync(await app.RawAsync(app.AdultA, HttpMethod.Post, Suggestion(id)))).GetProperty("created").GetBoolean());
         Assert.Equal(1, await PendingAsync(app, id));
+        Assert.Equal(geocoded, app.Geocoder.Calls.Count);
     }
 
     [Fact]
@@ -361,10 +363,12 @@ public class PropertyDvfEndpointTests(PostgresFixture fixture) : IClassFixture<P
     {
         var (app, id) = await LocatedFlatAsync(3);
         await using var _ = app;
+        var geocoded = app.Geocoder.Calls.Count;
 
         var refused = await RefusalAsync(await app.RawAsync(app.AdultA, HttpMethod.Post, Suggestion(id)));
         Assert.Equal((HttpStatusCode.UnprocessableEntity, DvfCodes.TooFewSales), (refused.Status, refused.Code));
         Assert.Equal(0, await PendingAsync(app, id));
+        Assert.Equal(geocoded, app.Geocoder.Calls.Count);
     }
 
     [Fact]

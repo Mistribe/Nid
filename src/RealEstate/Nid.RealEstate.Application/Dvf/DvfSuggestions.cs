@@ -43,8 +43,9 @@ public sealed class DvfSuggestions(IPropertyStore properties, IItemRegistry item
         var subject = new DvfSubject(dwelling, surface, location.Latitude, location.Longitude);
         var near = await sales.NearAsync(DvfSuggest.Area(subject), location.Latitude, location.Longitude, ct);
         // Cut at the cap, the read holds every sale only below its farthest one (a sale tied with it may be cut): no radius from there is trusted.
+        // 10 m of margin: the read sorts on a flat map, the distance is great-circle (about 0.1 % apart).
         int? trusted = near.Count >= DvfSaleCaps.Near
-            ? near.Max(s => DvfSuggest.DistanceM(location.Latitude, location.Longitude, s.Latitude, s.Longitude)) - 1
+            ? near.Max(s => DvfSuggest.DistanceM(location.Latitude, location.Longitude, s.Latitude, s.Longitude)) - 10
             : null;
         return DvfSuggest.Compute(subject, near, today, trusted) is { } suggestion
             ? Result.Success(suggestion)
