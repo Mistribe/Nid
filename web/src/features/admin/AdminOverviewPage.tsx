@@ -20,7 +20,7 @@ const GROUPS: readonly (readonly ['reference' | 'operations' | 'access' | 'syste
 
 /** The job whose last run a section shows. */
 const JOB_OF: Partial<Record<Key, string>> = {
-  fx: 'fx-daily', prices: 'prices-daily', irl: 'irl-weekly', inflation: 'cpi-weekly', banking: 'bank-sync-nightly', catalog: 'catalog-sync',
+  fx: 'fx-daily', prices: 'prices-daily', irl: 'irl-weekly', dvf: 'dvf-weekly', inflation: 'cpi-weekly', banking: 'bank-sync-nightly', catalog: 'catalog-sync',
 };
 
 const ITEMS = NAV.filter((item) => item.group === 'admin' && item.to !== '/admin');
