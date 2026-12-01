@@ -253,6 +253,7 @@ public sealed class RealEstateDbContext(DbContextOptions<RealEstateDbContext> op
             e.Property(x => x.Latitude).HasColumnType("numeric(9,6)");
             e.Property(x => x.Longitude).HasColumnType("numeric(9,6)");
             e.HasIndex(x => new { x.Departement, x.Year });
+            e.HasIndex(x => new { x.Dwelling, x.Latitude, x.Longitude });
         });
 
         modelBuilder.Entity<DvfLoadRow>(e =>

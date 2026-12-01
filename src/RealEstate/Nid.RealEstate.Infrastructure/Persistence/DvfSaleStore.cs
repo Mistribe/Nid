@@ -78,4 +78,19 @@ public sealed class DvfSaleStore(RealEstateDbContext db, IClock clock) : IDvfSal
             .Select(g => new DvfDepartementView(g.Key, g.Select(l => l.Year).Order().ToList(), g.Sum(l => l.Sales),
                 g.Max(l => l.NewestSale))).ToList();
     }
+
+    public async Task<IReadOnlyList<DvfSale>> NearAsync(DvfArea area, decimal centreLatitude, decimal centreLongitude, CancellationToken ct, int cap = DvfSaleCaps.Near)
+    {
+        var dwelling = LoanWire.Of(area.Dwelling);
+        var cos = Math.Cos((double)centreLatitude * Math.PI / 180);
+        var cos2 = (decimal)(cos * cos); // a degree of longitude is cos(latitude) as long as a degree of latitude
+        var rows = await db.DvfSales.AsNoTracking()
+            .Where(s => s.Dwelling == dwelling && s.Latitude >= area.South && s.Latitude <= area.North && s.Longitude >= area.West && s.Longitude <= area.East
+                        && s.SurfaceM2 >= area.MinSurface && s.SurfaceM2 <= area.MaxSurface)
+            .OrderBy(s => (s.Latitude - centreLatitude) * (s.Latitude - centreLatitude) + (s.Longitude - centreLongitude) * (s.Longitude - centreLongitude) * cos2)
+            .ThenBy(s => s.MutationId)
+            .Take(cap)
+            .ToListAsync(ct);
+        return rows.Select(r => new DvfSale(r.MutationId, r.SoldOn, r.CommuneCode, area.Dwelling, r.SurfaceM2, r.Rooms, r.Price, r.Latitude, r.Longitude)).ToList();
+    }
 }

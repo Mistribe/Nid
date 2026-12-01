@@ -17,7 +17,7 @@ partial class RealEstateDbContextModelSnapshot : ModelSnapshot
     // If you encounter a merge conflict in the line below, it means you need to
     // discard one of the migration branches and recreate its migrations on top of
     // the other branch. See https://aka.ms/efcore-docs-migrations-conflicts for more info.
-    public override string LastMigrationId => "20261201111942_DvfSales11";
+    public override string LastMigrationId => "20261201115011_DvfSaleNearby11";
 
     protected override void BuildModel(ModelBuilder modelBuilder)
     {
@@ -271,6 +271,9 @@ partial class RealEstateDbContextModelSnapshot : ModelSnapshot
 
                 b.HasIndex("Departement", "Year")
                     .HasDatabaseName("ix_dvf_sale_departement_year");
+
+                b.HasIndex("Dwelling", "Latitude", "Longitude")
+                    .HasDatabaseName("ix_dvf_sale_dwelling_latitude_longitude");
 
                 b.ToTable("dvf_sale", "realestate", t =>
                     {

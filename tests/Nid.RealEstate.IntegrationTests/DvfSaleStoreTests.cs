@@ -113,6 +113,39 @@ public class DvfSaleStoreTests(PostgresFixture fixture) : IClassFixture<Postgres
         Assert.Equal([("01", "2024", 1, (LocalDate?)new LocalDate(2024, 3, 14)), ("69", "2024,2025", 3, new LocalDate(2025, 9, 14))], Shape(await store.SummaryAsync(ct)));
     }
 
+    private static DvfSale At(string id, Dwelling dwelling, decimal surface, decimal lat, decimal lon, int year = 2025)
+        => new(id, new LocalDate(year, 6, 2), "69382", dwelling, surface, 3, 250_000m, lat, lon);
+
+    private static readonly DvfArea Box = new(Dwelling.Flat, 40m, 60m, 45.70m, 45.80m, 4.78m, 4.88m);
+
+    [Fact]
+    public async Task Near_reads_the_box_the_dwelling_and_the_surface()
+    {
+        var ct = TestContext.Current.CancellationToken;
+        var store = await StoreAsync();
+        await store.ReplaceAsync("69", 2025, [At("in69", Dwelling.Flat, 50m, 45.75m, 4.83m), At("out", Dwelling.Flat, 50m, 45.90m, 4.83m),
+            At("house", Dwelling.House, 50m, 45.75m, 4.83m), At("big", Dwelling.Flat, 80m, 45.75m, 4.83m)], V1, ct);
+        await store.ReplaceAsync("01", 2024, [At("in01", Dwelling.Flat, 50m, 45.76m, 4.84m, 2024)], V1, ct);
+
+        var near = await store.NearAsync(Box, 45.75m, 4.83m, ct);
+
+        Assert.Equal(["in01", "in69"], near.Select(s => s.MutationId).Order(StringComparer.Ordinal));
+        Assert.Equal(At("in69", Dwelling.Flat, 50m, 45.75m, 4.83m), near.Single(s => s.MutationId == "in69"));
+    }
+
+    [Fact]
+    public async Task Returns_the_nearest_first_within_the_cap()
+    {
+        var ct = TestContext.Current.CancellationToken;
+        var store = await StoreAsync();
+        await store.ReplaceAsync("69", 2025, [At("far", Dwelling.Flat, 50m, 45.79m, 4.87m), At("mid", Dwelling.Flat, 50m, 45.77m, 4.83m),
+            At("near", Dwelling.Flat, 50m, 45.751m, 4.831m), At("east", Dwelling.Flat, 50m, 45.75m, 4.85m)], V1, ct);
+
+        // 0.02 deg of longitude is shorter than 0.02 deg of latitude: "east" is nearer than "mid".
+        Assert.Equal(["near", "east", "mid"], (await store.NearAsync(Box, 45.75m, 4.83m, ct, cap: 3)).Select(s => s.MutationId));
+        Assert.Equal(4, (await store.NearAsync(Box, 45.75m, 4.83m, ct)).Count);
+    }
+
     [Fact]
     public async Task Lists_the_opted_in_properties()
     {

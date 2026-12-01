@@ -44,6 +44,15 @@ public interface IDvfSaleStore
     Task PurgeYearsBeforeAsync(int oldest, CancellationToken ct);
 
     Task<IReadOnlyList<DvfDepartementView>> SummaryAsync(CancellationToken ct);
+
+    /// <summary>At most <paramref name="cap"/> sales in the box, of the dwelling and the surfaces, nearest first (approximate distance to the centre), every département and year.</summary>
+    Task<IReadOnlyList<DvfSale>> NearAsync(DvfArea area, decimal centreLatitude, decimal centreLongitude, CancellationToken ct, int cap = DvfSaleCaps.Near);
+}
+
+public static class DvfSaleCaps
+{
+    /// <summary>The nearest sales kept of a dense box: any radius the ladder picks lies inside them.</summary>
+    public const int Near = 5_000;
 }
 
 /// <summary>Starts the <c>dvf-weekly</c> job now (Quartz in the host); <see cref="DvfCodes.JobsDisabled"/> when jobs are off.</summary>
