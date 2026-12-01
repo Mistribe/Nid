@@ -130,6 +130,32 @@ public class DvfSuggestTests
         Assert.Equal(7, result.Count);
         Assert.Equal(DvfConfidence.Low, result.Confidence);
         Assert.Contains(new DvfReason("few_sales", Count: 7), result.Reasons);
+        // Odd count: median h = 3 → 3300, P25 h = 1.5 → 3150, P75 h = 4.5 → 3450 (× 50 m²).
+        Assert.Equal(165_000m, result.Value);
+        Assert.Equal(158_000m, result.Low);
+        Assert.Equal(173_000m, result.High);
+        // Seven recent sales within 300 m: the fallback names the narrowest step holding them.
+        Assert.Equal(500, result.RadiusM);
+        Assert.Equal(new LocalDate(2023, 12, 1), result.Since);
+    }
+
+    [Fact]
+    public void Fewer_than_five_kept_after_outliers_is_too_few()
+    {
+        var sales = new[] { 3000m, 3100m, 3200m, 3300m, 40_000m }.Select((perM2, i) => Sale(30 * (i + 1), perM2, May2026)).ToList();
+
+        Assert.Null(DvfSuggest.Compute(Flat50, sales, Today));
+    }
+
+    [Fact]
+    public void The_spread_percent_is_above_the_threshold_that_fired()
+    {
+        // Ten €/m² 3950 ± 222 steps: P25 3450.5, median 3950, P75 4449.5 → 999 / 3950 = 0.2529, shown as 26 (not 25).
+        var sales = Enumerable.Range(0, 10).Select(i => Sale(30 * (i + 1), 3950m + 222m * (i - 4.5m), May2026)).ToList();
+
+        var result = DvfSuggest.Compute(Flat50, sales, Today)!;
+
+        Assert.Contains(new DvfReason("spread", Percent: 26), result.Reasons);
     }
 
     [Fact]

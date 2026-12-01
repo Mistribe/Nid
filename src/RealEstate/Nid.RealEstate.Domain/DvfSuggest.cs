@@ -33,6 +33,7 @@ public static class DvfSuggest
     public const int MaxListed = 100;
 
     public const int GoodCount = 20;
+    public const int LowCount = 10;
     public const int GoodMonths = 12;
     public const int LowMonths = 24;
     public const decimal GoodSpread = 0.25m;
@@ -74,17 +75,13 @@ public static class DvfSuggest
             .ToList();
 
         var recent = today.PlusMonths(-RecentMonths);
-        var steps = Radii.Select(r => ((LocalDate?)recent, r)).Concat(Radii.Select(r => ((LocalDate?)null, r)));
-        LocalDate? since = null;
-        var radius = 0;
-        var chosen = candidates.Take(0).ToList();
-        foreach (var (stepSince, stepRadius) in steps)
-        {
-            (since, radius) = (stepSince, stepRadius);
-            chosen = candidates.Where(c => c.Distance <= stepRadius && (stepSince is not { } d || c.Sale.SoldOn >= d)).ToList();
-            if (chosen.Count >= Enough)
-                break;
-        }
+        var steps = Radii.Select(r => (Since: (LocalDate?)recent, Radius: r)).Concat(Radii.Select(r => (Since: (LocalDate?)null, Radius: r))).ToList();
+        bool Within(int distance, LocalDate soldOn, (LocalDate? Since, int Radius) step)
+            => distance <= step.Radius && (step.Since is not { } d || soldOn >= d);
+        var chosen = steps
+            .Select(st => candidates.Where(c => Within(c.Distance, c.Sale.SoldOn, st)).ToList())
+            .FirstOrDefault(set => set.Count >= Enough)
+            ?? candidates.Where(c => Within(c.Distance, c.Sale.SoldOn, steps[^1])).ToList();
         if (chosen.Count < Minimum)
             return null;
 
@@ -99,6 +96,8 @@ public static class DvfSuggest
         var (p25, median, p75) = (Quantile(perM2, 0.25m), Quantile(perM2, 0.5m), Quantile(perM2, 0.75m));
         var spread = (p75 - p25) / median;
         var newest = kept.Max(c => c.Sale.SoldOn);
+        // The narrowest step holding every kept sale, so a fallback to the widest step names where the sales actually are.
+        var (since, radius) = steps.First(st => kept.All(c => Within(c.Distance, c.Sale.SoldOn, st)));
 
         var reasons = new List<DvfReason>();
         if (kept.Count < GoodCount)
@@ -106,9 +105,9 @@ public static class DvfSuggest
         if (newest < today.PlusMonths(-GoodMonths))
             reasons.Add(new DvfReason("old_sales", Newest: newest));
         if (spread > GoodSpread)
-            reasons.Add(new DvfReason("spread", Percent: (int)Math.Round(spread * 100, MidpointRounding.AwayFromZero)));
+            reasons.Add(new DvfReason("spread", Percent: (int)Math.Ceiling(spread * 100)));
         var confidence = reasons.Count == 0 ? DvfConfidence.Good
-            : kept.Count < Enough || newest < today.PlusMonths(-LowMonths) || spread > LowSpread ? DvfConfidence.Low
+            : kept.Count < LowCount || newest < today.PlusMonths(-LowMonths) || spread > LowSpread ? DvfConfidence.Low
             : DvfConfidence.Medium;
 
         var comparables = kept
