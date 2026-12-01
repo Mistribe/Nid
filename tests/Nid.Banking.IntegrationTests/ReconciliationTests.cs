@@ -64,12 +64,12 @@ public class ReconciliationTests(PostgresFixture fixture) : IClassFixture<Postgr
     }
 
     /// <summary>
-    /// A monthly subscription of <paramref name="price"/> (12.99) charged on the day of <paramref name="startsOn"/> (the 5th); private, so
+    /// A monthly (<paramref name="unit"/>) subscription of <paramref name="price"/> (12.99) charged on the day of <paramref name="startsOn"/> (the 5th); private, so
     /// that its readers read « Courant A » (§0 n°1).
     /// </summary>
     private static async Task<ItemId> MonthlyAsync(
         NidApp app, string name = "Netflix", Visibility visibility = Visibility.Private, string startsOn = "2026-01-05", PersonId? owner = null,
-        string price = "12.99")
+        string price = "12.99", string unit = "month")
     {
         var by = owner ?? app.AdultA;
         var id = await app.NewSubscriptionAsync(name, by, visibility);
@@ -77,7 +77,7 @@ public class ReconciliationTests(PostgresFixture fixture) : IClassFixture<Postgr
         {
             startsOn,
             price = new { amount = price, currency = "EUR" },
-            every = new { count = 1, unit = "month" },
+            every = new { count = 1, unit },
             payer = new { type = "household" },
         })).EnsureSuccessStatusCode();
         return id;
@@ -377,6 +377,39 @@ public class ReconciliationTests(PostgresFixture fixture) : IClassFixture<Postgr
     }
 
     [Fact]
+    public async Task A_rule_skips_a_charge_another_line_already_pays()
+    {
+        await using var app = await StartAsync(fixture);
+        var courant = await CourantAsync(app);
+        var weekly = await MonthlyAsync(app, startsOn: "2026-10-05", unit: "week"); // due the 5th and the 12th
+        await RuleAsync(app, courant, "NETFLIX", "subscriptions", weekly, app.AdultA);
+        var first = await AddAsync(app, courant, "a", D(10, 5), -12.99m);
+        Assert.Equal(1, (await PassAsync(app)).Linked);
+        var second = await AddAsync(app, courant, "b", D(10, 8), -12.99m); // nearer the 5th
+        Assert.Equal(1, (await PassAsync(app)).Linked);
+
+        Assert.Equal("2026-10-05", (await LinkOfAsync(app, first))!.TargetKey);
+        Assert.Equal("2026-10-12", (await LinkOfAsync(app, second))!.TargetKey);
+    }
+
+    [Fact]
+    public async Task A_link_naming_no_charge_takes_the_near_one_of_its_amount()
+    {
+        await using var app = await StartAsync(fixture);
+        var courant = await CourantAsync(app);
+        var home = await PropertyApi.NewPropertyAsync(app, PropertyApi.Home(app));
+        foreach (var (category, amount, startsOn) in new[] { ("insurance", "30", "2026-01-01"), ("energy", "200", "2026-01-05") })
+            await LoanApi.CreatedAsync(await app.RawAsync(app.AdultA, HttpMethod.Post, $"{PropertyApi.Properties}/{home}/recurring-costs",
+                new { category, amount, every = new { count = 1, unit = "month" }, startsOn }));
+        var line = await AddAsync(app, courant, "a", D(10, 2), -200m, "PRLV SEPA ACME");
+
+        Assert.Equal(HttpStatusCode.OK, (await app.RawAsync(app.AdultA, HttpMethod.Post, $"{BankingApi.Root}/transactions/{line}/link",
+            new { module = "realestate", itemId = home })).StatusCode);
+
+        Assert.EndsWith(":2026-10-05", (await LinkOfAsync(app, line))!.TargetKey);
+    }
+
+    [Fact]
     public async Task A_rule_leaves_an_intermediary_s_purchase_unlinked()
     {
         // #863: the label has carried two amounts within the tolerance of one charge.
@@ -628,6 +661,14 @@ public class ReconciliationTests(PostgresFixture fixture) : IClassFixture<Postgr
 
         Assert.Equal(0, (await PassAsync(app)).Linked);
         Assert.Null(await LinkOfAsync(app, line));
+
+        // Nor once one of them is paid: what is left is no less a guess.
+        Assert.Equal(HttpStatusCode.OK, (await app.RawAsync(app.AdultA, HttpMethod.Post,
+            $"{BankingApi.Root}/transactions/{await AddAsync(app, courant, "b", D(10, 5), -200m, "PRLV SEPA ACME ENERGIE")}/link",
+            new { module = "realestate", itemId = home })).StatusCode);
+        await using (var scope = app.Services.CreateAsyncScope())
+            await scope.ServiceProvider.GetRequiredService<ITransactionStore>().RequeueAsync(courant, TestContext.Current.CancellationToken);
+        Assert.Equal(0, (await PassAsync(app)).Linked);
     }
 
     [Fact]

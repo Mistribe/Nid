@@ -98,6 +98,16 @@ public class ChargeMatchTests
         => Assert.Equal(expected, ChargeMatch.PaidInParts([L(D(3, 4), (decimal)first), L(D(3, 7).PlusDays(late), (decimal)second)], C(0, D(3, 5), 1000m)));
 
     [Theory]
+    [InlineData(new double[0], false)]
+    [InlineData(new[] { -20.0 }, true)]
+    [InlineData(new[] { -22.0 }, true)]
+    [InlineData(new[] { -12.0 }, false)] // a first part
+    [InlineData(new[] { -12.0, -8.0 }, true)]
+    [InlineData(new[] { 20.0 }, false)] // a refund pays nothing
+    public void A_charge_is_paid_when_its_lines_add_up_to_it(double[] linked, bool expected)
+        => Assert.Equal(expected, ChargeMatch.Paid(C(0, D(3, 5), 20m), linked.Select(a => L(D(3, 5), (decimal)a))));
+
+    [Theory]
     [InlineData("2026-10-05", "")]
     [InlineData("insurance:2026-10-05", "insurance")]
     [InlineData("cost:0a1b:2026-10-05", "cost:0a1b")]
