@@ -579,6 +579,8 @@ public static class NidServiceCollectionExtensions
         services.AddScoped<IPropertyIncome, Nid.RealEstate.Application.RealEstatePropertyIncome>();
         services.AddScoped<ILoanFinancing, Nid.RealEstate.Application.LoanFinancing>();
         services.AddScoped<IProposalHandler, Nid.RealEstate.Application.AmortizationProposal>();
+        services.AddScoped<Nid.RealEstate.Application.Dvf.DvfSuggestions>();
+        services.AddScoped<IProposalHandler, Nid.RealEstate.Application.Dvf.DvfSuggestionProposal>();
         services.AddSingleton<IFactConventions, Nid.RealEstate.Application.RealEstateFactConventions>();
         services.AddSingleton<IFactConventions, Nid.Investments.Application.InvestmentsFactConventions>();
         services.AddSingleton<IFactConventions, Nid.Assets.Application.AssetsFactConventions>();

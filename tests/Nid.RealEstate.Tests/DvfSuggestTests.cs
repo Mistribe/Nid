@@ -246,4 +246,21 @@ public class DvfSuggestTests
         Assert.Equal(500, result.RadiusM);
         Assert.Equal(10, result.Count);
     }
+
+    [Fact]
+    public void A_truncated_set_trusts_only_the_radii_it_covers()
+    {
+        // Eight at 400 m, four at 900 m: complete, 1000 m holds ten; truncated at 950 m, the 1000 m step may miss sales.
+        var sales = Enumerable.Range(0, 8).Select(i => Sale(400, 3000m + 100m * i, May2026))
+            .Concat(Enumerable.Range(0, 4).Select(i => Sale(900, 3200m + 100m * i, May2026))).ToList();
+
+        Assert.Equal(1000, DvfSuggest.Compute(Flat50, sales, Today)!.RadiusM);
+        var truncated = DvfSuggest.Compute(Flat50, sales, Today, maxRadiusM: 950)!;
+        Assert.Equal((500, 8), (truncated.RadiusM, truncated.Count));
+        Assert.Equal(1000, DvfSuggest.Compute(Flat50, sales, Today, maxRadiusM: 1000)!.RadiusM);
+    }
+
+    [Fact]
+    public void A_set_truncated_inside_the_first_radius_is_too_few()
+        => Assert.Null(DvfSuggest.Compute(Flat50, TenSales(May2026), Today, maxRadiusM: 300));
 }

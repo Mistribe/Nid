@@ -7,6 +7,13 @@ public static class DvfCodes
 {
     public const string Disabled = "realestate.dvf_disabled";
     public const string NotEligible = "realestate.dvf_not_eligible";
+    public const string NotOptedIn = "realestate.dvf_not_opted_in";
+    public const string NoSurface = "realestate.dvf_no_surface";
+    public const string NotEuro = "realestate.dvf_not_euro";
+    public const string NotLocated = "realestate.dvf_not_located";
+    public const string NotCovered = "realestate.dvf_not_covered";
+    public const string NoSales = "realestate.dvf_no_sales";
+    public const string TooFewSales = "realestate.dvf_too_few_sales";
     public const string InvalidDwelling = "realestate.invalid_dwelling";
     public const string GeocoderUnavailable = "realestate.geocoder_unavailable";
     public const string SyncRunning = "realestate.dvf_sync_running";

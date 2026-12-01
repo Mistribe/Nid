@@ -64,8 +64,9 @@ public static class DvfSuggest
     /// Null when too few: the first ladder step (36 months then every year, each over the radii) with <see cref="Enough"/> sales,
     /// else the widest when it holds <see cref="Minimum"/>; outliers beyond 1.5 × IQR of the €/m² are then dropped.
     /// <paramref name="sales"/> must hold every sale within the radius picked; the ones outside the area are ignored.
+    /// <paramref name="maxRadiusM"/>: a read cut at its cap holds every sale only up to its farthest one, so no wider radius is tried.
     /// </summary>
-    public static DvfSuggestion? Compute(DvfSubject subject, IReadOnlyList<DvfSale> sales, LocalDate today)
+    public static DvfSuggestion? Compute(DvfSubject subject, IReadOnlyList<DvfSale> sales, LocalDate today, int? maxRadiusM = null)
     {
         ArgumentOutOfRangeException.ThrowIfNegativeOrZero(subject.SurfaceM2);
         var area = Area(subject);
@@ -74,8 +75,11 @@ public static class DvfSuggest
             .Select(s => (Sale: s, Distance: DistanceM(subject.Latitude, subject.Longitude, s.Latitude, s.Longitude), PerM2: s.Price / s.SurfaceM2))
             .ToList();
 
+        var radii = Radii.Where(r => r <= (maxRadiusM ?? int.MaxValue)).ToList();
+        if (radii.Count == 0)
+            return null;
         var recent = today.PlusMonths(-RecentMonths);
-        var steps = Radii.Select(r => (Since: (LocalDate?)recent, Radius: r)).Concat(Radii.Select(r => (Since: (LocalDate?)null, Radius: r))).ToList();
+        var steps = radii.Select(r => (Since: (LocalDate?)recent, Radius: r)).Concat(radii.Select(r => (Since: (LocalDate?)null, Radius: r))).ToList();
         bool Within(int distance, LocalDate soldOn, (LocalDate? Since, int Radius) step)
             => distance <= step.Radius && (step.Since is not { } d || soldOn >= d);
         var chosen = steps
