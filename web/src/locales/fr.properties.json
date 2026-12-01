@@ -1,7 +1,7 @@
 {
   "property_dvf": {
     "title": "Estimation à partir des ventes voisines",
-    "tip": "Nid compare votre bien aux ventes publiques (DVF) autour de lui. Pour le situer, son adresse est envoyée une fois par adresse à la Géoplateforme de l’IGN.",
+    "tip": "Nid compare votre bien aux ventes publiques (DVF) autour de lui. Pour le situer, son adresse est envoyée une fois par adresse à la Géoplateforme de l’IGN. Après chaque publication des ventes, une nouvelle estimation arrive dans À valider si la valeur a bougé de plus de 3 %.",
     "tip_label": "l’estimation à partir des ventes voisines",
     "switch": "Suggérer une estimation",
     "dwelling": "Type de bien",

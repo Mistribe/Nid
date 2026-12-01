@@ -67,7 +67,6 @@ export function DvfPage() {
       <section className="space-y-3">
         <SwitchField label={t('admin.dvf.enabled')} checked={household.data.dvfEnabled} onCheckedChange={(dvfEnabled) => { save.mutate({ body: { dvfEnabled } }); }} />
         <p className="max-w-prose text-sm text-muted-foreground">{t('admin.dvf.hint')}</p>
-        <p className="max-w-prose text-sm text-muted-foreground">{t('admin.dvf.preview')}</p>
         <ConfirmAction label={t('admin.dvf.sync')} confirmation={t('admin.dvf.sync_confirm')} disabled={!household.data.dvfEnabled} pending={sync.isPending}
           onConfirm={() => sync.mutate({})} />
       </section>
