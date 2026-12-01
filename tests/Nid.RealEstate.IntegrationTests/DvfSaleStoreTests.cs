@@ -68,6 +68,16 @@ public class DvfSaleStoreTests(PostgresFixture fixture) : IClassFixture<Postgres
     }
 
     [Fact]
+    public async Task One_mutation_id_in_two_years_is_kept_in_both()
+    {
+        var ct = TestContext.Current.CancellationToken;
+        var store = await StoreAsync();
+        await store.ReplaceAsync("69", 2024, [Sale("a", 2024)], V1, ct);
+        Assert.Equal(1, await store.ReplaceAsync("69", 2025, [Sale("a", 2025)], V1, ct));
+        Assert.Equal(2, Assert.Single(await store.SummaryAsync(ct)).Sales);
+    }
+
+    [Fact]
     public async Task A_year_of_more_than_one_chunk_is_stored_whole()
     {
         var ct = TestContext.Current.CancellationToken;

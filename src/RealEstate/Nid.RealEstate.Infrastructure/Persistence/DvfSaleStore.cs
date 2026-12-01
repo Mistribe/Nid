@@ -15,7 +15,7 @@ public sealed class DvfSaleStore(RealEstateDbContext db, IClock clock) : IDvfSal
 
     public async Task<int> ReplaceAsync(string departement, int year, IReadOnlyList<DvfSale> sales, Instant sourceVersion, CancellationToken ct)
     {
-        // ChangeTracker.Clear() below assumes this store runs in its own scope with no other tracked work (the collector resolves it so).
+        // ChangeTracker.Clear() below is safe in the collector's scope: the locator's writes are saved before, every other read is AsNoTracking.
         await using var transaction = db.Database.CurrentTransaction is null ? await db.Database.BeginTransactionAsync(ct) : null;
         await db.DvfSales.Where(s => s.Departement == departement && s.Year == year).ExecuteDeleteAsync(ct);
 

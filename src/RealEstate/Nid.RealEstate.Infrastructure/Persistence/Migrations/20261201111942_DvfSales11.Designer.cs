@@ -13,7 +13,7 @@ using Npgsql.EntityFrameworkCore.PostgreSQL.Metadata;
 namespace Nid.RealEstate.Infrastructure.Persistence.Migrations;
 
 [DbContext(typeof(RealEstateDbContext))]
-[Migration("20261201102833_DvfSales11")]
+[Migration("20261201111942_DvfSales11")]
 partial class DvfSales11
 {
     /// <inheritdoc />
@@ -226,6 +226,10 @@ partial class DvfSales11
                     .HasColumnType("text")
                     .HasColumnName("departement");
 
+                b.Property<short>("Year")
+                    .HasColumnType("smallint")
+                    .HasColumnName("year");
+
                 b.Property<string>("CommuneCode")
                     .IsRequired()
                     .HasColumnType("text")
@@ -260,11 +264,7 @@ partial class DvfSales11
                     .HasColumnType("numeric(9,2)")
                     .HasColumnName("surface_m2");
 
-                b.Property<short>("Year")
-                    .HasColumnType("smallint")
-                    .HasColumnName("year");
-
-                b.HasKey("MutationId", "Departement")
+                b.HasKey("MutationId", "Departement", "Year")
                     .HasName("pk_dvf_sale");
 
                 b.HasIndex("Departement", "Year")

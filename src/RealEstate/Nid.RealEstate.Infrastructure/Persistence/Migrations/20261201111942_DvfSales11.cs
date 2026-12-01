@@ -68,7 +68,7 @@ public partial class DvfSales11 : Migration
             },
             constraints: table =>
             {
-                table.PrimaryKey("pk_dvf_sale", x => new { x.mutation_id, x.departement });
+                table.PrimaryKey("pk_dvf_sale", x => new { x.mutation_id, x.departement, x.year });
                 table.CheckConstraint("ck_dvf_sale_dwelling", "dwelling in ('flat','house')");
             });
 

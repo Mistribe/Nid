@@ -63,9 +63,8 @@ public class DvfCsvTests
     [Fact]
     public async Task Reads_a_file_starting_with_a_byte_order_mark()
     {
-        var bytes = new UTF8Encoding(true).GetPreamble().Concat(Encoding.UTF8.GetBytes(Vector)).ToArray();
-
-        var read = await DvfCsv.ReadAsync(new StreamReader(new MemoryStream(bytes)), new HashSet<string> { "69" }, Go, CancellationToken.None);
+        // A StringReader keeps the mark (a StreamReader would drop it before the reader sees it).
+        var read = await Read("﻿" + Vector, ["69"]);
 
         Assert.Equal(3, read.Sales["69"].Count);
     }
@@ -83,12 +82,13 @@ public class DvfCsvTests
     [Fact]
     public async Task Other_departements_lines_between_the_rows_of_a_sale_do_not_split_it()
     {
+        // S1's second row is another dwelling: read as one group, S1 has two and is dropped; split, its first part would stand.
         var other = Row(("id_mutation", "O1"), ("code_departement", "13"));
-        var text = File_("\n", Row(("id_mutation", "S1")), other, Row(("id_mutation", "S1")));
+        var text = File_("\n", Row(("id_mutation", "S1")), other, Row(("id_mutation", "S1"), ("surface_reelle_bati", "80")), Row(("id_mutation", "S2")));
 
         var read = await Read(text, ["69"]);
 
-        Assert.Equal(["S1"], Ids(read, "69"));
+        Assert.Equal(["S2"], Ids(read, "69"));
     }
 
     [Fact]

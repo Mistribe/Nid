@@ -54,7 +54,7 @@ public interface IDvfJobTrigger
 
 public interface IDvfRunLog
 {
-    /// <summary>Starts a run, or returns <c>null</c> when one is already running. A run still running an hour on is closed as failed first.</summary>
+    /// <summary>Starts a run, or returns <c>null</c> when one is already running. A run still running past <c>FileTimeout × (Years + 1)</c> is closed as failed first.</summary>
     Task<DvfRunView?> TryStartAsync(CancellationToken ct);
 
     Task FinishAsync(DvfRunView run, CancellationToken ct);

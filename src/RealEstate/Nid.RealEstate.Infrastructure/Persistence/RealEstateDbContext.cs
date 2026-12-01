@@ -247,7 +247,7 @@ public sealed class RealEstateDbContext(DbContextOptions<RealEstateDbContext> op
         modelBuilder.Entity<DvfSaleRow>(e =>
         {
             e.ToTable("dvf_sale", t => t.HasCheckConstraint("ck_dvf_sale_dwelling", "dwelling in ('flat','house')"));
-            e.HasKey(x => new { x.MutationId, x.Departement });
+            e.HasKey(x => new { x.MutationId, x.Departement, x.Year });
             e.Property(x => x.SurfaceM2).HasColumnType("numeric(9,2)");
             e.Property(x => x.Price).HasColumnType("numeric(14,2)");
             e.Property(x => x.Latitude).HasColumnType("numeric(9,6)");

@@ -52,14 +52,15 @@ public sealed class DvfCollector(
                 (failed, message) = (true, "data.gouv.fr lists no yearly file.");
             else
             {
-                var oldest = yearFiles.Min(f => f.Year);
+                // The window runs from the newest listed year back Years years: a year inside it that is not listed keeps its rows.
+                var oldest = yearFiles.Max(f => f.Year) - options.Years + 1;
                 await sales.PurgeYearsBeforeAsync(oldest, ct);
                 var loads = await sales.LoadsAsync(ct);
                 var missing = loads.Select(l => l.Year).Where(y => y >= oldest && yearFiles.All(f => f.Year != y)).Distinct().Order().ToList();
                 List<string> failures = [];
                 var stopped = false;
 
-                foreach (var file in yearFiles.OrderByDescending(f => f.Year))
+                foreach (var file in yearFiles.Where(f => f.Year >= oldest).OrderByDescending(f => f.Year))
                 {
                     if (plan.Load.All(d => loads.Any(l => l.Departement == d && l.Year == file.Year && l.SourceVersion >= file.LastModified)))
                         continue;
@@ -92,6 +93,7 @@ public sealed class DvfCollector(
                 if (failures.Count > 0) parts.Add("Failed: " + string.Join(", ", failures) + ".");
                 if (missing.Count > 0) parts.Add("Missing: " + string.Join(", ", missing) + ".");
                 if (plan.NotCovered.Count > 0) parts.Add("Not covered: " + string.Join(", ", plan.NotCovered.Order(StringComparer.Ordinal)) + ".");
+                else if (plan.Load.Count == 0) parts.Add("Nothing to load: no located property.");
                 message = parts.Count == 0 ? null : string.Join(" ", parts);
             }
         }

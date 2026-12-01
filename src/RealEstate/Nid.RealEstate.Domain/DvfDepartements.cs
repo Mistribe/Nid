@@ -121,16 +121,19 @@ public static class DvfDepartements
     /// <summary>The five-character INSEE commune code starts with the département: two characters, three overseas (97x).</summary>
     public static string? Of(string? cityCode)
     {
-        if (string.IsNullOrWhiteSpace(cityCode) || cityCode.Length < 5) return null;
-        return cityCode.StartsWith("97", StringComparison.Ordinal) ? cityCode[..3] : cityCode[..2];
+        var code = cityCode?.Trim();
+        if (code is null || code.Length < 5) return null;
+        return code.StartsWith("97", StringComparison.Ordinal) ? code[..3] : code[..2];
     }
 
     public static IReadOnlyCollection<string> Listed => Table.Keys;
 
     public static bool Covered(string departement) => !NotInDvf.Contains(departement);
 
+    private static readonly FrozenDictionary<string, FrozenSet<string>> NeighbourSets = Table.ToFrozenDictionary(t => t.Key, t => t.Value.ToFrozenSet());
+
     public static IReadOnlySet<string> Neighbours(string departement)
-        => Table.TryGetValue(departement, out var n) ? n.ToHashSet() : new HashSet<string>();
+        => NeighbourSets.TryGetValue(departement, out var n) ? n : FrozenSet<string>.Empty;
 
     /// <summary>The covered homes and their covered neighbours; an uncovered home loads nothing.</summary>
     public static DvfPlan Plan(IEnumerable<string> homes)

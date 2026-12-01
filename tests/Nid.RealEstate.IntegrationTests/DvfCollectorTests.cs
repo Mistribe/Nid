@@ -364,7 +364,7 @@ public class DvfCollectorTests(PostgresFixture fixture) : IClassFixture<Postgres
     }
 
     [Fact]
-    public async Task Years_no_longer_listed_are_purged()
+    public async Task A_year_no_longer_listed_inside_the_window_is_kept()
     {
         await using var app = await StartAsync();
         await FlatAsync(app, at: InLyon);
@@ -374,9 +374,37 @@ public class DvfCollectorTests(PostgresFixture fixture) : IClassFixture<Postgres
 
         var run = await CollectAsync(app);
 
+        Assert.Equal(("succeeded", 1, "Missing: 2024."), (run.Status, run.Files, run.Message)); // 2026 back 5 years reaches 2022
+        Assert.Equal([2025, 2024, 2026], app.Dvf.Opened);
+        Assert.Equal(Expected(Lyonnais, 2024, 2025, 2026), Loaded(await LoadsAsync(app)));
+        Assert.Equal(new Dictionary<string, int> { ["69/2024"] = 3, ["69/2025"] = 3, ["69/2026"] = 3 }, await SalesAsync(app));
+    }
+
+    [Fact]
+    public async Task Years_older_than_the_window_are_purged_and_not_read()
+    {
+        await using var app = await StartAsync(new DvfOptions { Years = 2 });
+        await FlatAsync(app, at: InLyon);
+        await CollectAsync(app);
+        app.Dvf.ServeVector(2026, Published);
+        app.Dvf.ServeVector(2024, Republished); // still listed, now out of the window
+
+        var run = await CollectAsync(app);
+
         Assert.Equal(("succeeded", 1, (string?)null), (run.Status, run.Files, run.Message));
         Assert.Equal([2025, 2024, 2026], app.Dvf.Opened);
         Assert.Equal(Expected(Lyonnais, 2025, 2026), Loaded(await LoadsAsync(app)));
         Assert.Equal(new Dictionary<string, int> { ["69/2025"] = 3, ["69/2026"] = 3 }, await SalesAsync(app));
+    }
+
+    [Fact]
+    public async Task Without_a_located_property_the_run_says_there_is_nothing_to_load()
+    {
+        await using var app = await StartAsync();
+
+        var run = await CollectAsync(app);
+
+        Assert.Equal(("succeeded", 0, "Nothing to load: no located property."), (run.Status, run.Files, run.Message));
+        Assert.Empty(app.Dvf.Opened);
     }
 }

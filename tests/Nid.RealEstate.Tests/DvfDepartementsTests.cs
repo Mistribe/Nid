@@ -14,6 +14,8 @@ public class DvfDepartementsTests
     [InlineData("", null)]
     [InlineData(null, null)]
     [InlineData("69", null)]
+    [InlineData(" 69382 ", "69")]
+    [InlineData(" 69 ", null)]
     public void Reads_the_departement_from_the_city_code(string? cityCode, string? expected)
         => Assert.Equal(expected, DvfDepartements.Of(cityCode));
 
