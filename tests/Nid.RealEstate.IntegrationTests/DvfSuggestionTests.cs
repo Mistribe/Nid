@@ -281,6 +281,42 @@ public class DvfSuggestionTests(PostgresFixture fixture) : IClassFixture<Postgre
     }
 
     [Fact]
+    public async Task An_edited_amount_is_checked()
+    {
+        await using var app = await StartAsync();
+        var id = await FlatAsync(app);
+        await StoreAsync(app, TenSales());
+        var proposal = await SubmittedAsync(app, id);
+
+        foreach (var (field, value, path) in new[]
+                 {
+                     ("currency", "USD", "payload.amount.currency"), ("amount", "-173000.00", "payload.amount.amount"), ("amount", "1.234", "payload.amount.amount"),
+                 })
+        {
+            var edited = JsonNode.Parse(proposal.GetProperty("payload").GetRawText())!;
+            edited["amount"]![field] = value;
+            // A refused approval adds its warning: the version moves each time.
+            var current = (await ProposalKindHelpers.ReadAsync(app, proposal)).GetProperty("proposal");
+            var refused = await RefusalAsync(await ProposalKindHelpers.ApproveAsync(app, current, edited));
+            Assert.Equal((HttpStatusCode.UnprocessableEntity, path), (refused.Status, refused.Path));
+        }
+
+        Assert.Empty(await ValuationsAsync(app, id));
+    }
+
+    [Fact]
+    public async Task The_first_reason_in_order_is_named()
+    {
+        await using var app = await StartAsync();
+        var id = await FlatAsync(app, currency: "USD");
+        Assert.Equal(HttpStatusCode.OK, (await app.RawAsync(app.AdultA, HttpMethod.Delete, $"{Properties}/{id}/dvf")).StatusCode);
+
+        var refused = await RefusalAsync(await SubmitAsync(app, id));
+
+        Assert.Equal((HttpStatusCode.UnprocessableEntity, "realestate.dvf_not_opted_in"), (refused.Status, refused.Code));
+    }
+
+    [Fact]
     public async Task Approving_after_a_reload_records_the_amount_shown()
     {
         await using var app = await StartAsync();

@@ -261,6 +261,10 @@ public class DvfSuggestTests
     }
 
     [Fact]
-    public void A_set_truncated_inside_the_first_radius_is_too_few()
-        => Assert.Null(DvfSuggest.Compute(Flat50, TenSales(May2026), Today, maxRadiusM: 300));
+    public void A_set_truncated_inside_the_first_radius_still_uses_it()
+    {
+        var result = DvfSuggest.Compute(Flat50, TenSales(May2026), Today, maxRadiusM: 300)!;
+
+        Assert.Equal((500, 10, 173_000m), (result.RadiusM, result.Count, result.Value));
+    }
 }
