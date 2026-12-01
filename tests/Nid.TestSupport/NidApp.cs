@@ -47,7 +47,7 @@ public sealed class NidApp : IAsyncDisposable
 
     private NidApp(
         WebApplicationFactory<Program> factory, string connectionString, PersonId a, PersonId b, PersonId d,
-        FakeFxSources sources, FakePriceSources prices, FakeEnableBanking banks, FakeIrlSource irl, FakeGeocoder geocoder, FakeCpiSource cpi, FakeCatalogSource catalog, FakeIconSource icons, string assetsRoot, string documentsRoot)
+        FakeFxSources sources, FakePriceSources prices, FakeEnableBanking banks, FakeIrlSource irl, FakeGeocoder geocoder, FakeDvfSource dvf, FakeCpiSource cpi, FakeCatalogSource catalog, FakeIconSource icons, string assetsRoot, string documentsRoot)
     {
         this.factory = factory;
         ConnectionString = connectionString;
@@ -59,6 +59,7 @@ public sealed class NidApp : IAsyncDisposable
         Banks = banks;
         Irl = irl;
         Geocoder = geocoder;
+        Dvf = dvf;
         Cpi = cpi;
         Catalog = catalog;
         Icons = icons;
@@ -97,6 +98,9 @@ public sealed class NidApp : IAsyncDisposable
     /// <summary>The offline <see cref="IGeocoder"/> this host runs against; unavailable unless a test sets <see cref="FakeGeocoder.Answer"/> and clears <see cref="FakeGeocoder.Unavailable"/>.</summary>
     public FakeGeocoder Geocoder { get; }
 
+    /// <summary>The offline <see cref="IDvfSource"/> this host runs against; nothing is listed nor served unless a test serves the yearly files.</summary>
+    public FakeDvfSource Dvf { get; }
+
     /// <summary>The offline <see cref="ICpiSourceClient"/> this host runs against; every request fails unless a test serves the series.</summary>
     public FakeCpiSource Cpi { get; }
 
@@ -126,6 +130,7 @@ public sealed class NidApp : IAsyncDisposable
         var banks = FakeEnableBanking.Offline();
         var irl = FakeIrlSource.Offline();
         var geocoder = FakeGeocoder.Offline();
+        var dvf = FakeDvfSource.Offline();
         var cpi = FakeCpiSource.Offline();
         var catalog = FakeCatalogSource.Offline();
         var icons = FakeIconSource.Offline();
@@ -169,6 +174,7 @@ public sealed class NidApp : IAsyncDisposable
                     services.AddSingleton<Nid.Banking.Application.IEnableBankingClient>(banks);
                     services.AddSingleton<IIrlSourceClient>(irl);
                     services.AddSingleton<IGeocoder>(geocoder);
+                    services.AddSingleton<IDvfSource>(dvf);
                     services.AddSingleton<ICpiSourceClient>(cpi);
                     services.AddSingleton<ICatalogSourceClient>(catalog);
                     services.AddSingleton<ICatalogIconSource>(icons);
@@ -181,7 +187,7 @@ public sealed class NidApp : IAsyncDisposable
                 });
             });
 
-            return new NidApp(factory, connectionString, a, b, d, sources, prices, banks, irl, geocoder, cpi, catalog, icons, assetsRoot, documentsRoot);
+            return new NidApp(factory, connectionString, a, b, d, sources, prices, banks, irl, geocoder, dvf, cpi, catalog, icons, assetsRoot, documentsRoot);
         }
     }
 

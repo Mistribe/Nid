@@ -549,6 +549,7 @@ public static class NidServiceCollectionExtensions
         services.AddScoped<CpiCollector>();
         services.AddScoped<Nid.Platform.Contracts.ISyncHealth, Nid.Core.Infrastructure.Persistence.CpiSyncHealth>();
         services.AddScoped<Nid.RealEstate.Application.Irl.IrlCollector>();
+        services.AddScoped<Nid.RealEstate.Application.Dvf.DvfCollector>();
         services.AddScoped<IRealEstateImports, RealEstateImports>();
         services.AddScoped<ILoanSimulator, Nid.RealEstate.Application.ScenarioLoans>();
         services.AddScoped<IRealEstateProjection, Nid.RealEstate.Application.RealEstateScenarioProjection>();
