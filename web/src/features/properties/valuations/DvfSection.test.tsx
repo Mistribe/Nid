@@ -205,10 +205,26 @@ describe('DVF section', () => {
     expect(screen.queryByRole('button', { name: 'Recalculer' })).toBeNull();
   });
 
-  it('A_reader_sees_no_recalculate_but_the_pending_line', async () => {
-    serve(ready, false, null, {}, true);
+  it('A_reader_sees_no_recalculate', async () => {
+    // The server lists only the proposals the viewer can decide: a reader gets none.
+    serve(ready, false);
+    await renderApp(PAGE);
+    await screen.findByText(`Activée · Situé : ${located.label}`);
+    expect(screen.queryByRole('button', { name: 'Recalculer' })).toBeNull();
+  });
+
+  it('Drops_an_old_refusal_after_opting_out', async () => {
+    serve(ready, true, null, { refusal: { code: 'realestate.dvf_too_few_sales', detail: 'Server text.' } });
+    const { user } = await renderApp(PAGE);
+    await user.click(await screen.findByRole('button', { name: 'Recalculer' }));
+    await screen.findByText(/Trop peu de ventes comparables/);
+    await user.click(screen.getByRole('switch', { name: 'Suggérer une estimation' }));
+    await waitFor(() => expect(screen.queryByText(/Trop peu de ventes comparables/)).toBeNull());
+  });
+
+  it('Keeps_the_pending_line_when_the_administrator_turns_it_off', async () => {
+    serve(view({ available: false, optedIn: true, dwelling: 'flat', reason: 'disabled' }), true, null, {}, true);
     await renderApp(PAGE);
     expect(await screen.findByText('Suggestion en attente dans À valider')).toBeInTheDocument();
-    expect(screen.queryByRole('button', { name: 'Recalculer' })).toBeNull();
   });
 });

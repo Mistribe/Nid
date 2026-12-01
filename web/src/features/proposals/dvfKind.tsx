@@ -15,7 +15,7 @@ import { dvfRefusal } from '../properties/valuations/dvfReasons';
 import { ValueComparison, errorOf, sameAmount, wireAmount, type KindUi, type Money } from './kindParts';
 import '@/locales/proposals';
 
-type Comparable = { soldOn: string; surfaceM2: string; rooms: number; price: string; pricePerM2: string; distanceM: number };
+type Comparable = { soldOn: string; surfaceM2: string; rooms: number | null; price: string; pricePerM2: string; distanceM: number };
 type Reason = { code: string; count?: number; newest?: string; percent?: number };
 type Dvf = {
   value: string; low: string; high: string; medianPerM2: string; surfaceM2: string; confidence: string; reasons: Reason[];
@@ -69,19 +69,19 @@ export function DvfSuggestionPreview({ preview, original }: { preview: unknown; 
       <p className="text-sm text-muted-foreground">{t('proposal.dvf.lag')}</p>
       {d.discarded > 0 ? <p className="text-sm text-muted-foreground">{t('proposal.dvf.discarded', { count: d.discarded })}</p> : null}
       {/* Up to 100 sales: the table scrolls inside its own box. */}
-      <div className="max-h-96 overflow-y-auto">
+      <div className="max-h-96 overflow-y-auto" tabIndex={0} role="region" aria-label={t('proposal.dvf.table')}>
         <SortableTable caption={t('proposal.dvf.table')} rows={rows} rowKey={(r) => r.key} initialSort={{ id: 'distance', desc: false }}
           columns={[
             { id: 'date', header: t('proposal.dvf.date'), cell: (r) => formatLocalDate(r.soldOn, 'short'), sort: (r) => r.soldOn },
             { id: 'surface', header: t('proposal.dvf.surface_column'), cell: (r) => `${plain(r.surfaceM2)} m²`, sort: (r) => toPlot(r.surfaceM2), align: 'end' },
-            { id: 'rooms', header: t('proposal.dvf.rooms'), cell: (r) => r.rooms, sort: (r) => r.rooms, align: 'end' },
+            { id: 'rooms', header: t('proposal.dvf.rooms'), cell: (r) => r.rooms ?? '—', sort: (r) => r.rooms ?? Number.NaN, align: 'end' },
             { id: 'price', header: t('proposal.dvf.price'), cell: (r) => eur(r.price), sort: (r) => toPlot(r.price), align: 'end' },
             { id: 'per_m2', header: t('proposal.dvf.per_m2'), cell: (r) => eur(r.pricePerM2), sort: (r) => toPlot(r.pricePerM2), align: 'end' },
             { id: 'distance', header: t('proposal.dvf.distance'), cell: (r) => metres(r.distanceM), sort: (r) => r.distanceM, align: 'end' },
           ]}
           mobile={(r) => (
             <div className="text-sm">
-              {[formatLocalDate(r.soldOn, 'short'), `${plain(r.surfaceM2)} m²`, String(r.rooms), eur(r.price), eur(r.pricePerM2), metres(r.distanceM)].join(' · ')}
+              {[formatLocalDate(r.soldOn, 'short'), `${plain(r.surfaceM2)} m²`, r.rooms === null ? '—' : String(r.rooms), eur(r.price), eur(r.pricePerM2), metres(r.distanceM)].join(' · ')}
             </div>
           )} />
       </div>

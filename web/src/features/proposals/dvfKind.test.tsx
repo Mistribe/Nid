@@ -82,6 +82,17 @@ describe('Une estimation à partir des ventes voisines', () => {
     expect(screen.queryByText(/plus proches sur/)).toBeNull();
   });
 
+  it('Shows_a_dash_for_unknown_rooms', async () => {
+    const p = suggestion(dvfBlock({ comparables: dvfBlock().comparables.map((c: object) => ({ ...c, rooms: null })) }));
+    serve([p], { preview });
+    await renderApp(`/proposals/${p.id}`);
+
+    const rows = within(await screen.findByRole('table', { name: 'Ventes comparables' })).getAllByRole('row').slice(1);
+    expect(rows[0]).toHaveTextContent('—');
+    expect(rows[0]).not.toHaveTextContent('null');
+    expect(screen.getByRole('region', { name: 'Ventes comparables' })).toHaveAttribute('tabindex', '0');
+  });
+
   it('Says_when_the_list_is_cut', async () => {
     const p = suggestion(dvfBlock({ count: 140 }));
     serve([p], { preview });
