@@ -29,10 +29,13 @@ export function DvfSection({ property }: { property: PropertyDetail }) {
   const optOut = $api.useMutation('delete', PROPERTY_DVF, { onSuccess: () => { setAsking(false); return refresh(); } });
 
   const view = query.data;
+  // A failed read says so: silence would pass for « feature off ».
+  if (query.error) return <ProblemMessage problem={present(toProblem(query.error))} />;
   if (!view?.available || !view.eligible) return null;
 
   const on = view.optedIn || asking;
-  const where = view.reason ? t(REASONS[view.reason as keyof typeof REASONS] ?? REASONS.pending)
+  const pending = optIn.isPending || optOut.isPending;
+  const sentence = view.reason ? (view.reason in REASONS ? t(REASONS[view.reason as keyof typeof REASONS]) : null)
     : view.location ? t('property_dvf.located', { label: view.location.label }) : null;
   const error = optIn.error ?? optOut.error;
 
@@ -43,13 +46,17 @@ export function DvfSection({ property }: { property: PropertyDetail }) {
       ) : (
         <div className="space-y-3">
           <SwitchField label={t('property_dvf.switch')} checked={on}
-            onCheckedChange={(next) => { if (next) setAsking(true); else if (view.optedIn) optOut.mutate(path); else setAsking(false); }} />
+            onCheckedChange={(next) => {
+              if (pending) return;
+              if (next) setAsking(true);
+              else if (view.optedIn) { optIn.reset(); optOut.mutate(path); } else setAsking(false);
+            }} />
           {on ? (
-            <Segmented aria-label={t('property_dvf.dwelling')} value={view.dwelling ?? ''} disabled={optIn.isPending}
-              onValueChange={(dwelling) => optIn.mutate({ ...path, body: { dwelling: dwelling } })}
+            <Segmented aria-label={t('property_dvf.dwelling')} value={view.dwelling ?? ''} disabled={pending}
+              onValueChange={(dwelling) => { optOut.reset(); optIn.mutate({ ...path, body: { dwelling } }); }}
               options={[{ value: 'flat', label: t('property_dvf.flat') }, { value: 'house', label: t('property_dvf.house') }]} />
           ) : null}
-          {view.optedIn && where ? <p className="text-sm text-muted-foreground">{where}</p> : null}
+          {view.optedIn && sentence ? <p className="text-sm text-muted-foreground">{sentence}</p> : null}
           {error ? <ProblemMessage problem={present(toProblem(error))} /> : null}
         </div>
       )}
