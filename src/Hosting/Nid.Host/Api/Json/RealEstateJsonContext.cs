@@ -62,5 +62,6 @@ namespace Nid.Host.Api.Json;
 [JsonSerializable(typeof(IrlValueView))]
 [JsonSerializable(typeof(DvfRunPage))]
 [JsonSerializable(typeof(DvfSyncRequested))]
+[JsonSerializable(typeof(DvfSuggested))]
 [JsonSerializable(typeof(DvfDepartementList))]
 internal sealed partial class RealEstateJsonContext : JsonSerializerContext;

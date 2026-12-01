@@ -81,6 +81,8 @@ public class McpRouteToolTests(PostgresFixture fixture) : IClassFixture<Postgres
         "/api/v1/realestate/properties/{id:guid}/return-assumptions",
         // #11: a property's DVF opt-in is a household choice about outbound data, not something to propose.
         "PUT /api/v1/realestate/properties/{id:guid}/dvf", "DELETE /api/v1/realestate/properties/{id:guid}/dvf",
+        // #11: « Recalculer » submits a proposal itself; the assistant reads it in À valider.
+        "POST /api/v1/realestate/properties/{id:guid}/dvf/suggestion",
         // #414: « Pas disponible » on an expected document is the person's own answer, a click in the web app.
         "POST /api/v1/documents/expected/dismissals",
         // #156: renaming or removing a child is done in Réglages › Personnes (a follow-up may give the assistant a tool).

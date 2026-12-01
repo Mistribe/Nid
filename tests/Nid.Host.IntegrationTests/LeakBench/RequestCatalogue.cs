@@ -947,6 +947,7 @@ public static class RequestCatalogue
         new(typeof(GetPropertyDvfQuery), true, (_, item) => new GetPropertyDvfQuery(item)),
         new(typeof(OptInPropertyDvfCommand), true, (_, item) => new OptInPropertyDvfCommand(item, Dwelling.Flat)),
         new(typeof(OptOutPropertyDvfCommand), true, (_, item) => new OptOutPropertyDvfCommand(item)),
+        new(typeof(SuggestPropertyValuationCommand), true, (_, item) => new SuggestPropertyValuationCommand(item)),
         new(typeof(GetRentArrearsQuery), false, (_, _) => new GetRentArrearsQuery(VisibilityScope.Me)),
         new(typeof(GetRentRevisionsQuery), false, (_, _) => new GetRentRevisionsQuery(VisibilityScope.Me)),
     ];

@@ -84,6 +84,9 @@ public sealed record DvfRunPage(IReadOnlyList<DvfRunView> Items, int Total, int 
 
 public sealed record DvfSyncRequested(bool Requested);
 
+/// <summary>« Recalculer »: <c>Created</c> is false when the same suggestion was already pending.</summary>
+public sealed record DvfSuggested(bool Created);
+
 /// <summary>One collection of the sales files, <c>realestate.dvf_run</c>; <c>Status</c> is <c>running</c>, <c>succeeded</c> or <c>failed</c>.</summary>
 public sealed record DvfRunView(Guid Id, Instant StartedAt, Instant? FinishedAt, string Status, int Located, int Files, int Sales, string? Message);
 

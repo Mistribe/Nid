@@ -366,6 +366,11 @@ public static class RealEstateEndpoints
             => (await invoker.InvokeAsync(new OptOutPropertyDvfCommand(new ItemId(id)), ct)).ToHttp(view => view))
             .Returns<PropertyDvfView>();
 
+        // « Recalculer »: reads the stored sales only (never the geocoder) and submits the suggestion as a proposal.
+        api.MapPost("/properties/{id:guid}/dvf/suggestion", async (Guid id, IInvoker invoker, CancellationToken ct)
+            => (await invoker.InvokeAsync(new SuggestPropertyValuationCommand(new ItemId(id)), ct)).ToHttp(r => r))
+            .Returns<DvfSuggested>();
+
         api.MapPost("/properties/{id:guid}/valuations", async (Guid id, PropertyValuationBody body, IInvoker invoker, CancellationToken ct) =>
             {
                 var reader = new FieldReader();

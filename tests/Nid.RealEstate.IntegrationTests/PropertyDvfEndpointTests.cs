@@ -1,7 +1,12 @@
 using System.Net;
 using System.Text.Json;
+using Microsoft.Extensions.DependencyInjection;
+using Nid.Core.Contracts;
+using Nid.Platform.Contracts;
+using Nid.RealEstate.Application;
 using Nid.RealEstate.Contracts;
 using Nid.TestSupport;
+using NodaTime;
 using static Nid.TestSupport.LoanApi;
 using static Nid.TestSupport.PropertyApi;
 
@@ -297,5 +302,78 @@ public class PropertyDvfEndpointTests(PostgresFixture fixture) : IClassFixture<P
         Assert.Equal(HttpStatusCode.Forbidden, (await app.RawAsync(app.AdultB, HttpMethod.Put, Dvf(id), new { dwelling = "flat" })).StatusCode);
         Assert.Equal(HttpStatusCode.Forbidden, (await app.RawAsync(app.AdultB, HttpMethod.Delete, Dvf(id))).StatusCode);
         Assert.Empty(app.Geocoder.Calls);
+    }
+
+    private sealed class FixedClock(Instant now) : IClock
+    {
+        public Instant GetCurrentInstant() => now;
+    }
+
+    private static readonly Instant Now = Instant.FromUtc(2026, 12, 1, 4, 0);
+    private const double MetresPerDegree = 6_371_008.8 * Math.PI / 180;
+
+    private static string Suggestion(Guid id) => $"{Dvf(id)}/suggestion";
+
+    /// <summary>Flats of 50 m², €/m² 3000, 3100 …, from 30 m to 300 m north of the demo point, in May 2026.</summary>
+    private static List<DvfSale> Sales(int count)
+        => [.. Enumerable.Range(0, count).Select(i => new DvfSale($"M{i}", new LocalDate(2026, 5, 15), "69382", Dwelling.Flat, 50m, 2, (3000m + 100m * i) * 50m,
+            Match.Latitude + (decimal)(30 * (i + 1) / MetresPerDegree), Match.Longitude))];
+
+    private static async Task StoreAsync(NidApp app, int count)
+    {
+        await using var scope = app.Services.CreateAsyncScope();
+        scope.ServiceProvider.GetRequiredService<IActorAccessor>().Current = Actor.System;
+        await scope.ServiceProvider.GetRequiredService<IDvfSaleStore>().ReplaceAsync("69", 2026, Sales(count), Now, TestContext.Current.CancellationToken);
+    }
+
+    private async Task<(NidApp App, Guid Id)> LocatedFlatAsync(int sales)
+    {
+        var app = await NidApp.StartAsync(fixture, services => services.AddSingleton<IClock>(new FixedClock(Now)));
+        await SwitchAsync(app, true);
+        Online(app, Match);
+        var body = Home(app, "Appartement");
+        body["postalAddress"] = Address;
+        body["surfaceM2"] = "50";
+        var id = await NewPropertyAsync(app, body);
+        await OptInAsync(app, id);
+        await StoreAsync(app, sales);
+        return (app, id);
+    }
+
+    private static async Task<int> PendingAsync(NidApp app, Guid id)
+        => (await JsonAsync(await app.RawAsync(app.AdultA, HttpMethod.Get, $"{ProposalKindHelpers.Proposals}?status=pending&targetItemId={id}")))
+            .GetProperty("items").GetArrayLength();
+
+    [Fact]
+    public async Task Recalculer_proposes_and_says_when_it_was_already_pending()
+    {
+        var (app, id) = await LocatedFlatAsync(10);
+        await using var _ = app;
+
+        Assert.True((await OkAsync(await app.RawAsync(app.AdultA, HttpMethod.Post, Suggestion(id)))).GetProperty("created").GetBoolean());
+        Assert.Equal(1, await PendingAsync(app, id));
+        Assert.False((await OkAsync(await app.RawAsync(app.AdultA, HttpMethod.Post, Suggestion(id)))).GetProperty("created").GetBoolean());
+        Assert.Equal(1, await PendingAsync(app, id));
+    }
+
+    [Fact]
+    public async Task Recalculer_refuses_with_the_reason()
+    {
+        var (app, id) = await LocatedFlatAsync(3);
+        await using var _ = app;
+
+        var refused = await RefusalAsync(await app.RawAsync(app.AdultA, HttpMethod.Post, Suggestion(id)));
+        Assert.Equal((HttpStatusCode.UnprocessableEntity, DvfCodes.TooFewSales), (refused.Status, refused.Code));
+        Assert.Equal(0, await PendingAsync(app, id));
+    }
+
+    [Fact]
+    public async Task A_reader_cannot_recalculate()
+    {
+        var (app, id) = await LocatedFlatAsync(10);
+        await using var _ = app;
+
+        Assert.Equal(HttpStatusCode.Forbidden, (await app.RawAsync(app.AdultB, HttpMethod.Post, Suggestion(id))).StatusCode);
+        Assert.Equal(0, await PendingAsync(app, id));
     }
 }
