@@ -1,4 +1,6 @@
 using System.Globalization;
+using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.Logging;
 using Nid.Core.Contracts;
 using Nid.Platform.Contracts;
 using Nid.RealEstate.Contracts;
@@ -133,7 +135,7 @@ public sealed class CreatePropertyHandler(IItemRegistry items, IPropertyStore pr
 [RequestHandler<EditPropertyCommand, ItemId>]
 public sealed class EditPropertyHandler(
     IItemRegistry items, IPropertyStore properties, IHouseholdCalendar calendar, IItemRules rules, IActorAccessor actor,
-    IPersonRegistry persons)
+    IPersonRegistry persons, IUnitOfWork unitOfWork, IServiceScopeFactory scopes, ILogger<EditPropertyHandler> logger)
     : IRequestHandler<EditPropertyCommand, ItemId>
 {
     public async ValueTask<Result<ItemId>> HandleAsync(EditPropertyCommand command, CancellationToken ct = default)
@@ -169,6 +171,12 @@ public sealed class EditPropertyHandler(
             return Result.Failure<ItemId>(failure!);
 
         await properties.UpdateAsync(command.ItemId, details, ct);
+        // #11: a new address (or type) is located once the edit has committed, never from a dry run or a rolled-back edit.
+        if (details.PostalAddress != found.Property.Details.PostalAddress || details.Type != found.Property.Details.Type)
+        {
+            var by = actor.Current!;
+            unitOfWork.AfterCommit(() => PropertyLocator.AfterCommitAsync(scopes, by, command.ItemId, logger));
+        }
         return Result.Success(command.ItemId);
     }
 }

@@ -542,6 +542,7 @@ public static class NidServiceCollectionExtensions
         services.AddScoped<IRealEstateProjection, Nid.RealEstate.Application.RealEstateScenarioProjection>();
         services.AddSingleton<IRealEstateItems, Nid.RealEstate.Application.RealEstateItems>();
         services.AddScoped<Nid.RealEstate.Application.PropertyReading>();
+        services.AddScoped<Nid.RealEstate.Application.PropertyLocator>();
         services.AddScoped<INetWorthContribution, Nid.RealEstate.Application.RealEstateNetWorth>();
         services.AddScoped<INetWorthContribution, Nid.Assets.Application.AssetsNetWorth>();
         services.AddScoped<IUpcomingEvents, Nid.Assets.Application.AssetsUpcoming>();

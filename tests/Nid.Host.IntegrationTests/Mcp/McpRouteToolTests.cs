@@ -76,6 +76,8 @@ public class McpRouteToolTests(PostgresFixture fixture) : IClassFixture<Postgres
         "PUT /api/v1/core/items/{id:guid}/sharing",
         // Property return (#313, spec §1 « Hors périmètre ») : its what-if assumptions are set in the web app, no assistant tool.
         "/api/v1/realestate/properties/{id:guid}/return-assumptions",
+        // #11: a property's DVF opt-in is a household choice about outbound data, not something to propose.
+        "PUT /api/v1/realestate/properties/{id:guid}/dvf", "DELETE /api/v1/realestate/properties/{id:guid}/dvf",
         // #414: « Pas disponible » on an expected document is the person's own answer, a click in the web app.
         "POST /api/v1/documents/expected/dismissals",
         // #156: renaming or removing a child is done in Réglages › Personnes (a follow-up may give the assistant a tool).

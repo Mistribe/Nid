@@ -939,6 +939,9 @@ public static class RequestCatalogue
         new(typeof(GetPropertyReturnQuery), true, (_, item) => new GetPropertyReturnQuery(item)),
         new(typeof(SavePropertyReturnAssumptionsCommand), true, (_, item) => new SavePropertyReturnAssumptionsCommand(item, new ReturnAssumptions(VacancyMonths: 1))),
         new(typeof(ClearPropertyReturnAssumptionsCommand), true, (_, item) => new ClearPropertyReturnAssumptionsCommand(item)),
+        new(typeof(GetPropertyDvfQuery), true, (_, item) => new GetPropertyDvfQuery(item)),
+        new(typeof(OptInPropertyDvfCommand), true, (_, item) => new OptInPropertyDvfCommand(item, Dwelling.Flat)),
+        new(typeof(OptOutPropertyDvfCommand), true, (_, item) => new OptOutPropertyDvfCommand(item)),
         new(typeof(GetRentArrearsQuery), false, (_, _) => new GetRentArrearsQuery(VisibilityScope.Me)),
         new(typeof(GetRentRevisionsQuery), false, (_, _) => new GetRentRevisionsQuery(VisibilityScope.Me)),
     ];

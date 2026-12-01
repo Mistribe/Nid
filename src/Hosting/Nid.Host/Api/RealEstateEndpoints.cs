@@ -337,6 +337,22 @@ public static class RealEstateEndpoints
             => (await invoker.InvokeAsync(new ClearPropertyReturnAssumptionsCommand(new ItemId(id)), ct)).ToHttp(x => new IdResponse(x.Value)))
             .Returns<IdResponse>();
 
+        // #11: a property's opt-in to public sales data (DVF) and where the geocoder put it; a GET never sends the address.
+        api.MapGet("/properties/{id:guid}/dvf", async (Guid id, IInvoker invoker, CancellationToken ct)
+            => (await invoker.InvokeAsync(new GetPropertyDvfQuery(new ItemId(id)), ct)).ToHttp(view => view))
+            .Returns<PropertyDvfView>();
+
+        api.MapPut("/properties/{id:guid}/dvf", async (Guid id, PropertyDvfBody body, IInvoker invoker, CancellationToken ct)
+            => LoanWire.TryParse<Dwelling>(body.Dwelling, out var dwelling)
+                ? (await invoker.InvokeAsync(new OptInPropertyDvfCommand(new ItemId(id), dwelling), ct)).ToHttp(view => view)
+                : ResultHttp.Problem(new UnambitiousFx.Functional.Failures.Failure(DvfCodes.InvalidDwelling, "A dwelling is flat or house.",
+                    new Dictionary<string, object?> { ["field"] = "dwelling" })))
+            .Returns<PropertyDvfView>();
+
+        api.MapDelete("/properties/{id:guid}/dvf", async (Guid id, IInvoker invoker, CancellationToken ct)
+            => (await invoker.InvokeAsync(new OptOutPropertyDvfCommand(new ItemId(id)), ct)).ToHttp(view => view))
+            .Returns<PropertyDvfView>();
+
         api.MapPost("/properties/{id:guid}/valuations", async (Guid id, PropertyValuationBody body, IInvoker invoker, CancellationToken ct) =>
             {
                 var reader = new FieldReader();
@@ -780,6 +796,9 @@ public static class RealEstateEndpoints
     public sealed record PropertyValuationBody(string? AsOf, string? Amount, string? Note);
 
     /// <summary>Property return spec §3: every field optional; amounts and rates as decimal strings, rates as fractions.</summary>
+    /// <summary><c>Dwelling</c>: <c>flat</c> or <c>house</c>.</summary>
+    public sealed record PropertyDvfBody(string? Dwelling);
+
     public sealed record PropertyReturnAssumptionsBody(
         int? YearsAfterPinel, string? ResalePrice, string? ValueGrowth, string? RentGrowth, string? ChargesGrowth, int? VacancyMonths,
         string? RentAfterPinel, string? MarginalRate, string? ResaleFees);
