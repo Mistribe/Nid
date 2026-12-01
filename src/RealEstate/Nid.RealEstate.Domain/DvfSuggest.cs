@@ -123,6 +123,13 @@ public static class DvfSuggest
             Euro(median), subject.SurfaceM2, confidence, reasons, kept.Count, chosen.Count - kept.Count, newest, radius, since, comparables);
     }
 
+    /// <summary>
+    /// Whether a suggested <paramref name="value"/> is worth proposing against the <paramref name="latest"/> valuation: none, or not
+    /// positive, or more than <paramref name="threshold"/> away from it (exactly the threshold is not enough).
+    /// </summary>
+    public static bool Moved(decimal value, decimal? latest, decimal threshold)
+        => latest is not > 0m || Math.Abs(value - latest.Value) / latest.Value > threshold;
+
     /// <summary>Linear interpolation between closest ranks (Excel <c>PERCENTILE.INC</c>, h = (n − 1)·p) over sorted values.</summary>
     private static decimal Quantile(List<decimal> sorted, decimal p)
     {

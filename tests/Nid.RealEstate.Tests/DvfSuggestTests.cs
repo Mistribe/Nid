@@ -267,4 +267,22 @@ public class DvfSuggestTests
 
         Assert.Equal((500, 10, 173_000m), (result.RadiusM, result.Count, result.Value));
     }
+
+    [Fact]
+    public void Moved_beyond_the_threshold_only()
+    {
+        bool Moved(decimal value, decimal? latest) => DvfSuggest.Moved(value, latest, 0.03m);
+
+        // No valuation, or one that cannot be compared with (zero, negative): always moved.
+        Assert.True(Moved(173_000m, null));
+        Assert.True(Moved(173_000m, 0m));
+        Assert.True(Moved(173_000m, -1m));
+        // Exactly 3 % is not enough, either way.
+        Assert.False(Moved(103m, 100m));
+        Assert.False(Moved(97m, 100m));
+        Assert.False(Moved(173_000m, 168_000m));   // 2.98 %
+        Assert.True(Moved(173_000m, 167_900m));    // 3.04 %
+        Assert.True(Moved(173_000m, 180_000m));    // 3.9 % below
+        Assert.False(Moved(173_000m, 173_000m));
+    }
 }

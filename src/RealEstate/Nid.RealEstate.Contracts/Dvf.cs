@@ -45,6 +45,9 @@ public sealed class DvfOptions
 
     /// <summary>The most a yearly file may weigh, compressed (50 to 141 MB a year in 2026).</summary>
     public long MaxFileBytes { get; set; } = 512L * 1024 * 1024;
+
+    /// <summary>How far a weekly suggestion must move from the latest valuation to be proposed (a fraction).</summary>
+    public decimal Threshold { get; set; } = 0.03m;
 }
 
 /// <summary>One yearly file of the dataset: <c>LastModified</c> is its resource's, the signal that it changed; <c>Size</c> the announced one.</summary>
