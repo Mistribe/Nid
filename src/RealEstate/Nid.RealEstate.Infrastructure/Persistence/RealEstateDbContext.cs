@@ -32,6 +32,12 @@ public sealed class RealEstateDbContext(DbContextOptions<RealEstateDbContext> op
 
     public DbSet<IrlRunRow> IrlRuns => Set<IrlRunRow>();
 
+    public DbSet<DvfSaleRow> DvfSales => Set<DvfSaleRow>();
+
+    public DbSet<DvfLoadRow> DvfLoads => Set<DvfLoadRow>();
+
+    public DbSet<DvfRunRow> DvfRuns => Set<DvfRunRow>();
+
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {
         modelBuilder.HasDefaultSchema(Schema);
@@ -234,6 +240,32 @@ public sealed class RealEstateDbContext(DbContextOptions<RealEstateDbContext> op
             e.HasKey(x => x.Id);
             e.Property(x => x.Id).ValueGeneratedNever();
             // At most one running row, as investments.price_run: a second start fails on this index.
+            e.HasIndex(x => x.Status).IsUnique().HasFilter("status = 'running'");
+            e.HasIndex(x => x.StartedAt);
+        });
+
+        modelBuilder.Entity<DvfSaleRow>(e =>
+        {
+            e.ToTable("dvf_sale", t => t.HasCheckConstraint("ck_dvf_sale_dwelling", "dwelling in ('flat','house')"));
+            e.HasKey(x => new { x.MutationId, x.Departement });
+            e.Property(x => x.SurfaceM2).HasColumnType("numeric(9,2)");
+            e.Property(x => x.Price).HasColumnType("numeric(14,2)");
+            e.Property(x => x.Latitude).HasColumnType("numeric(9,6)");
+            e.Property(x => x.Longitude).HasColumnType("numeric(9,6)");
+            e.HasIndex(x => new { x.Departement, x.Year });
+        });
+
+        modelBuilder.Entity<DvfLoadRow>(e =>
+        {
+            e.ToTable("dvf_load");
+            e.HasKey(x => new { x.Departement, x.Year });
+        });
+
+        modelBuilder.Entity<DvfRunRow>(e =>
+        {
+            e.ToTable("dvf_run", t => t.HasCheckConstraint("ck_dvf_run_status", "status in ('running','succeeded','failed')"));
+            e.HasKey(x => x.Id);
+            e.Property(x => x.Id).ValueGeneratedNever();
             e.HasIndex(x => x.Status).IsUnique().HasFilter("status = 'running'");
             e.HasIndex(x => x.StartedAt);
         });

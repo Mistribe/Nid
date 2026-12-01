@@ -536,6 +536,8 @@ public static class NidServiceCollectionExtensions
         services.AddScoped<ISeriesContribution, Nid.RealEstate.Application.PropertySeries>();
         services.AddScoped<ISeriesContribution, Nid.RealEstate.Application.TenancySeries>();
         services.AddScoped<IIrlRunLog, IrlRunLog>();
+        services.AddScoped<IDvfSaleStore, DvfSaleStore>();
+        services.AddScoped<IDvfRunLog, DvfRunLog>();
         services.AddScoped<Nid.Platform.Contracts.ISyncHealth, Nid.RealEstate.Infrastructure.Persistence.IrlSyncHealth>();
         services.AddScoped<Nid.Core.Application.ICpiStore, Nid.Core.Infrastructure.Persistence.CpiStore>();
         services.AddScoped<Nid.Core.Application.ICpiRunLog, Nid.Core.Infrastructure.Persistence.CpiRunLog>();

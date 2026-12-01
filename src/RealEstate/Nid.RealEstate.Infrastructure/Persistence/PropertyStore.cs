@@ -35,9 +35,15 @@ public sealed partial class PropertyStore(RealEstateDbContext db) : IPropertySto
     public async Task<PropertyDvf> FindDvfAsync(ItemId item, CancellationToken ct)
     {
         var r = await db.Properties.AsNoTracking().SingleOrDefaultAsync(p => p.ItemId == item.Value, ct);
-        if (r is null || !r.DvfOptIn)
-            return PropertyDvf.Off;
+        return r is null || !r.DvfOptIn ? PropertyDvf.Off : ToDvf(r);
+    }
 
+    public async Task<IReadOnlyList<DvfCandidate>> ListDvfOptedInAsync(CancellationToken ct)
+        => (await db.Properties.AsNoTracking().Where(p => p.DvfOptIn).ToListAsync(ct))
+            .Select(r => new DvfCandidate(new ItemId(r.ItemId), Parse<PropertyType>(r.PropertyType), r.PostalAddress, ToDvf(r))).ToList();
+
+    private static PropertyDvf ToDvf(PropertyRow r)
+    {
         var location = r.Latitude is { } lat && r.Longitude is { } lon && r.GeocodedAt is { } at
             ? new PropertyLocation(lat, lon, r.GeocodedLabel!, r.GeocodedScore!.Value, r.GeocodedCityCode!, r.GeocodedAddress!, at)
             : null;

@@ -66,3 +66,18 @@ public sealed record DvfSale(string MutationId, LocalDate SoldOn, string Commune
 
 /// <summary>What a pass over a sales file kept, by département; <c>Stopped</c> when the caller asked to stop (<c>Sales</c> is then empty).</summary>
 public sealed record DvfRead(IReadOnlyDictionary<string, IReadOnlyList<DvfSale>> Sales, bool Stopped);
+
+public sealed record DvfRunPage(IReadOnlyList<DvfRunView> Items, int Total, int Page)
+{
+    public const int PageSize = 50;
+}
+
+public sealed record DvfSyncRequested(bool Requested);
+
+/// <summary>One collection of the sales files, <c>realestate.dvf_run</c>; <c>Status</c> is <c>running</c>, <c>succeeded</c> or <c>failed</c>.</summary>
+public sealed record DvfRunView(Guid Id, Instant StartedAt, Instant? FinishedAt, string Status, int Located, int Files, int Sales, string? Message);
+
+/// <summary>What is stored for one département: the years loaded, their sales, and the date of the newest one.</summary>
+public sealed record DvfDepartementView(string Code, IReadOnlyList<int> Years, int Sales, LocalDate? NewestSale);
+
+public sealed record DvfDepartementList(IReadOnlyList<DvfDepartementView> Items);

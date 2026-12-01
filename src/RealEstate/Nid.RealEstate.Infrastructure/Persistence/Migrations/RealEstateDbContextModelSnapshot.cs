@@ -17,7 +17,7 @@ partial class RealEstateDbContextModelSnapshot : ModelSnapshot
     // If you encounter a merge conflict in the line below, it means you need to
     // discard one of the migration branches and recreate its migrations on top of
     // the other branch. See https://aka.ms/efcore-docs-migrations-conflicts for more info.
-    public override string LastMigrationId => "20261201084518_PropertyDvf11";
+    public override string LastMigrationId => "20261201102833_DvfSales11";
 
     protected override void BuildModel(ModelBuilder modelBuilder)
     {
@@ -131,6 +131,150 @@ partial class RealEstateDbContextModelSnapshot : ModelSnapshot
                         t.ExcludeFromMigrations();
 
                         t.HasCheckConstraint("ck_audit_log_category", "category in ('write','security','import')");
+                    });
+            });
+
+        modelBuilder.Entity("Nid.RealEstate.Infrastructure.Persistence.DvfLoadRow", b =>
+            {
+                b.Property<string>("Departement")
+                    .HasColumnType("text")
+                    .HasColumnName("departement");
+
+                b.Property<int>("Year")
+                    .HasColumnType("integer")
+                    .HasColumnName("year");
+
+                b.Property<Instant>("LoadedAt")
+                    .HasColumnType("timestamp with time zone")
+                    .HasColumnName("loaded_at");
+
+                b.Property<LocalDate?>("NewestSale")
+                    .HasColumnType("date")
+                    .HasColumnName("newest_sale");
+
+                b.Property<int>("Sales")
+                    .HasColumnType("integer")
+                    .HasColumnName("sales");
+
+                b.Property<Instant>("SourceVersion")
+                    .HasColumnType("timestamp with time zone")
+                    .HasColumnName("source_version");
+
+                b.HasKey("Departement", "Year")
+                    .HasName("pk_dvf_load");
+
+                b.ToTable("dvf_load", "realestate");
+            });
+
+        modelBuilder.Entity("Nid.RealEstate.Infrastructure.Persistence.DvfRunRow", b =>
+            {
+                b.Property<Guid>("Id")
+                    .HasColumnType("uuid")
+                    .HasColumnName("id");
+
+                b.Property<int>("Files")
+                    .HasColumnType("integer")
+                    .HasColumnName("files");
+
+                b.Property<Instant?>("FinishedAt")
+                    .HasColumnType("timestamp with time zone")
+                    .HasColumnName("finished_at");
+
+                b.Property<int>("Located")
+                    .HasColumnType("integer")
+                    .HasColumnName("located");
+
+                b.Property<string>("Message")
+                    .HasColumnType("text")
+                    .HasColumnName("message");
+
+                b.Property<int>("Sales")
+                    .HasColumnType("integer")
+                    .HasColumnName("sales");
+
+                b.Property<Instant>("StartedAt")
+                    .HasColumnType("timestamp with time zone")
+                    .HasColumnName("started_at");
+
+                b.Property<string>("Status")
+                    .IsRequired()
+                    .HasColumnType("text")
+                    .HasColumnName("status");
+
+                b.HasKey("Id")
+                    .HasName("pk_dvf_run");
+
+                b.HasIndex("StartedAt")
+                    .HasDatabaseName("ix_dvf_run_started_at");
+
+                b.HasIndex("Status")
+                    .IsUnique()
+                    .HasDatabaseName("ix_dvf_run_status")
+                    .HasFilter("status = 'running'");
+
+                b.ToTable("dvf_run", "realestate", t =>
+                    {
+                        t.HasCheckConstraint("ck_dvf_run_status", "status in ('running','succeeded','failed')");
+                    });
+            });
+
+        modelBuilder.Entity("Nid.RealEstate.Infrastructure.Persistence.DvfSaleRow", b =>
+            {
+                b.Property<string>("MutationId")
+                    .HasColumnType("text")
+                    .HasColumnName("mutation_id");
+
+                b.Property<string>("Departement")
+                    .HasColumnType("text")
+                    .HasColumnName("departement");
+
+                b.Property<string>("CommuneCode")
+                    .IsRequired()
+                    .HasColumnType("text")
+                    .HasColumnName("commune_code");
+
+                b.Property<string>("Dwelling")
+                    .IsRequired()
+                    .HasColumnType("text")
+                    .HasColumnName("dwelling");
+
+                b.Property<decimal>("Latitude")
+                    .HasColumnType("numeric(9,6)")
+                    .HasColumnName("latitude");
+
+                b.Property<decimal>("Longitude")
+                    .HasColumnType("numeric(9,6)")
+                    .HasColumnName("longitude");
+
+                b.Property<decimal>("Price")
+                    .HasColumnType("numeric(14,2)")
+                    .HasColumnName("price");
+
+                b.Property<short?>("Rooms")
+                    .HasColumnType("smallint")
+                    .HasColumnName("rooms");
+
+                b.Property<LocalDate>("SoldOn")
+                    .HasColumnType("date")
+                    .HasColumnName("sold_on");
+
+                b.Property<decimal>("SurfaceM2")
+                    .HasColumnType("numeric(9,2)")
+                    .HasColumnName("surface_m2");
+
+                b.Property<short>("Year")
+                    .HasColumnType("smallint")
+                    .HasColumnName("year");
+
+                b.HasKey("MutationId", "Departement")
+                    .HasName("pk_dvf_sale");
+
+                b.HasIndex("Departement", "Year")
+                    .HasDatabaseName("ix_dvf_sale_departement_year");
+
+                b.ToTable("dvf_sale", "realestate", t =>
+                    {
+                        t.HasCheckConstraint("ck_dvf_sale_dwelling", "dwelling in ('flat','house')");
                     });
             });
 

@@ -6,6 +6,9 @@ namespace Nid.RealEstate.Application;
 /// <summary>A planned cost as stored; <c>Version</c> is its row's <c>xmin</c>.</summary>
 public sealed record StoredRecurringCost(Guid Id, RecurringCost Cost, uint Version);
 
+/// <summary>An opted-in property as the DVF load sees it: its type and current postal address with its DVF block.</summary>
+public sealed record DvfCandidate(ItemId Item, PropertyType Type, string? PostalAddress, PropertyDvf Dvf);
+
 /// <summary>A tenancy as stored; <c>Version</c> is its row's <c>xmin</c>; <c>RevisedFrom</c> is the tenancy a rent revision continues.</summary>
 public sealed record StoredTenancy(Guid Id, Tenancy Tenancy, uint Version, Guid? RevisedFrom = null);
 
@@ -42,6 +45,9 @@ public interface IPropertyStore
 
     /// <summary>The DVF block: <see cref="PropertyDvf.Off"/> when nothing is stored.</summary>
     Task<PropertyDvf> FindDvfAsync(ItemId item, CancellationToken ct);
+
+    /// <summary>Every property with <c>dvf_opt_in</c>, one query, mapped as <see cref="FindDvfAsync"/>.</summary>
+    Task<IReadOnlyList<DvfCandidate>> ListDvfOptedInAsync(CancellationToken ct);
 
     /// <summary>The block's ten columns in place.</summary>
     Task SaveDvfAsync(ItemId item, PropertyDvf dvf, CancellationToken ct);

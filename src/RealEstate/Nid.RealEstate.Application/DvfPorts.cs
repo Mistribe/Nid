@@ -1,4 +1,5 @@
 using Nid.RealEstate.Contracts;
+using NodaTime;
 using UnambitiousFx.Functional;
 
 namespace Nid.RealEstate.Application;
@@ -20,4 +21,45 @@ public interface IDvfSource
     /// past <see cref="DvfOptions.MaxFileBytes"/> and <see cref="IOException"/> when it ends before its <c>Content-Length</c>.
     /// </summary>
     Task<Result<Stream>> OpenAsync(DvfYearFile file, CancellationToken ct);
+}
+
+/// <summary>A département-year already stored: <c>SourceVersion</c> is the file's <c>last_modified</c> it was read at.</summary>
+public sealed record DvfLoad(string Departement, int Year, Instant SourceVersion, int Sales);
+
+public interface IDvfSaleStore
+{
+    Task<IReadOnlyList<DvfLoad>> LoadsAsync(CancellationToken ct);
+
+    /// <summary>
+    /// One transaction: the département's sales of <paramref name="year"/> are swapped for <paramref name="sales"/> and the load recorded,
+    /// also when there is none. A sale a column cannot hold, or a repeated mutation, is left out (and not counted in the load).
+    /// </summary>
+    Task ReplaceAsync(string departement, int year, IReadOnlyList<DvfSale> sales, Instant sourceVersion, CancellationToken ct);
+
+    /// <summary>Sales and loads of every département not in <paramref name="keep"/>.</summary>
+    Task PurgeDepartementsAsync(IReadOnlySet<string> keep, CancellationToken ct);
+
+    /// <summary>Sales and loads of the years before <paramref name="oldest"/>.</summary>
+    Task PurgeYearsBeforeAsync(int oldest, CancellationToken ct);
+
+    Task<IReadOnlyList<DvfDepartementView>> SummaryAsync(CancellationToken ct);
+}
+
+public interface IDvfRunLog
+{
+    /// <summary>Starts a run, or returns <c>null</c> when one is already running. A run still running an hour on is closed as failed first.</summary>
+    Task<DvfRunView?> TryStartAsync(CancellationToken ct);
+
+    Task FinishAsync(DvfRunView run, CancellationToken ct);
+
+    Task<bool> IsRunningAsync(CancellationToken ct);
+
+    /// <summary>The most recent runs first.</summary>
+    Task<IReadOnlyList<DvfRunView>> RecentAsync(int count, CancellationToken ct);
+
+    /// <summary>One page of runs, newest first, and the total number of runs.</summary>
+    Task<(IReadOnlyList<DvfRunView> Items, int Total)> PageAsync(int skip, int take, CancellationToken ct);
+
+    /// <summary>Deletes finished runs started before <paramref name="before"/>.</summary>
+    Task<int> PurgeBeforeAsync(Instant before, CancellationToken ct);
 }
