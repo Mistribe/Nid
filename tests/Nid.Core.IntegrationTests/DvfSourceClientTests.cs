@@ -10,7 +10,7 @@ using NodaTime;
 
 namespace Nid.Core.IntegrationTests;
 
-/// <summary>The client behind stub handlers: no network, Nid's default hosts are the allowed ones.</summary>
+/// <summary>The client behind stub handlers, or the host's guarded client over a fake resolver: no network, Nid's default hosts are the allowed ones.</summary>
 public class DvfSourceClientTests
 {
     private static readonly Uri FileUrl = new("https://static.data.gouv.fr/resources/dvf-exemple/full-2025.csv.gz");
@@ -18,13 +18,23 @@ public class DvfSourceClientTests
     private sealed class StubHandler(Func<HttpResponseMessage> respond) : HttpMessageHandler
     {
         public List<Uri> Requested { get; } = [];
-        public string? UserAgent { get; private set; }
 
         protected override Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken cancellationToken)
         {
             Requested.Add(request.RequestUri!);
-            UserAgent = request.Headers.UserAgent.ToString();
             return Task.FromResult(respond());
+        }
+    }
+
+    /// <summary>Answers loopback, which the connection handler refuses: no test ever connects.</summary>
+    private sealed class LoopbackResolver : IHostResolver
+    {
+        public List<string> Asked { get; } = [];
+
+        public Task<IPAddress[]> ResolveAsync(string host, CancellationToken ct)
+        {
+            Asked.Add(host);
+            return Task.FromResult(new[] { IPAddress.Loopback });
         }
     }
 
@@ -39,13 +49,19 @@ public class DvfSourceClientTests
         return services.BuildServiceProvider().GetRequiredService<IOptionsMonitor<MyelinOptions>>();
     }
 
-    private static DvfSourceClient Client(HttpMessageHandler metadata, HttpMessageHandler download, long maxFileBytes = 512L * 1024 * 1024,
-        IOptionsMonitor<MyelinOptions>? outbound = null)
-        => new(new SafeHttpClient(new HttpMessageInvoker(metadata), NidOutbound.Options(), NullLogger<SafeHttpClient>.Instance),
-            new HttpClient(download), outbound ?? Outbound(), new DvfOptions { MaxFileBytes = maxFileBytes });
+    private static DvfSourceClient Client(HttpMessageHandler metadata, HttpMessageHandler download, long maxFileBytes = 512L * 1024 * 1024)
+        => Client(metadata, new HttpClient(download), maxFileBytes);
 
-    private static DvfSourceClient Downloading(HttpMessageHandler download, long maxFileBytes = 512L * 1024 * 1024, IOptionsMonitor<MyelinOptions>? outbound = null)
-        => Client(Serving(HttpStatusCode.NotFound), download, maxFileBytes, outbound);
+    private static DvfSourceClient Client(HttpMessageHandler metadata, HttpClient download, long maxFileBytes = 512L * 1024 * 1024)
+        => new(new SafeHttpClient(new HttpMessageInvoker(metadata), NidOutbound.Options(), NullLogger<SafeHttpClient>.Instance),
+            download, new DvfOptions { MaxFileBytes = maxFileBytes });
+
+    private static DvfSourceClient Downloading(HttpMessageHandler download, long maxFileBytes = 512L * 1024 * 1024)
+        => Client(Serving(HttpStatusCode.NotFound), download, maxFileBytes);
+
+    /// <summary>The client the host builds, over Myelin's guarded handler, resolving through <paramref name="resolver"/>.</summary>
+    private static DvfSourceClient Guarded(IHostResolver resolver, IOptionsMonitor<MyelinOptions>? outbound = null)
+        => Client(Serving(HttpStatusCode.NotFound), DvfSourceClient.CreateDownloadClient(outbound ?? Outbound(), new DvfOptions(), resolver));
 
     private static DvfYearFile File(Uri? url = null, long? size = 1000) => new(2025, url ?? FileUrl, Instant.FromUtc(2026, 10, 1, 10, 0), size);
 
@@ -95,43 +111,49 @@ public class DvfSourceClientTests
             Assert.Equal(bytes, copy.ToArray());
         }
         Assert.Equal(FileUrl, Assert.Single(download.Requested));
-        Assert.Equal(NidOutbound.UserAgent, download.UserAgent);
     }
 
     [Fact]
-    public async Task A_host_off_the_list_is_refused_without_a_request()
+    public async Task A_host_off_the_list_is_refused_before_any_lookup()
     {
-        var download = Serving(HttpStatusCode.OK);
+        var resolver = new LoopbackResolver();
 
-        var result = await Downloading(download).OpenAsync(File(new Uri("https://files.data.gouv.fr/dvf-exemple/full-2025.csv.gz")), Ct);
+        var result = await Guarded(resolver).OpenAsync(File(new Uri("https://files.data.gouv.fr/dvf-exemple/full-2025.csv.gz")), Ct);
 
         Assert.Equal(DvfCodes.SourceRefused, FailureCode(result));
-        Assert.Empty(download.Requested);
+        Assert.Empty(resolver.Asked);
     }
 
     [Fact]
-    public async Task A_non_https_url_is_refused()
+    public async Task A_non_https_url_is_refused_before_any_lookup()
     {
-        var download = Serving(HttpStatusCode.OK);
+        var resolver = new LoopbackResolver();
 
         foreach (var url in new[] { "http://static.data.gouv.fr/dvf-exemple/full-2025.csv.gz", "https://user:secret@static.data.gouv.fr/dvf-exemple/full-2025.csv.gz" })
-            Assert.Equal(DvfCodes.SourceRefused, FailureCode(await Downloading(download).OpenAsync(File(new Uri(url)), Ct)));
-        Assert.Empty(download.Requested);
+            Assert.Equal(DvfCodes.SourceRefused, FailureCode(await Guarded(resolver).OpenAsync(File(new Uri(url)), Ct)));
+        Assert.Empty(resolver.Asked);
     }
 
     [Fact]
     public async Task An_operator_allow_list_override_is_honoured()
     {
-        var download = Serving(HttpStatusCode.OK);
-        var outbound = Outbound(o => o.AllowedHosts = ["*.mirror.example"]);
+        var resolver = new LoopbackResolver();
+        var client = Guarded(resolver, Outbound(o => o.AllowedHosts = ["*.mirror.example"]));
 
-        var refused = await Downloading(download, outbound: outbound).OpenAsync(File(), Ct);
-        var allowed = await Downloading(download, outbound: outbound).OpenAsync(File(new Uri("https://dvf.mirror.example/full-2025.csv.gz")), Ct);
+        var refused = await client.OpenAsync(File(), Ct);
+        var mirrored = await client.OpenAsync(File(new Uri("https://dvf.mirror.example/full-2025.csv.gz")), Ct);
 
         Assert.Equal(DvfCodes.SourceRefused, FailureCode(refused)); // static.data.gouv.fr is no longer on the list
-        Assert.True(allowed.TryGetValue(out var stream));
-        await stream!.DisposeAsync();
-        Assert.Equal("dvf.mirror.example", Assert.Single(download.Requested).Host);
+        Assert.Equal(DvfCodes.SourceRefused, FailureCode(mirrored)); // past the URL check, refused on its loopback address
+        Assert.Equal("dvf.mirror.example", Assert.Single(resolver.Asked));
+    }
+
+    [Fact]
+    public async Task A_bare_refusal_from_the_handler_is_refused()
+    {
+        var download = new StubHandler(() => throw new OutboundRefusedException(RefusalReasons.AddressRefused, FileUrl.Host));
+
+        Assert.Equal(DvfCodes.SourceRefused, FailureCode(await Downloading(download).OpenAsync(File(), Ct)));
     }
 
     [Fact]

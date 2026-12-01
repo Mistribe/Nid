@@ -11,13 +11,19 @@ namespace Nid.RealEstate.Infrastructure.Dvf;
 
 /// <summary>
 /// The metadata through <see cref="SafeHttpClient"/> (it reads whole bodies), each yearly file streamed through
-/// <paramref name="download"/>: an <see cref="HttpClient"/> over <c>MyelinHandler.Create(null)</c> outside tests (public
-/// addresses only, DNS-rebinding safe, no proxy, no redirect followed), each URL first checked against the current
-/// <paramref name="outbound"/> options. Messages name the host and the status only.
+/// <paramref name="download"/>, built by <see cref="CreateDownloadClient"/> outside tests. Messages name the host and the status only.
 /// </summary>
-public sealed class DvfSourceClient(SafeHttpClient metadata, HttpClient download, IOptionsMonitor<MyelinOptions> outbound, DvfOptions options) : IDvfSource
+public sealed class DvfSourceClient(SafeHttpClient metadata, HttpClient download, DvfOptions options) : IDvfSource
 {
     public const int MaxMetadataBytes = 1024 * 1024;
+
+    /// <summary>
+    /// The download client, kept for the host's life, over Myelin's guarded handler: HTTPS, no credentials, the allow-list and
+    /// the User-Agent of the outbound options; public addresses only, DNS-rebinding safe, no proxy, no redirect followed.
+    /// The timeout is a backstop: the collector sets each file's deadline.
+    /// </summary>
+    public static HttpClient CreateDownloadClient(IOptionsMonitor<MyelinOptions> outbound, DvfOptions options, IHostResolver? resolver = null)
+        => new(MyelinHandler.CreateGuarded(outbound, Options.DefaultName, resolver)) { Timeout = options.FileTimeout + TimeSpan.FromMinutes(5) };
 
     public async Task<Result<IReadOnlyList<DvfYearFile>>> YearFilesAsync(CancellationToken ct)
     {
@@ -54,18 +60,15 @@ public sealed class DvfSourceClient(SafeHttpClient metadata, HttpClient download
 
     public async Task<Result<Stream>> OpenAsync(DvfYearFile file, CancellationToken ct)
     {
+        if (!file.Url.IsAbsoluteUri) // HttpClient would throw before the guarded handler sees it
+            return Fail<Stream>(DvfCodes.SourceRefused, "The file URL is not absolute.");
         var host = file.Url.Host;
         if (file.Size > options.MaxFileBytes)
             return Fail<Stream>(DvfCodes.SourceMalformed, $"{host} announces {file.Size} bytes, over {options.MaxFileBytes}.");
-        var settings = outbound.CurrentValue;
-        if (RefusalOf(file.Url, settings) is { } reason)
-            return Fail<Stream>(DvfCodes.SourceRefused, $"{host} was refused ({reason}).");
         HttpResponseMessage? response = null;
         try
         {
             using var request = new HttpRequestMessage(HttpMethod.Get, file.Url);
-            if (!string.IsNullOrEmpty(settings.UserAgent))
-                request.Headers.TryAddWithoutValidation("User-Agent", settings.UserAgent);
             response = await download.SendAsync(request, HttpCompletionOption.ResponseHeadersRead, ct);
             var status = (int)response.StatusCode;
             if (status is >= 300 and <= 399)
@@ -79,7 +82,7 @@ public sealed class DvfSourceClient(SafeHttpClient metadata, HttpClient download
             response = null; // the stream owns it now
             return Result.Success<Stream>(body);
         }
-        catch (HttpRequestException e) when (e.InnerException is OutboundRefusedException refused)
+        catch (Exception e) when (RefusalIn(e) is { } refused)
         {
             return Fail<Stream>(DvfCodes.SourceRefused, refused.Message);
         }
@@ -94,18 +97,13 @@ public sealed class DvfSourceClient(SafeHttpClient metadata, HttpClient download
         }
     }
 
-    /// <summary>Myelin's URL checks, its reasons: HTTPS, no credentials, the allow-list (empty allows all; <c>*.x</c> matches x's subdomains).</summary>
-    // ponytail: Myelin 1.2 keeps MyelinPolicyHandler internal; swap this check for it once Myelin exposes it (UnambitiousFx/Myelin issue to come).
-    private static string? RefusalOf(Uri url, MyelinOptions settings)
+    /// <summary>The guarded handler throws its refusal bare; the connection handler's comes wrapped (in an <see cref="HttpRequestException"/>).</summary>
+    private static OutboundRefusedException? RefusalIn(Exception? e)
     {
-        if (!url.IsAbsoluteUri || url.Scheme != Uri.UriSchemeHttps) return RefusalReasons.NotHttps;
-        if (!string.IsNullOrEmpty(url.UserInfo)) return RefusalReasons.UserInfo;
-        var host = url.IdnHost;
-        return settings.AllowedHosts.Length == 0 || settings.AllowedHosts.Any(allowed => allowed.StartsWith("*.", StringComparison.Ordinal)
-            ? host.EndsWith(allowed[1..], StringComparison.OrdinalIgnoreCase)
-            : string.Equals(host, allowed, StringComparison.OrdinalIgnoreCase))
-            ? null
-            : RefusalReasons.HostNotAllowed;
+        for (; e is not null; e = e.InnerException)
+            if (e is OutboundRefusedException refused)
+                return refused;
+        return null;
     }
 
     private static Result<T> Fail<T>(string code, string message) where T : notnull => Result.Failure<T>(new Failure(code, message, null));

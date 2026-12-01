@@ -35,7 +35,7 @@
 
 ## 3. Client HTTP sortant unique (SSRF)
 
-Toute requête que `nid` émet vers l'extérieur passe par un **`SafeHttpClient`** (D21) : taux de change, catalogue, icônes, fournisseurs LLM, SMTP ; **exception**, comme celle des workers : le téléchargement des fichiers DVF (plusieurs dizaines de Mo, lus au fil de l'eau), par un `HttpClient` de `MyelinHandler` (adresses publiques seulement, aucune redirection suivie) et le contrôle d'URL de Nid (https, sans identifiants, hôte autorisé), en attendant le gestionnaire gardé de Myelin (UnambitiousFx/Myelin#13). Les [bonnes pratiques MCP](https://modelcontextprotocol.io/specification/draft/basic/security_best_practices) décrivent les mêmes attaques (plages privées, métadonnées cloud, redirections, liaison DNS).
+Toute requête que `nid` émet vers l'extérieur passe par un **`SafeHttpClient`** (D21) : taux de change, catalogue, icônes, fournisseurs LLM, SMTP ; **exception**, comme celle des workers : le téléchargement des fichiers DVF (plusieurs dizaines de Mo, lus au fil de l'eau), par un `HttpClient` sur le gestionnaire gardé de Myelin (`MyelinHandler.CreateGuarded` : https, sans identifiants, hôte autorisé, adresses publiques seulement, aucune redirection suivie) ; la taille maximale et le délai par fichier sont ceux de Nid. Les [bonnes pratiques MCP](https://modelcontextprotocol.io/specification/draft/basic/security_best_practices) décrivent les mêmes attaques (plages privées, métadonnées cloud, redirections, liaison DNS).
 
 | Règle | Détail |
 |---|---|
