@@ -17,6 +17,7 @@ import { money } from '../../loans/format';
 import { invalidateProperties, VALUATION, type PropertyDetail, type PropertyValuation } from '@/api/properties';
 import { RowActions } from '@/components/page/RowActions';
 import { presentRefusal } from '../../loans/refusal';
+import { DvfSection } from './DvfSection';
 import '@/locales/loans';
 import '@/locales/properties';
 import '@/locales/series';
@@ -38,6 +39,7 @@ export function ValuationsSection({ property }: { property: PropertyDetail }) {
     { enabled: newestFirst.length > 0 });
 
   return (
+    <>
     <Section title={t('property_valuations.title')} headingRef={headingRef}
       actions={<SeriesLink keys={[`property:${property.id}:value`, `property:${property.id}:cost`, `property:${property.id}:net`]} />}>
       {newestFirst.length === 0 ? null : chart.error ? <ProblemMessage problem={present(toProblem(chart.error))} />
@@ -71,6 +73,8 @@ export function ValuationsSection({ property }: { property: PropertyDetail }) {
         </TableBody>
       </Table>
     </Section>
+    <DvfSection property={property} />
+    </>
   );
 }
 

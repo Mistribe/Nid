@@ -1,0 +1,58 @@
+import { useQueryClient } from '@tanstack/react-query';
+import { useState } from 'react';
+import { useTranslation } from 'react-i18next';
+import { useApi } from '@/api/ApiProvider';
+import { present, toProblem } from '@/api/errors';
+import { PROPERTY_DVF, type PropertyDetail } from '@/api/properties';
+import { InfoTip } from '@/components/InfoTip';
+import { Segmented } from '@/components/form/Segmented';
+import { Section } from '@/components/page/Section';
+import { SwitchField } from '@/components/page/SwitchField';
+import { ProblemMessage } from '@/components/ProblemMessage';
+import '@/locales/properties';
+
+const REASONS = { no_address: 'property_dvf.no_address', not_found: 'property_dvf.not_found', pending: 'property_dvf.pending' } as const;
+
+/**
+ * 3D1 DVF: opt a property into suggestions from the neighbouring sales. Absent when the server says the feature is off or the
+ * property cannot use it. The switch only reveals the dwelling choice; the choice is what opts in (the server needs it).
+ */
+export function DvfSection({ property }: { property: PropertyDetail }) {
+  const { t } = useTranslation();
+  const { $api } = useApi();
+  const queryClient = useQueryClient();
+  const [asking, setAsking] = useState(false);
+  const path = { params: { path: { id: property.id } } };
+  const query = $api.useQuery('get', PROPERTY_DVF, path);
+  const refresh = () => queryClient.invalidateQueries({ queryKey: ['get', PROPERTY_DVF] });
+  const optIn = $api.useMutation('put', PROPERTY_DVF, { onSuccess: () => { setAsking(false); return refresh(); } });
+  const optOut = $api.useMutation('delete', PROPERTY_DVF, { onSuccess: () => { setAsking(false); return refresh(); } });
+
+  const view = query.data;
+  if (!view?.available || !view.eligible) return null;
+
+  const on = view.optedIn || asking;
+  const where = view.reason ? t(REASONS[view.reason as keyof typeof REASONS] ?? REASONS.pending)
+    : view.location ? t('property_dvf.located', { label: view.location.label }) : null;
+  const error = optIn.error ?? optOut.error;
+
+  return (
+    <Section title={t('property_dvf.title')} tip={<InfoTip label={t('property_dvf.tip_label')}>{t('property_dvf.tip')}</InfoTip>}>
+      {!property.canWrite ? (
+        <p className="text-sm">{view.optedIn ? (view.location && !view.reason ? t('property_dvf.on_located', { label: view.location.label }) : t('property_dvf.on')) : t('property_dvf.off')}</p>
+      ) : (
+        <div className="space-y-3">
+          <SwitchField label={t('property_dvf.switch')} checked={on}
+            onCheckedChange={(next) => { if (next) setAsking(true); else if (view.optedIn) optOut.mutate(path); else setAsking(false); }} />
+          {on ? (
+            <Segmented aria-label={t('property_dvf.dwelling')} value={view.dwelling ?? ''} disabled={optIn.isPending}
+              onValueChange={(dwelling) => optIn.mutate({ ...path, body: { dwelling: dwelling } })}
+              options={[{ value: 'flat', label: t('property_dvf.flat') }, { value: 'house', label: t('property_dvf.house') }]} />
+          ) : null}
+          {view.optedIn && where ? <p className="text-sm text-muted-foreground">{where}</p> : null}
+          {error ? <ProblemMessage problem={present(toProblem(error))} /> : null}
+        </div>
+      )}
+    </Section>
+  );
+}
