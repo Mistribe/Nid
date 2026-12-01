@@ -14,7 +14,7 @@ public class NidOutboundTests
         var options = provider.GetRequiredService<IOptions<MyelinOptions>>().Value;
 
         Assert.Equal(
-            ["raw.githubusercontent.com", "www.ecb.europa.eu", "1000logos.net", "upload.wikimedia.org", "www.nounou-top.fr", "www.boursorama.com", "query2.finance.yahoo.com", "bdm.insee.fr", "discord.com", "discordapp.com", "api.enablebanking.com", "data.geopf.fr"],
+            ["raw.githubusercontent.com", "www.ecb.europa.eu", "1000logos.net", "upload.wikimedia.org", "www.nounou-top.fr", "www.boursorama.com", "query2.finance.yahoo.com", "bdm.insee.fr", "discord.com", "discordapp.com", "api.enablebanking.com", "data.geopf.fr", "www.data.gouv.fr", "static.data.gouv.fr"],
             options.AllowedHosts);
         Assert.Equal("Nid/1.0 (+https://github.com/Mistribe/Nid)", options.UserAgent);
         Assert.Equal(TimeSpan.FromSeconds(30), options.Timeout);

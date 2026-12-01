@@ -1,0 +1,79 @@
+{
+  "id": "5cc1b94a634f4165e96436c1",
+  "title": "Demandes de valeurs foncières géolocalisées",
+  "last_update": "2026-11-20T06:00:00.000000+00:00",
+  "resources": [
+    {
+      "title": "DVF 2021 (2nd semestre)",
+      "url": "https://static.data.gouv.fr/resources/dvf-exemple/20261001-100000/full-2021-s2.csv.gz",
+      "last_modified": "2026-10-01T10:00:00.000000+00:00",
+      "filesize": 70000000,
+      "format": "csv.gz",
+      "type": "main"
+    },
+    {
+      "title": "DVF 2022",
+      "url": "https://static.data.gouv.fr/resources/dvf-exemple/20261001-101000/full-2022.csv.gz",
+      "last_modified": "2026-10-01T10:10:00.000000+00:00",
+      "filesize": 140000000,
+      "format": "csv.gz",
+      "type": "main"
+    },
+    {
+      "title": "DVF 2023",
+      "url": "https://static.data.gouv.fr/resources/dvf-exemple/20261001-102000/full-2023.csv.gz",
+      "last_modified": "2026-10-01T10:20:00.000000+00:00",
+      "filesize": 120000000,
+      "format": "csv.gz",
+      "type": "main"
+    },
+    {
+      "title": "DVF 2024",
+      "url": "https://static.data.gouv.fr/resources/dvf-exemple/20261001-103000/full-2024.csv.gz",
+      "last_modified": "2026-10-01T10:30:00.000000+00:00",
+      "filesize": 110000000,
+      "format": "csv.gz",
+      "type": "main"
+    },
+    {
+      "title": "DVF 2025",
+      "url": "https://static.data.gouv.fr/resources/dvf-exemple/20261001-104000/full-2025.csv.gz",
+      "last_modified": "2026-10-01T10:40:00.000000+00:00",
+      "filesize": 120000000,
+      "format": "csv.gz",
+      "type": "main"
+    },
+    {
+      "title": "DVF 2026 (1er semestre)",
+      "url": "https://static.data.gouv.fr/resources/dvf-exemple/20261001-105000/full-2026-s1.csv.gz",
+      "last_modified": "2026-10-01T10:50:00.000000+00:00",
+      "filesize": 50000000,
+      "format": "csv.gz",
+      "type": "main"
+    },
+    {
+      "title": "DVF juillet 2021 - juin 2026 - fichier unique",
+      "url": "https://static.data.gouv.fr/resources/dvf-exemple/20261002-090000/dvf.csv.gz",
+      "last_modified": "2026-10-02T09:00:00.000000+00:00",
+      "filesize": 600000000,
+      "format": "csv.gz",
+      "type": "main"
+    },
+    {
+      "title": "Documentation des données sources",
+      "url": "https://www.data.gouv.fr/fr/datasets/dvf-exemple/#/resources/documentation",
+      "last_modified": "2026-11-20T06:00:00.000000+00:00",
+      "filesize": null,
+      "format": "url",
+      "type": "documentation"
+    },
+    {
+      "title": "[ARCHIVE] Données au format CSV - livraison avril - suppression au 31/11/2026",
+      "url": "https://files.data.gouv.fr/dvf-exemple/latest/csv/",
+      "last_modified": "2026-05-01T12:00:00.000000+00:00",
+      "filesize": null,
+      "format": "url",
+      "type": "main"
+    }
+  ]
+}

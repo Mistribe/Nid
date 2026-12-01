@@ -159,6 +159,17 @@ public static class NidServiceCollectionExtensions
         services.TryAddSingleton<IIrlJobTrigger, JobsDisabledIrlTrigger>();
         services.TryAddSingleton(new DvfOptions());
         services.TryAddSingleton<IGeocoder, Nid.RealEstate.Infrastructure.Dvf.GeoplateformeGeocoder>();
+        // The yearly files are streamed (up to 512 MiB): one client for the host's life over Myelin's handlers, as
+        // WorkerClient's below (an IHttpClientFactory client keeps every disposed host alive, HostLifetimeTests). Its timeout
+        // is a backstop: the collector sets each file's deadline.
+        services.TryAddSingleton<IDvfSource>(sp =>
+        {
+            var options = sp.GetRequiredService<DvfOptions>();
+            var download = Nid.RealEstate.Infrastructure.Dvf.DvfSourceClient.Download(
+                sp.GetRequiredService<Microsoft.Extensions.Options.IOptionsMonitor<MyelinOptions>>(), MyelinHandler.Create(null),
+                options.FileTimeout + TimeSpan.FromMinutes(5));
+            return new Nid.RealEstate.Infrastructure.Dvf.DvfSourceClient(sp.GetRequiredService<SafeHttpClient>(), download, options);
+        });
         services.TryAddSingleton(new InflationOptions());
         services.TryAddSingleton<ICpiSourceClient, Nid.Core.Infrastructure.Inflation.CpiSourceClient>();
         services.TryAddSingleton<ICpiJobTrigger, JobsDisabledCpiTrigger>();

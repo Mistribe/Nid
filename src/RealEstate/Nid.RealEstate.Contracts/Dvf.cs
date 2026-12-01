@@ -9,16 +9,39 @@ public static class DvfCodes
     public const string NotEligible = "realestate.dvf_not_eligible";
     public const string InvalidDwelling = "realestate.invalid_dwelling";
     public const string GeocoderUnavailable = "realestate.geocoder_unavailable";
+    public const string SyncRunning = "realestate.dvf_sync_running";
+    public const string JobsDisabled = "realestate.dvf_jobs_disabled";
+    public const string SourceUnavailable = "realestate.dvf_source_unavailable";
+    public const string SourceMalformed = "realestate.dvf_source_malformed";
+    public const string SourceRefused = "realestate.dvf_source_refused";
 }
 
-/// <summary>Public sales data (DVF) settings: the host registers the defaults (not bound from configuration: nothing needs to change them yet).</summary>
+/// <summary>Public sales data (DVF) settings: bound from the <c>Dvf</c> section by the host, defaults otherwise.</summary>
 public sealed class DvfOptions
 {
     public string GeocoderUrl { get; set; } = "https://data.geopf.fr/geocodage/search";
 
     /// <summary>Below this score the geocoder's best match is too vague to trust.</summary>
     public decimal MinScore { get; set; } = 0.6m;
+
+    /// <summary>When the weekly load runs (Quartz cron, UTC).</summary>
+    public string Cron { get; set; } = "0 0 4 ? * MON";
+
+    /// <summary>The data.gouv.fr dataset whose resources list the yearly files.</summary>
+    public string MetadataUrl { get; set; } = "https://www.data.gouv.fr/api/1/datasets/5cc1b94a634f4165e96436c1/";
+
+    /// <summary>How many yearly files are loaded, newest first.</summary>
+    public int Years { get; set; } = 5;
+
+    /// <summary>How long one yearly file may take, download and reading together.</summary>
+    public TimeSpan FileTimeout { get; set; } = TimeSpan.FromMinutes(30);
+
+    /// <summary>The most a yearly file may weigh, compressed (50 to 141 MB a year in 2026).</summary>
+    public long MaxFileBytes { get; set; } = 512L * 1024 * 1024;
 }
+
+/// <summary>One yearly file of the dataset: <c>LastModified</c> is its resource's, the signal that it changed; <c>Size</c> the announced one.</summary>
+public sealed record DvfYearFile(int Year, Uri Url, Instant LastModified, long? Size);
 
 /// <summary>The geocoder's best match for an address; <see cref="CityCode"/> is the INSEE commune code.</summary>
 public sealed record GeocodeMatch(decimal Latitude, decimal Longitude, string Label, decimal Score, string CityCode);
