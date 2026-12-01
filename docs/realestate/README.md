@@ -43,7 +43,9 @@ Un bien est un `item` du Core. Un prêt est un autre `item`, lié à un bien par
 | `postal_address` | text? | Adresse postale, 400 caractères au plus, plusieurs lignes permises. **Facultative**, pour les quittances et les courriers seulement ; couverte par la visibilité du bien comme tout autre champ : la règle « pas d'adresse complète » ne vaut plus que pour `location_label` |
 | `note` | text? | |
 
-Les **estimations** sont des valorisations du Core (une à deux fois par an, avec rappel, note « estimation en ligne » ou autre). L'interface propose des liens vers des estimateurs en ligne ; aucune donnée n'y est envoyée. Les données publiques de transactions restent à explorer plus tard (`../Project.md` §13).
+Les **estimations** sont des valorisations du Core (une à deux fois par an, avec rappel, note « estimation en ligne » ou autre). L'interface propose des liens vers des estimateurs en ligne ; aucune donnée n'y est envoyée. 
+
+**Ajouté avec #11, PR 1** : situer un bien pour les ventes publiques (DVF), sans encore rien suggérer. Interrupteur d'administration `dvfEnabled` (`core.household_settings.dvf_enabled`, désactivé par défaut). Un bien résidence principale, secondaire ou locatif peut s'y inscrire (`dvf_opt_in`, `dvf_opted_in_by`) avec son `dwelling` (`flat` ou `house`) ; parking, terrain et autre ne sont pas éligibles. Son adresse postale est envoyée une seule fois à la Géoplateforme de l'IGN (`data.geopf.fr`) pour obtenir `latitude`, `longitude`, `geocoded_label`, `geocoded_score`, `geocoded_city_code`, `geocoded_address` et `geocoded_at` ; elle n'est envoyée que si l'interrupteur est actif, le bien inscrit et éligible, et son adresse différente de celle déjà envoyée. Se désinscrire efface la position ; une modification qui change l'adresse relocalise le bien une fois enregistrée. Routes `GET|PUT|DELETE /api/v1/realestate/properties/{id}/dvf` (corps du `PUT` : `{ "dwelling": "flat" | "house" }`) ; erreurs `realestate.dvf_disabled`, `realestate.dvf_not_eligible`, `realestate.invalid_dwelling`. Un géocodeur indisponible (`realestate.geocoder_unavailable`) n'est pas rendu par les routes : l'inscription est gardée et la vue dit `pending`.
 
 **Livré en 3C1** (2026-10-13, `superpowers/specs/2026-10-13-properties-server-design.md`) : table `realestate.property` (1:1 avec l’élément du Core `realestate` / `property`) et colonne `loan.property_item_id` (`loans.md` §3) ; un bien n’est ni vendu, ni supprimé, ni archivé à cette étape. Ses estimations et ses flux sont ceux du Core ; un flux de bien est `expense` ou `income` et porte une catégorie **obligatoire** de la convention du §4 (`realestate.invalid_category` sinon). API `/api/v1/realestate` :
 
@@ -235,7 +237,7 @@ Achat de 250 000 € + notaire 19 000 € + travaux 12 000 € (`works`).
 - Aucune **fiscalité** : plus-value, revenus fonciers, régimes locatifs. **Évolution envisagée** à cause de sa complexité (`../Project.md` §10) ; la plus-value fiscale n'est pas notre prix de revient économique.
 - Adresse postale du bien, nom des locataires, nom et adresse du bailleur : facultatifs, enregistrés pour les quittances et les courriers seulement ; **jamais envoyés aux outils MCP** (`get_property` les rend `null`). Le journal d'audit garde, comme pour tout champ, leurs valeurs avant et après chaque modification.
 - Pas de gestion détaillée de copropriété.
-- Estimations **manuelles** ; les données publiques de transactions sont à explorer plus tard.
+- Estimations **manuelles** ; les suggestions à partir des données publiques de transactions (DVF) sont en construction (#11).
 - Pas de suivi des paiements réels d'un prêt (`loans.md` §13).
 
 ## 15. Questions ouvertes
