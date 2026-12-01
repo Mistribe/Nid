@@ -50,4 +50,15 @@ public class TransactionLabelTests
     [InlineData("REMB PRET 111111A DU", "REMB 111111A", false)]
     public void A_rule_reads_a_line_of_its_stem_holding_its_numbers(string ruleStem, string normalized, bool expected)
         => Assert.Equal(expected, TransactionLabel.RuleMatches(ruleStem, normalized));
+
+    [Theory]
+    [InlineData("PRLV SEPA PayPal Europe S.a.r.l. et Cie 123/PAYPAL 123", true)]
+    [InlineData("PRLV SEPA KLARNA BANK AB", true)]
+    [InlineData("LYDIA", true)]
+    [InlineData("CB PAYPAL *ACME", false)] // it names the merchant
+    [InlineData("CB SUMUP*ACME", false)]
+    [InlineData("PRLV SEPA ALMANACH ACME", false)]
+    [InlineData("PRLV SEPA ACME PAYPAL", false)]
+    public void A_payment_intermediary_opens_the_label_without_a_merchant(string label, bool expected)
+        => Assert.Equal(expected, TransactionLabel.IsIntermediary(TransactionLabel.Normalize(label)));
 }

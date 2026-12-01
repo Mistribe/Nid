@@ -428,6 +428,49 @@ public class ReconciliationTests(PostgresFixture fixture) : IClassFixture<Postgr
     }
 
     [Fact]
+    public async Task A_rule_takes_a_charge_already_paid_only_for_its_amount()
+    {
+        await using var app = await StartAsync(fixture);
+        var courant = await CourantAsync(app, BankingApi.Account("uid-2", "hash-2", null, "Courant B"));
+        var netflix = await MonthlyAsync(app);
+        var paid = await AddAsync(app, await AccountAsync(app, app.AdultA, "Courant B"), "a", D(10, 5), -12.99m);
+        Assert.Equal(HttpStatusCode.OK, (await app.RawAsync(app.AdultA, HttpMethod.Post, $"{BankingApi.Root}/transactions/{paid}/link",
+            new { module = "subscriptions", itemId = netflix.Value })).StatusCode);
+        await RuleAsync(app, courant, "NETFLIX", "subscriptions", netflix, app.AdultA);
+
+        var purchase = await AddAsync(app, courant, "b", D(10, 6), -40m);
+        Assert.Equal(0, (await PassAsync(app)).Linked);
+        Assert.Null(await LinkOfAsync(app, purchase));
+        Assert.Empty(await PendingAsync(app, app.AdultA, "subscriptions.change_price"));
+
+        var same = await AddAsync(app, courant, "c", D(10, 7), -12.99m);
+        Assert.Equal(1, (await PassAsync(app)).Linked);
+        Assert.Equal("2026-10-05", (await LinkOfAsync(app, same))!.TargetKey);
+    }
+
+    [Fact]
+    public async Task An_intermediary_s_rule_takes_its_own_amount_and_another_charge_is_proposed()
+    {
+        await using var app = await StartAsync(fixture);
+        var courant = await CourantAsync(app);
+        var netflix = await MonthlyAsync(app);
+        var gym = await MonthlyAsync(app, "Gym", price: "45");
+        await RuleAsync(app, courant, "PAYPAL EUROPE", "subscriptions", netflix, app.AdultA);
+
+        // No other line yet tells the label pays several things.
+        var other = await AddAsync(app, courant, "a", D(10, 5), -45m, "PRLV SEPA PAYPAL EUROPE 123");
+        var counts = await PassAsync(app);
+        Assert.Equal((0, 1), (counts.Linked, counts.Proposed));
+        Assert.Null(await LinkOfAsync(app, other));
+        Assert.Equal(gym.Value, Assert.Single(await PendingAsync(app, app.AdultA)).GetProperty("payload").GetProperty("itemId").GetGuid());
+        Assert.Empty(await PendingAsync(app, app.AdultA, "subscriptions.change_price"));
+
+        var line = await AddAsync(app, courant, "b", D(10, 6), -12.99m, "PRLV SEPA PAYPAL EUROPE 124");
+        Assert.Equal(1, (await PassAsync(app)).Linked);
+        Assert.Equal(LinkOutcome.AsExpected, (await LinkOfAsync(app, line))!.Outcome);
+    }
+
+    [Fact]
     public async Task A_rule_leaves_a_same_label_line_of_another_amount_unlinked()
     {
         // #836: whatever the module, two amounts within one charge's tolerance tell a label paid for several things.
