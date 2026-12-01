@@ -240,7 +240,8 @@
       "title": "Ventes publiques (DVF)",
       "enabled": "Estimer les biens avec les ventes publiques",
       "saved": "Enregistré",
-      "hint": "Quand un bien l’active, son adresse postale est envoyée une fois à la Géoplateforme de l’IGN pour le situer. Les fichiers DVF sont téléchargés ; rien d’autre n’est envoyé."
+      "hint": "Quand un bien l’active, son adresse postale est envoyée une fois par adresse à la Géoplateforme de l’IGN pour le situer. Les fichiers DVF sont téléchargés ; rien d’autre n’est envoyé.",
+      "preview": "Aperçu : pour l’instant, les biens inscrits sont seulement situés ; les estimations arriveront ensuite."
     },
     "irl": {
       "title": "IRL",

@@ -1,4 +1,4 @@
-import { screen } from '@testing-library/react';
+import { screen, waitFor } from '@testing-library/react';
 import { http, HttpResponse } from 'msw/http';
 import { beforeAll, describe, expect, it } from 'vitest';
 import type { components } from '@/api/schema';
@@ -13,12 +13,14 @@ const PAGE = `/properties/${PROPERTY}?tab=valuations`;
 const TITLE = 'Estimation à partir des ventes voisines';
 
 const PROBLEM = { status: 503, code: 'core.unavailable', detail: 'Down.' };
+let propertyReads = 0;
 
 function serve(initial: View, canWrite = true, fail: 'get' | 'put' | null = null) {
   let current = initial;
   const sent: { method: string; body?: unknown }[] = [];
+  propertyReads = 0;
   server.use(
-    http.get('*/api/v1/realestate/properties/:id', () => HttpResponse.json(propertyDetail({ canWrite }))),
+    http.get('*/api/v1/realestate/properties/:id', () => { propertyReads += 1; return HttpResponse.json(propertyDetail({ canWrite })); }),
     http.get('*/api/v1/realestate/properties/:id/dvf', () => fail === 'get' ? HttpResponse.json(PROBLEM, { status: 503 }) : HttpResponse.json(current)),
     http.put('*/api/v1/realestate/properties/:id/dvf', async ({ request }) => {
       const body = (await request.json()) as { dwelling: 'flat' | 'house' };
@@ -29,7 +31,7 @@ function serve(initial: View, canWrite = true, fail: 'get' | 'put' | null = null
     }),
     http.delete('*/api/v1/realestate/properties/:id/dvf', () => {
       sent.push({ method: 'DELETE' });
-      current = view();
+      current = view({ available: current.available, reason: current.available ? null : 'disabled' });
       return HttpResponse.json(current);
     }),
   );
@@ -75,11 +77,39 @@ describe('DVF section', () => {
   it.each([
     ['no_address', "Ajoutez l'adresse postale dans Réglages pour situer le bien"],
     ['not_found', 'Adresse introuvable : précisez-la dans Réglages'],
-    ['pending', 'Localisation en attente : réessayez plus tard'],
+    ['pending', 'Localisation en attente.'],
   ] as const)('says what %s means', async (reason, sentence) => {
     serve(view({ optedIn: true, dwelling: 'flat', reason }));
     await renderApp(PAGE);
     expect(await screen.findByText(sentence)).toBeInTheDocument();
+  });
+
+  it('retries a pending location with the chosen dwelling', async () => {
+    const sent = serve(view({ optedIn: true, dwelling: 'flat', reason: 'pending' }));
+    const { user } = await renderApp(PAGE);
+    await user.click(await screen.findByRole('button', { name: 'Réessayer' }));
+    expect(await screen.findByText(`Situé : ${located.label}`)).toBeInTheDocument();
+    expect(sent).toEqual([{ method: 'PUT', body: { dwelling: 'flat' } }]);
+    expect(screen.queryByRole('button', { name: 'Réessayer' })).toBeNull();
+  });
+
+  it('reads the property again after an opt-in, whose version moved', async () => {
+    serve(view());
+    const { user } = await renderApp(PAGE);
+    await user.click(await screen.findByRole('switch', { name: 'Suggérer une estimation' }));
+    const before = propertyReads;
+    await user.click(await screen.findByRole('radio', { name: 'Maison' }));
+    await waitFor(() => expect(propertyReads).toBeGreaterThan(before));
+  });
+
+  it('lets an opted-in property opt out while the administrator has it off', async () => {
+    const sent = serve(view({ available: false, optedIn: true, dwelling: 'flat', reason: 'disabled' }));
+    const { user } = await renderApp(PAGE);
+    expect(await screen.findByText('Les ventes publiques sont désactivées par l’administrateur.')).toBeInTheDocument();
+    expect(screen.queryByRole('switch')).toBeNull();
+    await user.click(screen.getByRole('button', { name: 'Désactiver pour ce bien' }));
+    await waitFor(() => expect(screen.queryByRole('region', { name: TITLE })).toBeNull());
+    expect(sent).toEqual([{ method: 'DELETE' }]);
   });
 
   it('says so when the read fails', async () => {
@@ -95,6 +125,17 @@ describe('DVF section', () => {
     await user.click(await screen.findByRole('radio', { name: 'Maison' }));
     expect(await screen.findByRole('alert')).toBeInTheDocument();
     expect(screen.getByRole('radio', { name: 'Appartement' })).toBeEnabled();
+  });
+
+  it('drops a refused opt-in when switched off before any opt-in', async () => {
+    serve(view(), true, 'put');
+    const { user } = await renderApp(PAGE);
+    const toggle = await screen.findByRole('switch', { name: 'Suggérer une estimation' });
+    await user.click(toggle);
+    await user.click(await screen.findByRole('radio', { name: 'Maison' }));
+    expect(await screen.findByRole('alert')).toBeInTheDocument();
+    await user.click(toggle);
+    expect(screen.queryByRole('alert')).toBeNull();
   });
 
   it('sends nothing when switched on then off without a choice', async () => {

@@ -3,19 +3,20 @@ import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useApi } from '@/api/ApiProvider';
 import { present, toProblem } from '@/api/errors';
-import { PROPERTY_DVF, type PropertyDetail } from '@/api/properties';
+import { invalidateProperties, PROPERTY_DVF, type PropertyDetail } from '@/api/properties';
 import { InfoTip } from '@/components/InfoTip';
 import { Segmented } from '@/components/form/Segmented';
 import { Section } from '@/components/page/Section';
 import { SwitchField } from '@/components/page/SwitchField';
 import { ProblemMessage } from '@/components/ProblemMessage';
+import { Button } from '@/components/ui/button';
 import '@/locales/properties';
 
 const REASONS = { no_address: 'property_dvf.no_address', not_found: 'property_dvf.not_found', pending: 'property_dvf.pending' } as const;
 
 /**
  * 3D1 DVF: opt a property into suggestions from the neighbouring sales. Absent when the server says the feature is off or the
- * property cannot use it. The switch only reveals the dwelling choice; the choice is what opts in (the server needs it).
+ * property cannot use it, except to let an opted-in property opt out while the administrator has it off. The switch only reveals the dwelling choice; the choice is what opts in (the server needs it).
  */
 export function DvfSection({ property }: { property: PropertyDetail }) {
   const { t } = useTranslation();
@@ -24,14 +25,27 @@ export function DvfSection({ property }: { property: PropertyDetail }) {
   const [asking, setAsking] = useState(false);
   const path = { params: { path: { id: property.id } } };
   const query = $api.useQuery('get', PROPERTY_DVF, path);
-  const refresh = () => queryClient.invalidateQueries({ queryKey: ['get', PROPERTY_DVF] });
+  // The opt-in writes the property's row: its version moves, so the settings form must read it again (409 otherwise).
+  const refresh = () => invalidateProperties(queryClient);
   const optIn = $api.useMutation('put', PROPERTY_DVF, { onSuccess: () => { setAsking(false); return refresh(); } });
   const optOut = $api.useMutation('delete', PROPERTY_DVF, { onSuccess: () => { setAsking(false); return refresh(); } });
 
   const view = query.data;
   // A failed read says so: silence would pass for « feature off ».
   if (query.error) return <ProblemMessage problem={present(toProblem(query.error))} />;
-  if (!view?.available || !view.eligible) return null;
+  if (!view) return null;
+  if (!view.available) {
+    // The server allows an opt-out with the switch off: nothing is sent.
+    if (!view.optedIn || !property.canWrite) return null;
+    return (
+      <Section title={t('property_dvf.title')}>
+        <p className="text-sm text-muted-foreground">{t('property_dvf.admin_off')}</p>
+        <Button variant="outline" disabled={optOut.isPending} onClick={() => { optOut.mutate(path); }}>{t('property_dvf.opt_out')}</Button>
+        {optOut.error ? <ProblemMessage problem={present(toProblem(optOut.error))} /> : null}
+      </Section>
+    );
+  }
+  if (!view.eligible) return null;
 
   const on = view.optedIn || asking;
   const pending = optIn.isPending || optOut.isPending;
@@ -49,7 +63,7 @@ export function DvfSection({ property }: { property: PropertyDetail }) {
             onCheckedChange={(next) => {
               if (pending) return;
               if (next) setAsking(true);
-              else if (view.optedIn) { optIn.reset(); optOut.mutate(path); } else setAsking(false);
+              else if (view.optedIn) { optIn.reset(); optOut.mutate(path); } else { optIn.reset(); setAsking(false); }
             }} />
           {on ? (
             <Segmented aria-label={t('property_dvf.dwelling')} value={view.dwelling ?? ''} disabled={pending}
@@ -57,6 +71,11 @@ export function DvfSection({ property }: { property: PropertyDetail }) {
               options={[{ value: 'flat', label: t('property_dvf.flat') }, { value: 'house', label: t('property_dvf.house') }]} />
           ) : null}
           {view.optedIn && sentence ? <p className="text-sm text-muted-foreground">{sentence}</p> : null}
+          {view.optedIn && view.reason === 'pending' ? (
+            <Button variant="outline" disabled={pending} onClick={() => { optOut.reset(); optIn.mutate({ ...path, body: { dwelling: view.dwelling } }); }}>
+              {t('property_dvf.retry')}
+            </Button>
+          ) : null}
           {error ? <ProblemMessage problem={present(toProblem(error))} /> : null}
         </div>
       )}

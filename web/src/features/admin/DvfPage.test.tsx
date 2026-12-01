@@ -15,7 +15,8 @@ describe('Administration › DVF', () => {
 
     expect(await screen.findByRole('switch', { name: 'Estimer les biens avec les ventes publiques' })).not.toBeChecked();
     expect(screen.getByRole('heading', { level: 1, name: 'Ventes publiques (DVF)' })).toBeInTheDocument();
-    expect(screen.getByText(/son adresse postale est envoyée une fois à la Géoplateforme de l’IGN/)).toBeInTheDocument();
+    expect(screen.getByText(/son adresse postale est envoyée une fois par adresse à la Géoplateforme de l’IGN/)).toBeInTheDocument();
+    expect(screen.getByText(/les biens inscrits sont seulement situés ; les estimations arriveront ensuite/)).toBeInTheDocument();
     await expectNoAxeViolations(container);
   });
 
