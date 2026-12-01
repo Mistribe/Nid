@@ -37,6 +37,7 @@ export const PROPERTIES_RENTAL = '/api/v1/realestate/properties/overview/rental'
 export const PROPERTIES_COSTS = '/api/v1/realestate/properties/overview/costs' as const;
 export const PROPERTIES_VALUATION = '/api/v1/realestate/properties/overview/valuation' as const;
 export const PROPERTY_DVF = '/api/v1/realestate/properties/{id}/dvf' as const;
+export const PROPERTY_DVF_SUGGESTION = '/api/v1/realestate/properties/{id}/dvf/suggestion' as const;
 export const VALUATIONS = '/api/v1/realestate/properties/{id}/valuations' as const;
 export const VALUATION = '/api/v1/realestate/properties/{id}/valuations/{valuationId}' as const;
 export const FLOWS = '/api/v1/realestate/properties/{id}/flows' as const;

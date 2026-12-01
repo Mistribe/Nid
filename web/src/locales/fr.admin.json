@@ -241,7 +241,7 @@
       "enabled": "Estimer les biens avec les ventes publiques",
       "saved": "Enregistré",
       "hint": "Quand un bien l’active, son adresse postale est envoyée une fois par adresse à la Géoplateforme de l’IGN pour le situer. Les fichiers DVF sont téléchargés ; rien d’autre n’est envoyé.",
-      "preview": "Aperçu : pour l’instant, les biens inscrits sont situés et les ventes voisines téléchargées ; les estimations arriveront ensuite.",
+      "preview": "Aperçu : « Recalculer » sur un bien propose une estimation dans À valider ; sa mise à jour après chaque publication arrivera ensuite.",
       "sync": "Mettre à jour maintenant",
       "sync_confirm": "Un téléchargement des ventes publiques va démarrer maintenant. Il peut durer plusieurs minutes.",
       "sync_requested": "Mise à jour demandée : elle apparaîtra dans l’onglet Journal.",

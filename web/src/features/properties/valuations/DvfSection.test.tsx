@@ -4,6 +4,7 @@ import { beforeAll, describe, expect, it } from 'vitest';
 import type { components } from '@/api/schema';
 import { renderApp } from '@/test/renderApp';
 import { server } from '@/test/server';
+import { toasts } from '@/test/toasts';
 import { PROPERTY, propertyDetail } from '../testData';
 
 type View = components['schemas']['PropertyDvfView'];
@@ -15,11 +16,22 @@ const TITLE = 'Estimation à partir des ventes voisines';
 const PROBLEM = { status: 503, code: 'core.unavailable', detail: 'Down.' };
 let propertyReads = 0;
 
-function serve(initial: View, canWrite = true, fail: 'get' | 'put' | null = null) {
+const PENDING_ID = '5b0c6d1e-0000-4000-8000-000000000001';
+const suggestion = { id: PENDING_ID, kind: 'realestate.suggest_valuation', status: 'pending', targetItemId: PROPERTY, payload: {}, warnings: [], createdVia: 'system' };
+
+function serve(initial: View, canWrite = true, fail: 'get' | 'put' | null = null, suggest: { created?: boolean; refusal?: { code: string; detail: string } } = {}, pendingProposal = false) {
   let current = initial;
+  let waiting = pendingProposal;
   const sent: { method: string; body?: unknown }[] = [];
   propertyReads = 0;
   server.use(
+    http.get('*/api/v1/core/proposals', () => HttpResponse.json({ items: waiting ? [suggestion] : [], total: waiting ? 1 : 0, page: 1 })),
+    http.post('*/api/v1/realestate/properties/:id/dvf/suggestion', () => {
+      sent.push({ method: 'POST' });
+      if (suggest.refusal) return HttpResponse.json({ status: 422, ...suggest.refusal }, { status: 422 });
+      waiting = true;
+      return HttpResponse.json({ created: suggest.created ?? true });
+    }),
     http.get('*/api/v1/realestate/properties/:id', () => { propertyReads += 1; return HttpResponse.json(propertyDetail({ canWrite })); }),
     http.get('*/api/v1/realestate/properties/:id/dvf', () => fail === 'get' ? HttpResponse.json(PROBLEM, { status: 503 }) : HttpResponse.json(current)),
     http.put('*/api/v1/realestate/properties/:id/dvf', async ({ request }) => {
@@ -152,5 +164,51 @@ describe('DVF section', () => {
     serve(view({ optedIn: true, dwelling: 'flat', reason: 'not_found' }), false);
     await renderApp(PAGE);
     expect(await screen.findByText('Activée')).toBeInTheDocument();
+  });
+
+  const ready = view({ optedIn: true, dwelling: 'flat', location: located });
+
+  it('Recalculer_posts_and_announces_the_suggestion', async () => {
+    const sent = serve(ready);
+    const { user } = await renderApp(PAGE);
+    await user.click(await screen.findByRole('button', { name: 'Recalculer' }));
+    await waitFor(() => expect(toasts()).toHaveTextContent('Suggestion envoyée dans À valider.'));
+    expect(sent).toEqual([{ method: 'POST' }]);
+    expect(await screen.findByText('Suggestion en attente dans À valider')).toBeInTheDocument();
+  });
+
+  it('Says_when_it_was_already_pending', async () => {
+    serve(ready, true, null, { created: false });
+    const { user } = await renderApp(PAGE);
+    await user.click(await screen.findByRole('button', { name: 'Recalculer' }));
+    await waitFor(() => expect(toasts()).toHaveTextContent('Cette suggestion attend déjà dans À valider.'));
+  });
+
+  it('Too_few_names_the_surface_to_check', async () => {
+    serve(ready, true, null, { refusal: { code: 'realestate.dvf_too_few_sales', detail: 'Server text.' } });
+    const { user } = await renderApp(PAGE);
+    await user.click(await screen.findByRole('button', { name: 'Recalculer' }));
+    expect(await screen.findByText('Trop peu de ventes comparables : même type de bien, surface à 30 % près, à moins de 5 km. Vérifiez la surface du bien dans Réglages.')).toBeInTheDocument();
+  });
+
+  it('Shows_the_pending_suggestion_with_its_link', async () => {
+    serve(ready, true, null, {}, true);
+    await renderApp(PAGE);
+    expect(await screen.findByText('Suggestion en attente dans À valider')).toBeInTheDocument();
+    expect(screen.getByRole('link', { name: 'Voir' })).toHaveAttribute('href', `/proposals/${PENDING_ID}`);
+  });
+
+  it('No_recalculate_until_located', async () => {
+    serve(view({ optedIn: true, dwelling: 'flat', reason: 'pending' }));
+    await renderApp(PAGE);
+    await screen.findByText('Localisation en attente.');
+    expect(screen.queryByRole('button', { name: 'Recalculer' })).toBeNull();
+  });
+
+  it('A_reader_sees_no_recalculate_but_the_pending_line', async () => {
+    serve(ready, false, null, {}, true);
+    await renderApp(PAGE);
+    expect(await screen.findByText('Suggestion en attente dans À valider')).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Recalculer' })).toBeNull();
   });
 });

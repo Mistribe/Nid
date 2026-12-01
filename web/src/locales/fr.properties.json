@@ -15,6 +15,13 @@
     "not_found": "Adresse introuvable : précisez-la dans Réglages",
     "pending": "Localisation en attente.",
     "retry": "Réessayer",
+    "recalculate": "Recalculer",
+    "recalculate_tip": "Calcule une estimation à partir des ventes voisines et la propose dans À valider.",
+    "recalculate_tip_label": "Recalculer",
+    "suggested": "Suggestion envoyée dans À valider.",
+    "already_pending": "Cette suggestion attend déjà dans À valider.",
+    "waiting": "Suggestion en attente dans À valider",
+    "see": "Voir",
     "admin_off": "Les ventes publiques sont désactivées par l’administrateur.",
     "opt_out": "Désactiver pour ce bien",
     "refusal": {
@@ -26,7 +33,7 @@
       "not_located": "Le bien n’est pas encore situé : vérifiez son adresse dans Réglages.",
       "not_covered": "Les ventes publiques ne couvrent pas la commune de ce bien.",
       "no_sales": "Aucune vente n’est chargée pour le département de ce bien : l’administrateur peut les charger.",
-      "too_few_sales": "Pas assez de ventes comparables près du bien : vérifiez sa surface et son type (appartement ou maison) dans Réglages."
+      "too_few_sales": "Trop peu de ventes comparables : même type de bien, surface à 30 % près, à moins de 5 km. Vérifiez la surface du bien dans Réglages."
     }
   },
   "property_valuations": {

@@ -1,16 +1,20 @@
 import { useQueryClient } from '@tanstack/react-query';
+import { Link } from '@tanstack/react-router';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useApi } from '@/api/ApiProvider';
 import { present, toProblem } from '@/api/errors';
-import { invalidateProperties, PROPERTY_DVF, type PropertyDetail } from '@/api/properties';
+import { invalidateProposals, usePendingOn } from '@/api/proposals';
+import { invalidateProperties, PROPERTY_DVF, PROPERTY_DVF_SUGGESTION, type PropertyDetail } from '@/api/properties';
 import { InfoTip } from '@/components/InfoTip';
 import { Segmented } from '@/components/form/Segmented';
 import { Section } from '@/components/page/Section';
 import { SwitchField } from '@/components/page/SwitchField';
 import { ProblemMessage } from '@/components/ProblemMessage';
 import { Button } from '@/components/ui/button';
+import { toast } from 'sonner';
 import '@/locales/properties';
+import { dvfRefusal } from './dvfReasons';
 
 const REASONS = { no_address: 'property_dvf.no_address', not_found: 'property_dvf.not_found', pending: 'property_dvf.pending' } as const;
 
@@ -29,6 +33,14 @@ export function DvfSection({ property }: { property: PropertyDetail }) {
   const refresh = () => invalidateProperties(queryClient);
   const optIn = $api.useMutation('put', PROPERTY_DVF, { onSuccess: () => { setAsking(false); return refresh(); } });
   const optOut = $api.useMutation('delete', PROPERTY_DVF, { onSuccess: () => { setAsking(false); return refresh(); } });
+
+  const waiting = usePendingOn(property.id)?.find((p) => p.kind === 'realestate.suggest_valuation');
+  const recalculate = $api.useMutation('post', PROPERTY_DVF_SUGGESTION, {
+    onSuccess: (done) => {
+      toast.success(t(done.created ? 'property_dvf.suggested' : 'property_dvf.already_pending'));
+      return invalidateProposals(queryClient);
+    },
+  });
 
   const view = query.data;
   // A failed read says so: silence would pass for « feature off ».
@@ -52,9 +64,17 @@ export function DvfSection({ property }: { property: PropertyDetail }) {
   const sentence = view.reason ? (view.reason in REASONS ? t(REASONS[view.reason as keyof typeof REASONS]) : null)
     : view.location ? t('property_dvf.located', { label: view.location.label }) : null;
   const error = optIn.error ?? optOut.error;
+  const refused = recalculate.error ? toProblem(recalculate.error) : null;
+  const refusal = dvfRefusal(t, refused?.code ?? undefined);
 
   return (
     <Section title={t('property_dvf.title')} tip={<InfoTip label={t('property_dvf.tip_label')}>{t('property_dvf.tip')}</InfoTip>}>
+      {waiting ? (
+        <p className="flex flex-wrap items-center gap-2 text-sm">
+          <span>{t('property_dvf.waiting')}</span>
+          <Link to="/proposals/$id" params={{ id: waiting.id }} className="underline">{t('property_dvf.see')}</Link>
+        </p>
+      ) : null}
       {!property.canWrite ? (
         <p className="text-sm">{view.optedIn ? (view.location && !view.reason ? t('property_dvf.on_located', { label: view.location.label }) : t('property_dvf.on')) : t('property_dvf.off')}</p>
       ) : (
@@ -76,6 +96,14 @@ export function DvfSection({ property }: { property: PropertyDetail }) {
               {t('property_dvf.retry')}
             </Button>
           ) : null}
+          {view.optedIn && view.location && !view.reason ? (
+            <div className="flex items-center gap-2">
+              <Button variant="outline" disabled={recalculate.isPending} onClick={() => { recalculate.mutate(path); }}>{t('property_dvf.recalculate')}</Button>
+              <InfoTip label={t('property_dvf.recalculate_tip_label')}>{t('property_dvf.recalculate_tip')}</InfoTip>
+            </div>
+          ) : null}
+          {refusal ? <p role="alert" className="text-sm text-destructive">{refusal}</p>
+            : refused ? <ProblemMessage problem={present(refused)} /> : null}
           {error ? <ProblemMessage problem={present(toProblem(error))} /> : null}
         </div>
       )}
