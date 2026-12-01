@@ -88,6 +88,15 @@ describe('Administration › DVF', () => {
     expect(row).toHaveTextContent('6');
   });
 
+  it('leaves the separator out of a département without a sale date', async () => {
+    serve();
+    server.use(http.get('*/api/v1/realestate/dvf/departements', () => HttpResponse.json({ items: [{ code: '01', years: [2025], sales: 0, newestSale: null }] })));
+    await renderApp('/admin/dvf', { capabilities: adminCapabilities });
+
+    expect(await screen.findByText('0', { selector: 'p' })).toBeInTheDocument();
+    expect(screen.queryByText(/0 ·/)).not.toBeInTheDocument();
+  });
+
   it('shows the journal on its tab', async () => {
     serve();
     const { user } = await renderApp('/admin/dvf', { capabilities: adminCapabilities });

@@ -101,7 +101,7 @@ function DvfDepartements() {
           mobile={(d) => (
             <>
               <p className="font-medium">{d.code} · {d.years.join(', ')}</p>
-              <p className="text-sm text-muted-foreground">{d.sales} · {(d.newestSale ? formatLocalDate(d.newestSale) : null)}</p>
+              <p className="text-sm text-muted-foreground">{d.sales}{d.newestSale ? ` · ${formatLocalDate(d.newestSale)}` : null}</p>
             </>
           )} />
       ) : null}
