@@ -454,7 +454,10 @@ ans d'historique dépose des centaines de propositions ; ou deux charges égales
 ensuite seule une règle relie, et seulement quand elle désigne une cible unique avec une charge dans la tolérance, de sa date ou
 du jour où la banque la prélève d'habitude (la médiane des derniers liens de cette charge, sur le même compte) ; de
 plusieurs, d'abord celles que d'autres opérations n'ont pas déjà payées, puis celle du même montant. Une
-opération qui a une règle applicable n'est jamais proposée vers une autre cible. Deux charges égales ne font aucun candidat.
+charge que d'autres opérations ont déjà payée n'est reprise qu'à son montant exact. Une
+opération qui a une règle applicable n'est jamais proposée vers une autre cible, sauf derrière un intermédiaire de paiement
+(« PAYPAL EUROPE », sans nom de marchand) : sa règle ne relie qu'au montant exact, et l'opération qu'elle laisse est proposée vers la
+seule charge de son montant, si elle existe. Deux charges égales ne font aucun candidat.
 Une devise sans taux ne relie jamais automatiquement. Rien ne demande un humain pour une opération de plus de 45 jours ; au plus
 une proposition de liaison par élément et par passage ; un groupe récurrent n'est proposé qu'une fois pour toutes. Les opérations de
 5B sont marquées rapprochées par la migration : le déploiement ne relit pas l'historique. Un import `nid.data` ne propose rien.

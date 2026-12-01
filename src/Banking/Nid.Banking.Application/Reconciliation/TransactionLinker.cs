@@ -104,9 +104,10 @@ public sealed class TransactionLinker(
     /// <summary>
     /// #851: the charge a rule links a line to: the nearest of the charge it was made from (<see cref="Unpaid"/>, one of the line's
     /// amount first). A rule made before rules kept it takes the item's plain charge (a loan's instalment), or its only one; between two
-    /// others it does not guess. #863, #836: nor does it take a charge of another amount when the label paid several (<see cref="ChargeMatch.SeveralAmounts"/>: a payment intermediary, the tax
-    /// office), unless the label's lines near that charge pay it in parts (<see cref="ChargeMatch.PaidInParts"/>). A label of one line a
-    /// period keeps a price change or a varying bill linked.
+    /// others it does not guess. Nor does it take a charge of another amount when other lines already pay it, when the label is a payment
+    /// intermediary's (#885, <see cref="TransactionLabel.IsIntermediary"/>) or when the label paid several (#863, #836,
+    /// <see cref="ChargeMatch.SeveralAmounts"/>: the tax office), unless the label's lines near that charge pay it in parts
+    /// (<see cref="ChargeMatch.PaidInParts"/>). A label of one line a period keeps a price change or a varying bill linked.
     /// </summary>
     private async Task<ExpectedCharge?> RuleChargeAsync(BankTransaction line, BankRule rule, CancellationToken ct)
     {
@@ -117,7 +118,7 @@ public sealed class TransactionLinker(
         near = Unpaid(near.Where(c => ChargeFamily.Of(c.Key) == family).ToList(), paid);
         if (await AgreeingAsync(line, near, ct) is { } agreeing)
             return agreeing;
-        if (near.FirstOrDefault() is not { } charge)
+        if (TransactionLabel.IsIntermediary(line.NormalizedLabel) || near.FirstOrDefault() is not { } charge || Paid(charge, paid))
             return null;
         // The account's lines of the label in the last year, of the line's direction.
         var label = (await transactions.ListAsync([line.Account], line.BookedOn.PlusYears(-1), null, 0, int.MaxValue, ct))
