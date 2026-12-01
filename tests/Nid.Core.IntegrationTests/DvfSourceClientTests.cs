@@ -18,10 +18,12 @@ public class DvfSourceClientTests
     private sealed class StubHandler(Func<HttpResponseMessage> respond) : HttpMessageHandler
     {
         public List<Uri> Requested { get; } = [];
+        public string? UserAgent { get; private set; }
 
         protected override Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken cancellationToken)
         {
             Requested.Add(request.RequestUri!);
+            UserAgent = request.Headers.UserAgent.ToString();
             return Task.FromResult(respond());
         }
     }
@@ -29,16 +31,21 @@ public class DvfSourceClientTests
     private static StubHandler Serving(HttpStatusCode status, byte[]? body = null)
         => new(() => new HttpResponseMessage(status) { Content = new ByteArrayContent(body ?? []) });
 
-    private static IOptionsMonitor<MyelinOptions> NidOptions()
-        => new ServiceCollection().AddMyelin(NidOutbound.Apply).BuildServiceProvider().GetRequiredService<IOptionsMonitor<MyelinOptions>>();
+    /// <summary>Nid's outbound options as the host registers them; <paramref name="operator"/> plays Program's <c>Outbound</c> section.</summary>
+    private static IOptionsMonitor<MyelinOptions> Outbound(Action<MyelinOptions>? @operator = null)
+    {
+        var services = new ServiceCollection().AddMyelin(NidOutbound.Apply);
+        if (@operator is not null) services.PostConfigure(@operator);
+        return services.BuildServiceProvider().GetRequiredService<IOptionsMonitor<MyelinOptions>>();
+    }
 
-    private static DvfSourceClient Client(HttpMessageHandler metadata, HttpMessageHandler download, long maxFileBytes = 512L * 1024 * 1024)
+    private static DvfSourceClient Client(HttpMessageHandler metadata, HttpMessageHandler download, long maxFileBytes = 512L * 1024 * 1024,
+        IOptionsMonitor<MyelinOptions>? outbound = null)
         => new(new SafeHttpClient(new HttpMessageInvoker(metadata), NidOutbound.Options(), NullLogger<SafeHttpClient>.Instance),
-            DvfSourceClient.Download(NidOptions(), download, TimeSpan.FromMinutes(1)),
-            new DvfOptions { MaxFileBytes = maxFileBytes });
+            new HttpClient(download), outbound ?? Outbound(), new DvfOptions { MaxFileBytes = maxFileBytes });
 
-    private static DvfSourceClient Downloading(HttpMessageHandler download, long maxFileBytes = 512L * 1024 * 1024)
-        => Client(Serving(HttpStatusCode.NotFound), download, maxFileBytes);
+    private static DvfSourceClient Downloading(HttpMessageHandler download, long maxFileBytes = 512L * 1024 * 1024, IOptionsMonitor<MyelinOptions>? outbound = null)
+        => Client(Serving(HttpStatusCode.NotFound), download, maxFileBytes, outbound);
 
     private static DvfYearFile File(Uri? url = null, long? size = 1000) => new(2025, url ?? FileUrl, Instant.FromUtc(2026, 10, 1, 10, 0), size);
 
@@ -88,6 +95,7 @@ public class DvfSourceClientTests
             Assert.Equal(bytes, copy.ToArray());
         }
         Assert.Equal(FileUrl, Assert.Single(download.Requested));
+        Assert.Equal(NidOutbound.UserAgent, download.UserAgent);
     }
 
     [Fact]
@@ -99,6 +107,31 @@ public class DvfSourceClientTests
 
         Assert.Equal(DvfCodes.SourceRefused, FailureCode(result));
         Assert.Empty(download.Requested);
+    }
+
+    [Fact]
+    public async Task A_non_https_url_is_refused()
+    {
+        var download = Serving(HttpStatusCode.OK);
+
+        foreach (var url in new[] { "http://static.data.gouv.fr/dvf-exemple/full-2025.csv.gz", "https://user:secret@static.data.gouv.fr/dvf-exemple/full-2025.csv.gz" })
+            Assert.Equal(DvfCodes.SourceRefused, FailureCode(await Downloading(download).OpenAsync(File(new Uri(url)), Ct)));
+        Assert.Empty(download.Requested);
+    }
+
+    [Fact]
+    public async Task An_operator_allow_list_override_is_honoured()
+    {
+        var download = Serving(HttpStatusCode.OK);
+        var outbound = Outbound(o => o.AllowedHosts = ["*.mirror.example"]);
+
+        var refused = await Downloading(download, outbound: outbound).OpenAsync(File(), Ct);
+        var allowed = await Downloading(download, outbound: outbound).OpenAsync(File(new Uri("https://dvf.mirror.example/full-2025.csv.gz")), Ct);
+
+        Assert.Equal(DvfCodes.SourceRefused, FailureCode(refused)); // static.data.gouv.fr is no longer on the list
+        Assert.True(allowed.TryGetValue(out var stream));
+        await stream!.DisposeAsync();
+        Assert.Equal("dvf.mirror.example", Assert.Single(download.Requested).Host);
     }
 
     [Fact]

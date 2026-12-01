@@ -1,4 +1,3 @@
-using System.Reflection;
 using System.Text.Json;
 using Microsoft.Extensions.Options;
 using Nid.RealEstate.Application;
@@ -12,26 +11,13 @@ namespace Nid.RealEstate.Infrastructure.Dvf;
 
 /// <summary>
 /// The metadata through <see cref="SafeHttpClient"/> (it reads whole bodies), each yearly file streamed through
-/// <paramref name="download"/>, built by <see cref="Download"/>. Messages name the host and the status only.
+/// <paramref name="download"/>: an <see cref="HttpClient"/> over <c>MyelinHandler.Create(null)</c> outside tests (public
+/// addresses only, DNS-rebinding safe, no proxy, no redirect followed), each URL first checked against the current
+/// <paramref name="outbound"/> options. Messages name the host and the status only.
 /// </summary>
-public sealed class DvfSourceClient(SafeHttpClient metadata, HttpClient download, DvfOptions options) : IDvfSource
+public sealed class DvfSourceClient(SafeHttpClient metadata, HttpClient download, IOptionsMonitor<MyelinOptions> outbound, DvfOptions options) : IDvfSource
 {
     public const int MaxMetadataBytes = 1024 * 1024;
-
-    /// <summary>
-    /// The download client: Myelin's policy handler (HTTPS, no credentials, the allow-list of the default
-    /// <see cref="MyelinOptions"/>, the user agent) over <paramref name="inner"/>, which is <c>MyelinHandler.Create(null)</c>
-    /// outside tests: public addresses only, DNS-rebinding safe, no proxy, no redirect followed.
-    /// </summary>
-    public static HttpClient Download(IOptionsMonitor<MyelinOptions> outbound, HttpMessageHandler inner, TimeSpan timeout)
-    {
-        // ponytail: MyelinPolicyHandler is internal in Myelin 1.2.0; build it with `new` once Myelin makes it public.
-        var type = typeof(MyelinHandler).Assembly.GetType("UnambitiousFx.Myelin.MyelinPolicyHandler", throwOnError: true)!;
-        var policy = (DelegatingHandler)Activator.CreateInstance(type, BindingFlags.Instance | BindingFlags.Public | BindingFlags.NonPublic,
-            null, [outbound, Options.DefaultName], null)!;
-        policy.InnerHandler = inner;
-        return new HttpClient(policy) { Timeout = timeout };
-    }
 
     public async Task<Result<IReadOnlyList<DvfYearFile>>> YearFilesAsync(CancellationToken ct)
     {
@@ -71,10 +57,15 @@ public sealed class DvfSourceClient(SafeHttpClient metadata, HttpClient download
         var host = file.Url.Host;
         if (file.Size > options.MaxFileBytes)
             return Fail<Stream>(DvfCodes.SourceMalformed, $"{host} announces {file.Size} bytes, over {options.MaxFileBytes}.");
+        var settings = outbound.CurrentValue;
+        if (RefusalOf(file.Url, settings) is { } reason)
+            return Fail<Stream>(DvfCodes.SourceRefused, $"{host} was refused ({reason}).");
         HttpResponseMessage? response = null;
         try
         {
             using var request = new HttpRequestMessage(HttpMethod.Get, file.Url);
+            if (!string.IsNullOrEmpty(settings.UserAgent))
+                request.Headers.TryAddWithoutValidation("User-Agent", settings.UserAgent);
             response = await download.SendAsync(request, HttpCompletionOption.ResponseHeadersRead, ct);
             var status = (int)response.StatusCode;
             if (status is >= 300 and <= 399)
@@ -87,10 +78,6 @@ public sealed class DvfSourceClient(SafeHttpClient metadata, HttpClient download
             var body = new Body(await response.Content.ReadAsStreamAsync(ct), response, options.MaxFileBytes);
             response = null; // the stream owns it now
             return Result.Success<Stream>(body);
-        }
-        catch (OutboundRefusedException refused)
-        {
-            return Fail<Stream>(DvfCodes.SourceRefused, refused.Message);
         }
         catch (HttpRequestException e) when (e.InnerException is OutboundRefusedException refused)
         {
@@ -105,6 +92,20 @@ public sealed class DvfSourceClient(SafeHttpClient metadata, HttpClient download
         {
             response?.Dispose();
         }
+    }
+
+    /// <summary>Myelin's URL checks, its reasons: HTTPS, no credentials, the allow-list (empty allows all; <c>*.x</c> matches x's subdomains).</summary>
+    // ponytail: Myelin 1.2 keeps MyelinPolicyHandler internal; swap this check for it once Myelin exposes it (UnambitiousFx/Myelin issue to come).
+    private static string? RefusalOf(Uri url, MyelinOptions settings)
+    {
+        if (!url.IsAbsoluteUri || url.Scheme != Uri.UriSchemeHttps) return RefusalReasons.NotHttps;
+        if (!string.IsNullOrEmpty(url.UserInfo)) return RefusalReasons.UserInfo;
+        var host = url.IdnHost;
+        return settings.AllowedHosts.Length == 0 || settings.AllowedHosts.Any(allowed => allowed.StartsWith("*.", StringComparison.Ordinal)
+            ? host.EndsWith(allowed[1..], StringComparison.OrdinalIgnoreCase)
+            : string.Equals(host, allowed, StringComparison.OrdinalIgnoreCase))
+            ? null
+            : RefusalReasons.HostNotAllowed;
     }
 
     private static Result<T> Fail<T>(string code, string message) where T : notnull => Result.Failure<T>(new Failure(code, message, null));
