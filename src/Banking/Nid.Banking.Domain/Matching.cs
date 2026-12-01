@@ -61,6 +61,16 @@ public static class ChargeMatch
             && Math.Round(Math.Abs(near.Sum(l => l.Amount)), 2) == Math.Round(charge.Amount, 2);
     }
 
+    /// <summary>
+    /// Whether <paramref name="linked"/>, the lines linked to the charge, already pay it in full. In another currency one line does.
+    /// </summary>
+    public static bool Paid(Due charge, IEnumerable<Line> linked)
+    {
+        var own = linked.Where(l => l.Amount > 0 == charge.Credit).ToList();
+        return own.Count > 0 && (own.Any(l => !string.Equals(l.Currency, charge.Currency, StringComparison.Ordinal))
+            || Math.Round(Math.Abs(own.Sum(l => l.Amount)), 2) >= Math.Round(charge.Amount, 2));
+    }
+
     /// <summary>The single near charge that agrees, or null (none, or two or more).</summary>
     public static int? SingleCandidate(Line line, IReadOnlyList<Due> charges, Func<Due, decimal?> converted)
     {

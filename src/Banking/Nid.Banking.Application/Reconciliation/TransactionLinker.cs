@@ -81,8 +81,8 @@ public sealed class TransactionLinker(
 
     /// <summary>
     /// The charge a line of <paramref name="item"/> pays, as <paramref name="person"/> may write it: the one of <paramref name="key"/>, else
-    /// the nearest within tolerance, else (a debit only) the nearest of the line's amount within <see cref="NearestDays"/> that no other line
-    /// pays, when the item has one kind of charge; null when none.
+    /// the nearest within tolerance (one of the line's amount first), else (a debit only) the nearest of the line's amount within
+    /// <see cref="NearestDays"/>, when the item has one kind of charge; null when none. Without a key, never one other lines already pay.
     /// </summary>
     public async Task<ExpectedCharge?> ChargeAsync(BankTransaction line, ItemId item, string? key, PersonId person, CancellationToken ct)
     {
@@ -90,23 +90,20 @@ public sealed class TransactionLinker(
         if (key is not null)
             return own.FirstOrDefault(c => c.Key == key);
         var linked = await OtherLinksAsync(line, item, ct);
-        if (Near(line, own, linked).FirstOrDefault() is { } near)
-            return near;
+        var near = Near(line, own, linked).Where(c => !Paid(c, linked)).ToList();
+        if ((await AgreeingAsync(line, near, ct) ?? near.FirstOrDefault()) is { } charge)
+            return charge;
         var debits = own.Where(c => !c.Credit).ToList();
         if (line.Amount >= 0 || debits.Select(c => ChargeFamily.Of(c.Key)).Distinct().Count() != 1)
             return null;
-        var taken = linked.Select(x => x.Link.TargetKey).ToHashSet();
-        foreach (var charge in debits.OrderBy(Gap).TakeWhile(c => Gap(c) <= NearestDays))
-            if (!taken.Contains(charge.Key) && await AgreesAsync(line, charge, ct) == true)
-                return charge;
-        return null;
+        return await AgreeingAsync(line, debits.OrderBy(Gap).TakeWhile(c => Gap(c) <= NearestDays).Where(c => !Paid(c, linked)), ct);
 
         int Gap(ExpectedCharge c) => ChargeMatch.Gap(LineOf(line), DueOf(c, 0, DelayOf(line, c, linked)));
     }
 
     /// <summary>
-    /// #851: the charge a rule links a line to: the nearest of the charge it was made from. A rule made before rules kept it takes the
-    /// item's plain charge (a loan's instalment), or its only one; between two others it does not guess. #863, #836: nor does it take a
+    /// #851: the charge a rule links a line to: the nearest of the charge it was made from that other lines do not already pay, one of the
+    /// line's amount first. A rule made before rules kept it takes the item's plain charge (a loan's instalment), or its only one; between two others it does not guess. #863, #836: nor does it take a
     /// charge of another amount when the label paid several (<see cref="ChargeMatch.SeveralAmounts"/>: a payment intermediary, the tax
     /// office), unless the label's lines near that charge pay it in parts (<see cref="ChargeMatch.PaidInParts"/>). A label of one line a
     /// period keeps a price change or a varying bill linked.
@@ -117,9 +114,11 @@ public sealed class TransactionLinker(
         var near = Near(line, await OwnAsync(line, rule.TargetItem, rule.CreatedBy, ct), paid);
         var family = rule.TargetCharge
             ?? (near.Select(c => ChargeFamily.Of(c.Key)).Distinct().ToList() is [var only] ? only : "");
-        var charge = near.FirstOrDefault(c => ChargeFamily.Of(c.Key) == family);
-        if (charge is null || await AgreesAsync(line, charge, ct) == true)
-            return charge;
+        near = near.Where(c => ChargeFamily.Of(c.Key) == family && !Paid(c, paid)).ToList();
+        if (await AgreeingAsync(line, near, ct) is { } agreeing)
+            return agreeing;
+        if (near.FirstOrDefault() is not { } charge)
+            return null;
         // The account's lines of the label in the last year, of the line's direction.
         var label = (await transactions.ListAsync([line.Account], line.BookedOn.PlusYears(-1), null, 0, int.MaxValue, ct))
             .Where(l => l.Amount > 0 == line.Amount > 0 && TransactionLabel.RuleMatches(rule.LabelStem, l.NormalizedLabel)).ToList();
@@ -132,12 +131,24 @@ public sealed class TransactionLinker(
         return ChargeMatch.PaidInParts(parts.Select(LineOf), DueOf(charge, 0, DelayOf(line, charge, paid))) ? charge : null;
     }
 
+    /// <summary>The first whose amount is the line's (<see cref="AgreesAsync"/>); null when none.</summary>
+    private async Task<ExpectedCharge?> AgreeingAsync(BankTransaction line, IEnumerable<ExpectedCharge> among, CancellationToken ct)
+    {
+        foreach (var charge in among)
+            if (await AgreesAsync(line, charge, ct) == true)
+                return charge;
+        return null;
+    }
+
     /// <summary><see cref="ChargeMatch.Agrees"/> at Nid's rate of the line's day.</summary>
     private async Task<bool?> AgreesAsync(BankTransaction line, ExpectedCharge charge, CancellationToken ct)
     {
         var converted = (await charges.ConverterAsync([charge], line.BookedOn, line.BookedOn, ct))(charge, line.BookedOn, line.Currency.Code);
         return ChargeMatch.Agrees(LineOf(line), DueOf(charge, 0), converted);
     }
+
+    private static bool Paid(ExpectedCharge charge, List<(BankLink Link, BankTransaction Line)> linked)
+        => ChargeMatch.Paid(DueOf(charge, 0), linked.Where(x => x.Link.TargetKey == charge.Key).Select(x => LineOf(x.Line)));
 
     private async Task<List<ExpectedCharge>> OwnAsync(BankTransaction line, ItemId item, PersonId person, CancellationToken ct)
         => (await charges.LinkableAsync(person, line.BookedOn.PlusDays(-AskDays), line.BookedOn.PlusDays(AskDays), ct))
