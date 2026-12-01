@@ -906,11 +906,11 @@ proches et `qwen2.5:1.5b`, non. **Essai #811** : un encodeur NLI mDeBERTa-v3 ser
   auteur. Son empreinte de dédoublonnage porte son auteur, et le remplacement par sujet ne se fait qu'entre propositions
   de l'assistant du même auteur ; une proposition d'une autre origine ne remplace jamais une proposition de l'assistant.
   Une fois décidée, elle suit les règles de son élément.
-- **Livré (#499)** : `AssistantCatalogue` autorise 27 outils, chacun avec ses classes de données (`figures`, et
-  `bank_labels` pour les lignes bancaires et les deux propositions qui en partent : `propose_bank_link`,
-  `propose_bank_categories`) ; `list_proposals` porte aussi `documents` et `local_only` (#624) : ses propositions recopient
+- **Livré (#499)** : `AssistantCatalogue` autorise 31 outils, chacun avec ses classes de données (`figures`, et
+  `bank_labels` pour les lignes bancaires et les propositions qui en partent : `propose_bank_link`,
+  `propose_bank_categories`, `propose_set_bank_note` (#892)) ; `list_proposals` porte aussi `documents` et `local_only` (#624) : ses propositions recopient
   des libellés de lignes et le texte de documents, bulletins compris ; tous les autres sont écartés, dont les outils de documents, les `propose_*` copiés d'un
-  document, les simulations et tous les outils d'écriture directe (`RouteActions`). Les schémas offerts au modèle n'ont ni
+  document, les simulations et tous les outils d'écriture directe (`RouteActions`), sauf la note d'une ligne bancaire (#892). Les schémas offerts au modèle n'ont ni
   `apply` ni `documentId`, retirés aussi des arguments reçus. L'appel passe par l'outil MCP lui-même, dans une portée à
   lui, sous `Actor.Assistant` de la personne : il ne lit que ce qu'elle lit. Il est audité `mcp_tool_called` avec
   `via: assistant`, le nom de l'outil et les identifiants des arguments. Une réponse plus longue que la borne donnée par

@@ -29,9 +29,9 @@ public static class AssistantCatalogue
         ["get_goals"] = Figures, ["get_goal"] = Figures,
         ["list_subscriptions"] = Figures, ["get_subscription"] = Figures,
         ["list_persons"] = Figures, ["list_expected_charges"] = Figures,
-        // The bank lines and the two proposals made from them: their previews show the lines' labels.
+        // The bank lines and the proposals made from them: their previews show the lines' labels; a note (#892) is the household's own text on a line.
         ["list_bank_transactions"] = BankLines, ["list_uncategorised_bank_transactions"] = BankLines,
-        ["propose_bank_link"] = BankLines, ["propose_bank_categories"] = BankLines,
+        ["propose_bank_link"] = BankLines, ["propose_bank_categories"] = BankLines, ["propose_set_bank_note"] = BankLines,
         ["list_proposals"] = Proposals,
     };
 
@@ -62,8 +62,8 @@ public static class AssistantCatalogue
         "get_nanny", "get_envelope_holdings", "get_holding_performance", "list_holding_movements", "list_holding_snapshots",
         "get_routine", "get_property_routine", "get_rent_arrears", "get_rent_revisions", "get_loan_schedule", "get_passive_income",
         "get_inflation", "get_tax_changes", "get_rental_2044", "get_year_review", "list_providers", "get_proposal",
-        // The route tools write with apply; the assistant's only writes are the propose_* above.
-        .. RouteActions.All.Select(a => a.Tool),
+        // The route tools write with apply; the assistant's only writes are the propose_* above, a line's note (#892) the one route tool among them.
+        .. RouteActions.All.Select(a => a.Tool).Where(t => !Allowed.ContainsKey(t)),
     ]);
 
     /// <summary>The arguments a tool gets from the assistant: never <c>apply</c>, never <c>documentId</c> (AST-11).</summary>
