@@ -1,5 +1,6 @@
 using Nid.Core.Contracts;
 using Nid.RealEstate.Application;
+using Nid.RealEstate.Application.Dvf;
 using Nid.RealEstate.Application.Irl;
 using Nid.RealEstate.Contracts;
 using Nid.RealEstate.Domain;
@@ -44,6 +45,18 @@ public static class RealEstateEndpoints
                     : (await invoker.InvokeAsync(new SetIrlValueCommand(year, quarter, value, publishedOn!.Value), ct)).ToHttp(r => r);
             })
             .Returns<IrlValueView>();
+
+        api.MapPost("/dvf/sync", async (IInvoker invoker, CancellationToken ct)
+            => (await invoker.InvokeAsync(new RequestDvfSyncCommand(), ct)).ToHttp(r => r, StatusCodes.Status202Accepted))
+            .Returns<DvfSyncRequested>(StatusCodes.Status202Accepted);
+
+        api.MapGet("/dvf/runs", async (int? page, IInvoker invoker, CancellationToken ct)
+            => (await invoker.InvokeAsync(new GetDvfRunsQuery(page), ct)).ToHttp(r => r))
+            .Returns<DvfRunPage>();
+
+        api.MapGet("/dvf/departements", async (IInvoker invoker, CancellationToken ct)
+            => (await invoker.InvokeAsync(new GetDvfDepartementsQuery(), ct)).ToHttp(r => r))
+            .Returns<DvfDepartementList>();
 
         api.MapGet("/loans", async (string? scope, bool? ended, Guid? envelope, bool? unfinanced, bool? writable, IInvoker invoker, CancellationToken ct)
             => await FieldReader.Run(invoker, r => new ListLoansQuery(r.Scope(scope), ended ?? false, envelope is { } e ? new ItemId(e) : null, unfinanced ?? false, writable ?? false), list => list, ct))

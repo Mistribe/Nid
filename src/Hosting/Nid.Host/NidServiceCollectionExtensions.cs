@@ -157,6 +157,7 @@ public static class NidServiceCollectionExtensions
         services.TryAddSingleton(new IrlOptions());
         services.TryAddSingleton<IIrlSourceClient, Nid.RealEstate.Infrastructure.Irl.IrlSourceClient>();
         services.TryAddSingleton<IIrlJobTrigger, JobsDisabledIrlTrigger>();
+        services.TryAddSingleton<IDvfJobTrigger, JobsDisabledDvfTrigger>();
         services.TryAddSingleton(new DvfOptions());
         services.TryAddSingleton<IGeocoder, Nid.RealEstate.Infrastructure.Dvf.GeoplateformeGeocoder>();
         // The yearly files are streamed (up to 512 MiB): one client for the host's life over Myelin's handler, as
@@ -539,6 +540,7 @@ public static class NidServiceCollectionExtensions
         services.AddScoped<IDvfSaleStore, DvfSaleStore>();
         services.AddScoped<IDvfRunLog, DvfRunLog>();
         services.AddScoped<Nid.Platform.Contracts.ISyncHealth, Nid.RealEstate.Infrastructure.Persistence.IrlSyncHealth>();
+        services.AddScoped<Nid.Platform.Contracts.ISyncHealth, Nid.RealEstate.Infrastructure.Persistence.DvfSyncHealth>();
         services.AddScoped<Nid.Core.Application.ICpiStore, Nid.Core.Infrastructure.Persistence.CpiStore>();
         services.AddScoped<Nid.Core.Application.ICpiRunLog, Nid.Core.Infrastructure.Persistence.CpiRunLog>();
         services.AddScoped<IInflation, ObservedInflation>();

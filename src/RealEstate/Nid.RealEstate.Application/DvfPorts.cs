@@ -46,6 +46,12 @@ public interface IDvfSaleStore
     Task<IReadOnlyList<DvfDepartementView>> SummaryAsync(CancellationToken ct);
 }
 
+/// <summary>Starts the <c>dvf-weekly</c> job now (Quartz in the host); <see cref="DvfCodes.JobsDisabled"/> when jobs are off.</summary>
+public interface IDvfJobTrigger
+{
+    Task<Result> TriggerAsync(CancellationToken ct);
+}
+
 public interface IDvfRunLog
 {
     /// <summary>Starts a run, or returns <c>null</c> when one is already running. A run still running an hour on is closed as failed first.</summary>

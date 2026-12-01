@@ -30,6 +30,7 @@ using Nid.Income.Contracts;
 using Nid.Income.Domain;
 using Nid.Investments.Application;
 using Nid.Investments.Application.Prices;
+using Nid.RealEstate.Application.Dvf;
 using Nid.RealEstate.Application.Irl;
 using Nid.Investments.Contracts;
 using Nid.Platform;
@@ -184,6 +185,10 @@ public static class RequestCatalogue
         new(typeof(RequestIrlSyncCommand), false, (_, _) => new RequestIrlSyncCommand()),
         new(typeof(GetIrlAdminQuery), false, (_, _) => new GetIrlAdminQuery(null)),
         new(typeof(GetIrlRunsQuery), false, (_, _) => new GetIrlRunsQuery(null)),
+        new(typeof(CollectDvfCommand), false, (_, _) => new CollectDvfCommand()),
+        new(typeof(RequestDvfSyncCommand), false, (_, _) => new RequestDvfSyncCommand()),
+        new(typeof(GetDvfRunsQuery), false, (_, _) => new GetDvfRunsQuery(null)),
+        new(typeof(GetDvfDepartementsQuery), false, (_, _) => new GetDvfDepartementsQuery()),
         new(typeof(Nid.Core.Application.Series.ListSeriesQuery), false, (_, _) => new Nid.Core.Application.Series.ListSeriesQuery(VisibilityScope.Me, null, 1)),
         new(typeof(Nid.Core.Application.Series.GetSeriesPointsQuery), false, (_, _) => new Nid.Core.Application.Series.GetSeriesPointsQuery(VisibilityScope.Me, "cpi", null, null)),
         new(typeof(SetIrlValueCommand), false, (_, _) => new SetIrlValueCommand(2026, 2, 148.37m, new NodaTime.LocalDate(2026, 7, 12))),
