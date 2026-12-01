@@ -82,7 +82,7 @@ public sealed class DvfSourceClient(SafeHttpClient metadata, HttpClient download
             response = null; // the stream owns it now
             return Result.Success<Stream>(body);
         }
-        catch (Exception e) when (RefusalIn(e) is { } refused)
+        catch (Exception e) when (OutboundRefusedException.Find(e) is { } refused)
         {
             return Fail<Stream>(DvfCodes.SourceRefused, refused.Message);
         }
@@ -95,15 +95,6 @@ public sealed class DvfSourceClient(SafeHttpClient metadata, HttpClient download
         {
             response?.Dispose();
         }
-    }
-
-    /// <summary>The guarded handler throws its refusal bare; the connection handler's comes wrapped (in an <see cref="HttpRequestException"/>).</summary>
-    private static OutboundRefusedException? RefusalIn(Exception? e)
-    {
-        for (; e is not null; e = e.InnerException)
-            if (e is OutboundRefusedException refused)
-                return refused;
-        return null;
     }
 
     private static Result<T> Fail<T>(string code, string message) where T : notnull => Result.Failure<T>(new Failure(code, message, null));
