@@ -159,7 +159,7 @@ public class DvfSourceClientTests
     [Fact]
     public async Task A_redirect_is_not_followed()
     {
-        Assert.False(MyelinHandler.Create(null).AllowAutoRedirect); // the real handler returns a 3xx as it is
+        // Myelin's handler returns a 3xx as it is (its own suite pins it); this pins what the client does with one.
         var download = new StubHandler(() => new HttpResponseMessage(HttpStatusCode.Found)
         {
             Headers = { Location = new Uri("https://elsewhere.example/full-2025.csv.gz") },

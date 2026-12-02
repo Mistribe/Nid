@@ -8,7 +8,7 @@
     <PackageVersion Include="NodaTime" Version="3.3.7" />
     <PackageVersion Include="UnambitiousFx.Functional" Version="4.0.1" />
     <PackageVersion Include="UnambitiousFx.Functional.AspNetCore" Version="4.0.1" />
-    <PackageVersion Include="UnambitiousFx.Myelin" Version="1.4.0" />
+    <PackageVersion Include="UnambitiousFx.Myelin" Version="2.1.0" />
     <!-- RFC 9421 HTTP message signatures between Nid and its model workers (src/Ai/Nid.Ai.Protocol). -->
     <PackageVersion Include="NSign.AspNetCore" Version="1.2.8" />
     <PackageVersion Include="NSign.Client" Version="1.2.8" />

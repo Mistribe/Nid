@@ -118,7 +118,7 @@ public class CatalogIconSourceTests
     public async Task A_private_address_is_refused()
     {
         var http = new SafeHttpClient(
-            new HttpMessageInvoker(MyelinHandler.Create(new FixedResolver("10.0.0.1"))), NidOutbound.Options(), NullLogger<SafeHttpClient>.Instance);
+            new HttpMessageInvoker(MyelinHandler.CreateHandler(new FixedResolver("10.0.0.1"))), NidOutbound.Options(), NullLogger<SafeHttpClient>.Instance);
 
         Assert.Equal(IconCodes.AddressRefused, (await new CatalogIconSource(http).FetchAsync(Logo, TestContext.Current.CancellationToken)).FailureCode());
     }
