@@ -293,6 +293,7 @@
       "add_subscription_phase": "Nouvelle période d’abonnement",
       "end_subscription_phase": "Fin d’une période d’abonnement",
       "change_subscription_price": "Changement de prix",
+      "undo_subscription_price_change": "Annulation d’un changement de prix",
       "add_purchase": "Achat lié à un abonnement",
       "delete_purchase": "Suppression d’un achat",
       "create_provider": "Nouveau fournisseur",

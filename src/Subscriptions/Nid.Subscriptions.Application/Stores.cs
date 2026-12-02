@@ -99,6 +99,9 @@ public interface ISubscriptionStore
     /// </summary>
     Task<Result> ClosePhaseAsync(ItemId id, BillingPhaseId phase, LocalDate endsOn, int? maxCycles, CancellationToken ct);
 
+    /// <summary>#896: deletes <paramref name="undone"/> and writes <paramref name="restored"/>'s end and cycle limit on its row.</summary>
+    Task<Result> UndoPhaseAsync(ItemId id, BillingPhaseId undone, BillingPhase restored, CancellationToken ct);
+
     Task<Result<PurchaseId>> AddPurchaseAsync(Purchase purchase, RowOrigin origin, CancellationToken ct);
 
     /// <summary>1F3b: an import's replacement of a phase it created before, updated in place (same id).</summary>

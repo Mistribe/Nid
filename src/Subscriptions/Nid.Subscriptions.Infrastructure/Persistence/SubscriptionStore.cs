@@ -224,6 +224,20 @@ public sealed class SubscriptionStore(SubscriptionsDbContext db) : ISubscription
         return Result.Success();
     }
 
+    public async Task<Result> UndoPhaseAsync(ItemId id, BillingPhaseId undone, BillingPhase restored, CancellationToken ct)
+    {
+        var rows = await db.Phases.Where(p => p.ItemId == id.Value && (p.Id == undone.Value || p.Id == restored.Id.Value)).ToListAsync(ct);
+        if (rows.Count != 2)
+            return Result.Failure(new NotFoundFailure("phase", undone.ToString()));
+
+        var kept = rows.Single(r => r.Id == restored.Id.Value);
+        kept.EndsOn = restored.EndsOn;
+        kept.MaxCycles = restored.MaxCycles;
+        db.Phases.Remove(rows.Single(r => r.Id == undone.Value));
+        await db.SaveChangesAsync(ct);
+        return Result.Success();
+    }
+
     public async Task<Result<PurchaseId>> AddPurchaseAsync(Purchase purchase, RowOrigin origin, CancellationToken ct)
     {
         db.Purchases.Add(new PurchaseRow
