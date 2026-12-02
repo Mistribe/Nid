@@ -381,8 +381,7 @@ public static class NidServiceCollectionExtensions
         services.TryAddSingleton(sp =>
         {
             var hosts = sp.GetRequiredService<Nid.Ai.Application.ILlmProfiles>().All.Select(p => p.Host);
-            var handler = UnambitiousFx.Myelin.MyelinHandler.Create(null);
-            handler.ConnectTimeout = TimeSpan.FromSeconds(10);
+            var handler = UnambitiousFx.Myelin.MyelinHandler.CreateHandler(null, null, sockets => sockets.ConnectTimeout = TimeSpan.FromSeconds(10));
             var http = new HttpClient(Nid.Ai.Infrastructure.Cloud.CloudHttp.Handler(hosts, handler)) { Timeout = TimeSpan.FromMinutes(10) };
             http.DefaultRequestHeaders.UserAgent.ParseAdd(NidOutbound.UserAgent);
             return new Nid.Ai.Infrastructure.Cloud.CloudHttp(http);
@@ -405,11 +404,13 @@ public static class NidServiceCollectionExtensions
         services.AddSingleton<Nid.Ai.Application.IWorkerClient>(sp =>
         {
             var directory = sp.GetRequiredService<Nid.Ai.Infrastructure.Workers.WorkerDirectory>();
-            var handler = UnambitiousFx.Myelin.MyelinHandler.Create(null, directory);
-            handler.ConnectTimeout = TimeSpan.FromSeconds(5); // a worker that is off: known in 5 s, not at the call's end
-            handler.SslOptions.RemoteCertificateValidationCallback = (sender, certificate, _, errors)
-                => directory.ValidateCertificate(((System.Net.Security.SslStream)sender).TargetHostName,
-                    Nid.Ai.Infrastructure.Workers.WorkerDirectory.PortOf(sender), certificate, errors);
+            var handler = UnambitiousFx.Myelin.MyelinHandler.CreateHandler(null, directory, sockets =>
+            {
+                sockets.ConnectTimeout = TimeSpan.FromSeconds(5); // a worker that is off: known in 5 s, not at the call's end
+                sockets.SslOptions.RemoteCertificateValidationCallback = (sender, certificate, _, errors)
+                    => directory.ValidateCertificate(((System.Net.Security.SslStream)sender).TargetHostName,
+                        Nid.Ai.Infrastructure.Workers.WorkerDirectory.PortOf(sender), certificate, errors);
+            });
             // Each call sets its own deadline (WorkerClient); a streamed request may last 10 minutes.
             var http = new HttpClient(handler) { Timeout = TimeSpan.FromMinutes(15) };
             http.DefaultRequestHeaders.UserAgent.ParseAdd(NidOutbound.UserAgent);
