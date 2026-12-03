@@ -204,6 +204,31 @@ describe('Abonnements › modifications', () => {
     await waitFor(() => expect(screen.getByRole('heading', { name: 'Achats' })).toHaveFocus());
   });
 
+  it('asks before undoing the last price change, offered on the last phase only', async () => {
+    const phase = {
+      startsOn: '2025-06-28', endsOn: null, price: { amount: '17.20', currency: 'EUR' }, every: { count: 1, unit: 'month' },
+      covers: { count: 1, unit: 'month' }, maxCycles: null, payer: { type: 'household', personId: null }, note: null,
+    };
+    const first = { ...phase, id: 'phase-1', endsOn: '2026-01-28' };
+    const raised = { ...phase, id: 'phase-2', startsOn: '2026-01-28', price: { amount: '19.99', currency: 'EUR' } };
+    const undone: string[] = [];
+    serve(detail({ phases: [first, raised] }), [http.delete('*/api/v1/subscriptions/:id/phases/:phaseId', ({ params }) => {
+      undone.push(String(params.phaseId));
+      return HttpResponse.json({ id: 'phase-1' });
+    })]);
+    const { user } = await open('history');
+
+    expect(screen.getAllByRole('button', { name: 'Actions du dernier tarif' })).toHaveLength(1);
+    await user.click(screen.getByRole('button', { name: 'Actions du dernier tarif' }));
+    await user.click(await screen.findByRole('menuitem', { name: 'Annuler ce changement de prix' }));
+    expect(undone).toEqual([]);
+    await user.click(await screen.findByRole('button', { name: 'Confirmer' }));
+
+    await waitFor(() => expect(undone).toEqual(['phase-2']));
+    await waitFor(() => expect(toasts()).toHaveTextContent('Changement de prix annulé.'));
+    await waitFor(() => expect(screen.getByRole('heading', { name: 'Tarifs' })).toHaveFocus());
+  });
+
   it('shows no action and says who can write when the reader may not', async () => {
     serve(detail({ canWrite: false }));
     const { container } = await open('history');

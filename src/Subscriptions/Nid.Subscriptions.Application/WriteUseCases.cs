@@ -371,6 +371,44 @@ public sealed class ChangePriceHandler(ISubscriptionStore store) : IRequestHandl
     }
 }
 
+/// <summary>#896: undoes a price change, the subscription's last phase when it starts the day the previous one ends.</summary>
+public sealed record UndoPriceChangeCommand(ItemId ItemId, BillingPhaseId PhaseId) : ICommand<BillingPhaseId>, IItemScoped, ITransactional
+{
+    public AccessKind Access => AccessKind.Write;
+}
+
+/// <summary>
+/// #896: the undone phase is deleted and the previous one runs again until its end. A cycle limit a price change split goes back
+/// to the previous phase (both capped: their sum; the previous one uncapped because it charged nothing before: the undone one's).
+/// </summary>
+[RequestHandler<UndoPriceChangeCommand, BillingPhaseId>]
+public sealed class UndoPriceChangeHandler(ISubscriptionStore store) : IRequestHandler<UndoPriceChangeCommand, BillingPhaseId>
+{
+    public async ValueTask<Result<BillingPhaseId>> HandleAsync(UndoPriceChangeCommand command, CancellationToken ct = default)
+    {
+        await store.LockAsync(command.ItemId, ct);
+        var input = await store.LoadAsync(command.ItemId, ct);
+        if (input is null)
+            return Result.Failure<BillingPhaseId>(new NotFoundFailure("subscription", command.ItemId.ToString()));
+        if (input.Phases.FirstOrDefault(p => p.Id == command.PhaseId) is not { } undone)
+            return Result.Failure<BillingPhaseId>(new NotFoundFailure("phase", command.PhaseId.ToString()));
+
+        var previous = input.Phases.FirstOrDefault(p => p.EndsOn == undone.StartsOn);
+        if (previous is null || input.Phases.Any(p => p.StartsOn > undone.StartsOn))
+            return Result.Failure<BillingPhaseId>(new Failure("subscriptions.undo_refused",
+                "Only the last phase is undone, when it starts the day the previous one ends.", null));
+
+        var restored = previous with
+        {
+            EndsOn = undone.EndsOn,
+            MaxCycles = undone.MaxCycles is null ? null : previous.MaxCycles + undone.MaxCycles ?? undone.MaxCycles,
+        };
+        return await store.UndoPhaseAsync(command.ItemId, undone.Id, restored, ct) is var result && result.TryGetFailure(out var failure)
+            ? Result.Failure<BillingPhaseId>(failure!)
+            : Result.Success(previous.Id);
+    }
+}
+
 /// <summary>#23: a subscription created by mistake, deleted with its phases, insurance and grants. <paramref name="Version"/>: the one the preview read.</summary>
 public sealed record DeleteSubscriptionCommand(ItemId ItemId, uint Version) : ICommand<ItemId>, IItemScoped, IConfirmedInBrowser
 {

@@ -364,6 +364,7 @@ public static class RequestCatalogue
                 null, null, new Payer(PayerType.Household, null)))),
         new(typeof(ClosePhaseCommand), true,
             (_, item) => new ClosePhaseCommand(item, BillingPhaseId.New(), new LocalDate(2025, 6, 1))),
+        new(typeof(UndoPriceChangeCommand), true, (_, item) => new UndoPriceChangeCommand(item, BillingPhaseId.New())),
         new(typeof(AddPurchaseCommand), true,
             (_, item) => new AddPurchaseCommand(item, new PurchaseDraft(
                 new LocalDate(2025, 1, 1), "bench", Money.Create(1m, Currency.Eur).Ok(),
