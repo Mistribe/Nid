@@ -36,6 +36,8 @@ HTMLDialogElement.prototype.close = function close(this: HTMLDialogElement) {
 globalThis.ResizeObserver = class {
   constructor(private readonly callback: ResizeObserverCallback) {}
   observe(target: Element) {
+    // Recharts ≥ 3.11.3 only takes the observer as a cue and reads the size from the element itself
+    Object.defineProperties(target, { clientWidth: { value: 800, configurable: true }, clientHeight: { value: 256, configurable: true } });
     const contentRect = { width: 800, height: 256, top: 0, left: 0, right: 800, bottom: 256, x: 0, y: 0, toJSON: () => ({}) };
     this.callback([{ target, contentRect } as ResizeObserverEntry], this);
   }
