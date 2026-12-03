@@ -45,3 +45,30 @@ internal sealed class CommandCounter : DbCommandInterceptor
         return result;
     }
 }
+
+/// <summary>
+/// Counts the savepoints set and released on one host's contexts: round trips EF Core does not run as commands (each save inside a
+/// transaction has both), so <see cref="CommandCounter"/> does not see them.
+/// </summary>
+internal sealed class SavepointCounter : DbTransactionInterceptor
+{
+    private int count;
+
+    public int Count => Volatile.Read(ref count);
+
+    public void Reset() => Interlocked.Exchange(ref count, 0);
+
+    public override ValueTask<InterceptionResult> CreatingSavepointAsync(
+        DbTransaction transaction, TransactionEventData eventData, InterceptionResult result, CancellationToken cancellationToken = default)
+        => Counted(result);
+
+    public override ValueTask<InterceptionResult> ReleasingSavepointAsync(
+        DbTransaction transaction, TransactionEventData eventData, InterceptionResult result, CancellationToken cancellationToken = default)
+        => Counted(result);
+
+    private ValueTask<InterceptionResult> Counted(InterceptionResult result)
+    {
+        Interlocked.Increment(ref count);
+        return ValueTask.FromResult(result);
+    }
+}

@@ -15,7 +15,7 @@ public sealed class RuleStore(BankingDbContext db, IClock clock) : IRuleStore
         => (await db.Rules.AsNoTracking().Where(r => r.CreatedByPersonId == creator.Value).OrderBy(r => r.CreatedAt).ThenBy(r => r.Id).ToListAsync(ct))
             .Select(ToModel).ToList();
 
-    public async Task<BankRule> UpsertAsync(Guid account, string stem, string module, ItemId target, PersonId by, CancellationToken ct)
+    public async Task<BankRule> UpsertAsync(Guid account, string stem, string module, ItemId target, PersonId by, CancellationToken ct, string? charge = null)
     {
         var row = await db.Rules.FirstOrDefaultAsync(r => r.AccountId == account && r.CreatedByPersonId == by.Value && r.LabelStem == stem, ct);
         if (row is null)
@@ -24,6 +24,8 @@ public sealed class RuleStore(BankingDbContext db, IClock clock) : IRuleStore
                 Id = Guid.CreateVersion7(), AccountId = account, LabelStem = stem, CreatedByPersonId = by.Value, CreatedAt = clock.GetCurrentInstant(),
             });
 
+        // A charge belongs to its item: another target drops it.
+        row.TargetCharge = charge ?? (row.TargetItemId == target.Value ? row.TargetCharge : null);
         row.TargetModule = module;
         row.TargetItemId = target.Value;
         await db.SaveChangesAsync(ct);
@@ -51,5 +53,6 @@ public sealed class RuleStore(BankingDbContext db, IClock clock) : IRuleStore
             ct) == 1;
 
     private static BankRule ToModel(RuleRow r) => new(
-        r.Id, r.AccountId, r.LabelStem, r.TargetModule, new ItemId(r.TargetItemId), new PersonId(r.CreatedByPersonId), r.CreatedAt, r.LastUsedAt);
+        r.Id, r.AccountId, r.LabelStem, r.TargetModule, new ItemId(r.TargetItemId), new PersonId(r.CreatedByPersonId), r.CreatedAt, r.LastUsedAt,
+        r.TargetCharge);
 }

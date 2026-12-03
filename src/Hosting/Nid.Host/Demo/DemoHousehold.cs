@@ -49,6 +49,14 @@ public static partial class DemoHousehold
 
     private const int BatchSize = 500;
 
+    /// <summary>
+    /// How long one file may take to validate or commit. The minute an import from the browser gets
+    /// (<see cref="ImportOptions.OperationTimeout"/>) is too short on a small container with a remote database: every
+    /// start would abandon the import and begin again. Nobody waits on a request here; what bounds the start is the
+    /// container's startup probe (5 minutes, deploy/azure/README.md), and imports by visitors are refused.
+    /// </summary>
+    public static readonly TimeSpan LoadTimeout = TimeSpan.FromMinutes(4);
+
     public static DemoAdult? Find(string key) => Adults.FirstOrDefault(a => a.Key == key);
 
     /// <summary>

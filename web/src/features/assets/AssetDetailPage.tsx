@@ -62,6 +62,8 @@ export function AssetDetailPage() {
   if (!asset) return <article className="space-y-6"><PageTrail crumbs={crumbs} /><PageSkeleton label={t('assets_detail.loading')} actions={2} stats={4} tabs={3} /></article>;
 
   const toggle = asset.archived ? unarchive : archive;
+  // The linked contract (the insurance) due first: ISO dates sort as text.
+  const contract = asset.subscriptions.filter((s) => s.nextDeadline).sort((a, b) => a.nextDeadline!.localeCompare(b.nextDeadline!))[0];
   const actions = (
     <>
       {asset.canWrite ? (
@@ -91,6 +93,12 @@ export function AssetDetailPage() {
       value: <><Money value={ownership.data.monthly} /> {t('assets_ownership.a_month')}</> }] : []),
     ...(asset.kind === 'vehicle' && ownership.data?.perKm ? [{ label: t('assets_ownership.per_km_label'),
       hint: ownership.data.incomplete ? <span className="text-status-warning-text">{t('assets_ownership.partial')}</span> : undefined, value: <Money value={ownership.data.perKm} /> }] : []),
+    // #651: the dates not to miss, the server's: the next inspection (suggested or the household's), the next service, the linked contract's next deadline.
+    ...(asset.nextInspection ? [{ label: t('assets_detail.next_inspection'),
+      tip: t(`assets_detail.inspection_from_${asset.nextInspection.basis === 'registration' ? 'registration' : asset.nextInspection.basis === 'last_inspection' ? 'last' : 'household'}`),
+      value: <span className="inline-flex flex-wrap items-center gap-2"><LocalDate value={asset.nextInspection.on} />{asset.nextInspection.overdue ? <Badge variant="destructive">{t('assets_detail.overdue')}</Badge> : null}</span> }] : []),
+    ...(asset.nextServiceOn ? [{ label: t('assets_detail.next_service'), value: <LocalDate value={asset.nextServiceOn} /> }] : []),
+    ...(contract?.nextDeadline ? [{ label: t('assets_detail.contract_deadline'), hint: contract.name, value: <LocalDate value={contract.nextDeadline} /> }] : []),
     ...(asset.depreciationRate != null ? [{ label: t('assets_detail.depreciation'), value: t('assets_detail.per_year', { value: asset.depreciationRate.toLocaleString('fr-FR') }) }] : []),
     ...(asset.purchasedOn ? [{ label: t('assets_detail.purchased_on'), value: <LocalDate value={asset.purchasedOn} /> }] : []),
     ...(asset.purchasePrice ? [{ label: t('assets_detail.purchased_for'), value: <Money value={asset.purchasePrice} /> }] : []),

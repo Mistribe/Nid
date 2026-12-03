@@ -4,9 +4,9 @@ import { Clock } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 import { toast } from 'sonner';
 import { useApi } from '@/api/ApiProvider';
-import { present, toProblem } from '@/api/errors';
 import { APPROVE, type ProposalView } from '@/api/proposals';
 import { ProblemMessage } from '@/components/ProblemMessage';
+import { presentConflict } from '@/components/form/fieldErrors';
 import { Button } from '@/components/ui/button';
 import { formatMoney } from '@/components/Money';
 import { formatLocalDate } from '@/components/LocalDate';
@@ -62,7 +62,7 @@ export function PendingNotice({ envelope, pending, canApprove }: { envelope: str
           ? <Link to="/proposals/$id" params={{ id: one.id }} className="text-sm underline">{t('envelope.pending.see')}</Link>
           : <Link to="/proposals" search={{ target: envelope }} className="text-sm underline">{t('envelope.pending.see')}</Link>}
       </p>
-      {approve.error ? <ProblemMessage problem={present(toProblem(approve.error))} /> : null}
+      {approve.error ? <ProblemMessage problem={presentConflict(t, approve.error)} /> : null}
     </div>
   );
 }

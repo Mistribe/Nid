@@ -31,7 +31,7 @@ public sealed partial class SystemHealthNotificationSource(
             {
                 Notice = true,
                 Body = f => f.Params.TryGetValue("source", out var source) && source.Length > 0 ? $"Source : {source}" : "",
-                Link = f => f.Params.GetValueOrDefault("source") is "fx" or "catalog" or "prices" or "irl" or "inflation" ? $"/admin/{f.Params["source"]}" : "/admin/system",
+                Link = f => f.Params.GetValueOrDefault("source") is "fx" or "catalog" or "prices" or "irl" or "dvf" or "inflation" ? $"/admin/{f.Params["source"]}" : "/admin/system",
             },
         },
     ];

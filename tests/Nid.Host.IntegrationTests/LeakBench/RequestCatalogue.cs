@@ -30,6 +30,7 @@ using Nid.Income.Contracts;
 using Nid.Income.Domain;
 using Nid.Investments.Application;
 using Nid.Investments.Application.Prices;
+using Nid.RealEstate.Application.Dvf;
 using Nid.RealEstate.Application.Irl;
 using Nid.Investments.Contracts;
 using Nid.Platform;
@@ -184,6 +185,10 @@ public static class RequestCatalogue
         new(typeof(RequestIrlSyncCommand), false, (_, _) => new RequestIrlSyncCommand()),
         new(typeof(GetIrlAdminQuery), false, (_, _) => new GetIrlAdminQuery(null)),
         new(typeof(GetIrlRunsQuery), false, (_, _) => new GetIrlRunsQuery(null)),
+        new(typeof(CollectDvfCommand), false, (_, _) => new CollectDvfCommand()),
+        new(typeof(RequestDvfSyncCommand), false, (_, _) => new RequestDvfSyncCommand()),
+        new(typeof(GetDvfRunsQuery), false, (_, _) => new GetDvfRunsQuery(null)),
+        new(typeof(GetDvfDepartementsQuery), false, (_, _) => new GetDvfDepartementsQuery()),
         new(typeof(Nid.Core.Application.Series.ListSeriesQuery), false, (_, _) => new Nid.Core.Application.Series.ListSeriesQuery(VisibilityScope.Me, null, 1)),
         new(typeof(Nid.Core.Application.Series.GetSeriesPointsQuery), false, (_, _) => new Nid.Core.Application.Series.GetSeriesPointsQuery(VisibilityScope.Me, "cpi", null, null)),
         new(typeof(SetIrlValueCommand), false, (_, _) => new SetIrlValueCommand(2026, 2, 148.37m, new NodaTime.LocalDate(2026, 7, 12))),
@@ -725,6 +730,9 @@ public static class RequestCatalogue
         new(typeof(UpdateBankAccountCommand), false, (_, item) => new UpdateBankAccountCommand(Guid.NewGuid(), item.Value, false, null, false, null, null)) { BuildOn = (_, id) => new UpdateBankAccountCommand(id, null, false, null, false, null, null) },
         // #353: an account's latest lines and a card's likely account, for its readers only (« not found » otherwise).
         new(typeof(BankAccountOverviewQuery), false, (_, _) => new BankAccountOverviewQuery(Guid.NewGuid())) { BuildOn = (_, id) => new BankAccountOverviewQuery(id) },
+        // #873: a merge's offered accounts and preview, rolled back: the actor's own accounts only (« not found » on another's).
+        new(typeof(Nid.Banking.Application.Files.MergeBankAccountCommand), false, (_, _) => new Nid.Banking.Application.Files.MergeBankAccountCommand(Guid.NewGuid(), null, false, false))
+            { BuildOn = (_, id) => new Nid.Banking.Application.Files.MergeBankAccountCommand(id, null, false, false) },
         new(typeof(Nid.Host.Composition.CreateBankAccountEnvelopeCommand), false,
             (_, _) => new Nid.Host.Composition.CreateBankAccountEnvelopeCommand(Guid.NewGuid(), "bench", "checking", false)) { BuildOn = (_, id) => new Nid.Host.Composition.CreateBankAccountEnvelopeCommand(id, "bench", "checking", false, Guid.NewGuid()) },
         new(typeof(Nid.Banking.Application.Sync.SyncAllCommand), false, (_, _) => new Nid.Banking.Application.Sync.SyncAllCommand()),
@@ -936,6 +944,10 @@ public static class RequestCatalogue
         new(typeof(GetPropertyReturnQuery), true, (_, item) => new GetPropertyReturnQuery(item)),
         new(typeof(SavePropertyReturnAssumptionsCommand), true, (_, item) => new SavePropertyReturnAssumptionsCommand(item, new ReturnAssumptions(VacancyMonths: 1))),
         new(typeof(ClearPropertyReturnAssumptionsCommand), true, (_, item) => new ClearPropertyReturnAssumptionsCommand(item)),
+        new(typeof(GetPropertyDvfQuery), true, (_, item) => new GetPropertyDvfQuery(item)),
+        new(typeof(OptInPropertyDvfCommand), true, (_, item) => new OptInPropertyDvfCommand(item, Dwelling.Flat)),
+        new(typeof(OptOutPropertyDvfCommand), true, (_, item) => new OptOutPropertyDvfCommand(item)),
+        new(typeof(SuggestPropertyValuationCommand), true, (_, item) => new SuggestPropertyValuationCommand(item)),
         new(typeof(GetRentArrearsQuery), false, (_, _) => new GetRentArrearsQuery(VisibilityScope.Me)),
         new(typeof(GetRentRevisionsQuery), false, (_, _) => new GetRentRevisionsQuery(VisibilityScope.Me)),
     ];

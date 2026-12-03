@@ -1,0 +1,4 @@
+{
+  "en": "A « Statement » account made from statement files can now be merged into the right account, such as the one synced with the bank, from Settings › Banks: its transactions move with their notes, categories and receipts, and those the bank already gave are not doubled.",
+  "fr": "Un compte « Relevé » créé par des fichiers de relevés peut maintenant être fusionné dans le bon compte, comme celui synchronisé avec la banque, depuis Réglages › Banques : ses opérations le rejoignent avec leurs notes, catégories et justificatifs, et celles que la banque a déjà données ne sont pas doublées."
+}

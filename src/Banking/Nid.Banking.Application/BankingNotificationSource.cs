@@ -256,7 +256,8 @@ public sealed partial class BankingNotificationSource(
     }
 
     /// <summary>
-    /// A charge of an item the bank already paid once, on an account still synchronised, that no line has paid within its tolerance.
+    /// A charge of an item the bank already paid once, on an account still synchronised, that no line has paid within its tolerance, of
+    /// its date or of the day it is usually taken (<see cref="ChargeDelay"/>).
     /// Only the charges due after the item's first link count: the ones before predate the bank's view of it.
     /// </summary>
     private async Task AddChargeMissingAsync(List<Signal> signals, PersonId reader, LocalDate today, DateTimeZone zone, CancellationToken ct)
@@ -278,12 +279,14 @@ public sealed partial class BankingNotificationSource(
         {
             var mine = linked[charge.Item].ToList();
             var firstLink = mine.Where(x => synchronised[x.Line.Account]).Select(x => x.Link.DecidedAt.InZone(zone).Date).DefaultIfEmpty().Min();
-            if (firstLink == default || charge.DueOn <= firstLink || charge.DueOn > today.PlusDays(-charge.ToleranceDays - 2))
+            var delay = ChargeDelay.Usual(ChargeFamily.Of(charge.Key), mine.Select(x => (x.Link.TargetKey, x.Line.BookedOn)));
+            var (earliest, latest) = (charge.DueOn.PlusDays(Math.Min(delay, 0) - charge.ToleranceDays), charge.DueOn.PlusDays(Math.Max(delay, 0) + charge.ToleranceDays + 2));
+            if (firstLink == default || charge.DueOn <= firstLink || latest > today)
                 continue;
             // A line of the other direction (a property's cost) does not pay it (a rent).
             var paid = mine.Any(x => x.Link.TargetKey == charge.Key
                 || (x.Line.Amount > 0 == charge.Credit
-                    && x.Line.BookedOn >= charge.DueOn.PlusDays(-charge.ToleranceDays) && x.Line.BookedOn <= charge.DueOn.PlusDays(charge.ToleranceDays + 2)));
+                    && x.Line.BookedOn >= earliest && x.Line.BookedOn <= latest));
             if (!paid)
                 signals.Add(new Signal($"{ChargeMissing}:{charge.Item.Value:N}:{charge.Key}", ChargeMissing, [charge.Item], charge.DueOn, new Dictionary<string, string>
                 {

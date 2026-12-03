@@ -101,11 +101,64 @@ public class LinkTests(PostgresFixture fixture) : IClassFixture<PostgresFixture>
 
         await using var scope = app.Services.CreateAsyncScope();
         var rule = Assert.Single(await scope.ServiceProvider.GetRequiredService<IRuleStore>().ByAsync(app.AdultA, TestContext.Current.CancellationToken));
-        Assert.Equal(("NETFLIX", account, netflix), (rule.LabelStem, rule.Account, rule.TargetItem));
+        Assert.Equal(("NETFLIX", account, netflix, ""), (rule.LabelStem, rule.Account, rule.TargetItem, rule.TargetCharge));
         var linked = (await LinkOfAsync(app, line))!;
         Assert.Equal((LinkOutcome.AsExpected, "2026-04-05", $"person:{app.AdultA.Value:D}"), (linked.Outcome, linked.TargetKey, linked.DecidedBy));
         var byRule = (await LinkOfAsync(app, older))!;
         Assert.Equal((LinkOutcome.AsExpected, "2026-03-05", $"rule:{rule.Id:D}", netflix), (byRule.Outcome, byRule.TargetKey, byRule.DecidedBy, byRule.TargetItem));
+    }
+
+    private static async Task<JsonElement> LinkedPreviewAsync(NidApp app, JsonElement proposal)
+        => (await JsonOf(await app.RawAsync(app.AdultA, HttpMethod.Get, $"{Proposals}/{proposal.GetProperty("id").GetGuid()}"))).GetProperty("preview");
+
+    [Fact]
+    public async Task A_proposal_whose_line_a_rule_linked_meanwhile_is_approved_and_changes_nothing()
+    {
+        // #835: two lines of one label, proposed together; approving the first links the second by its rule.
+        var (app, account) = await StartAsync(fixture);
+        await using var _ = app;
+        var older = await AddAsync(app, account, "a", D(3, 5), -12.99m);
+        var line = await AddAsync(app, account, "b", D(4, 5), -12.99m);
+        var netflix = await MonthlyAsync(app);
+        var waiting = await JsonOf(await ProposeAsync(app, app.AdultA, older, "subscriptions", netflix.Value));
+        await LinkAsync(app, line, "subscriptions", netflix.Value);
+        var byRule = (await LinkOfAsync(app, older))!;
+
+        var preview = await LinkedPreviewAsync(app, waiting);
+        Assert.Equal("-12.99", preview.GetProperty("transaction").GetProperty("amount").GetString());
+        Assert.Equal((true, "Netflix"), (preview.GetProperty("linked").GetProperty("same").GetBoolean(), preview.GetProperty("linked").GetProperty("itemName").GetString()));
+
+        var approved = await ApproveAsync(app, waiting);
+        Assert.True(approved.StatusCode == HttpStatusCode.OK, await approved.Content.ReadAsStringAsync(TestContext.Current.CancellationToken));
+        Assert.Equal(byRule, await LinkOfAsync(app, older));
+        Assert.Empty(await PendingAsync(app));
+
+        // Submitted, a linked line is still refused.
+        await BankingApi.AssertRefusedAsync(await ProposeAsync(app, app.AdultA, older, "subscriptions", netflix.Value), HttpStatusCode.Conflict, BankingCodes.TransactionLinked);
+    }
+
+    [Fact]
+    public async Task A_proposal_whose_line_was_linked_to_another_charge_is_refused_and_says_so_once()
+    {
+        var (app, account) = await StartAsync(fixture);
+        await using var _ = app;
+        var line = await AddAsync(app, account, "a", D(4, 5), -12.99m);
+        var netflix = await MonthlyAsync(app);
+        var waiting = await JsonOf(await app.RawAsync(app.AdultA, HttpMethod.Post, Proposals, new
+        {
+            kind = "banking.link_transaction", targetItemId = netflix.Value,
+            payload = new { transactionId = line, module = "subscriptions", itemId = netflix.Value, key = "2026-03-05" },
+        }));
+        (await app.RawAsync(app.AdultA, HttpMethod.Post, $"{BankingApi.Root}/transactions/{line}/link",
+            new { module = "subscriptions", itemId = netflix.Value, key = "2026-04-05" })).EnsureSuccessStatusCode();
+
+        Assert.False((await LinkedPreviewAsync(app, waiting)).GetProperty("linked").GetProperty("same").GetBoolean());
+        await BankingApi.AssertRefusedAsync(await ApproveAsync(app, waiting), HttpStatusCode.Conflict, BankingCodes.TransactionLinked);
+        var still = Assert.Single(await PendingAsync(app));
+        await BankingApi.AssertRefusedAsync(await ApproveAsync(app, still), HttpStatusCode.Conflict, BankingCodes.TransactionLinked);
+
+        Assert.Equal(1, Assert.Single(await PendingAsync(app)).GetProperty("warnings").GetArrayLength());
+        Assert.Equal("2026-04-05", (await LinkOfAsync(app, line))!.TargetKey);
     }
 
     [Fact]
@@ -128,6 +181,146 @@ public class LinkTests(PostgresFixture fixture) : IClassFixture<PostgresFixture>
         Assert.Equal($"rule:{rule.Id:D}", (await LinkOfAsync(app, older))!.DecidedBy);
         Assert.Null(await LinkOfAsync(app, other));
         Assert.Null(await LinkOfAsync(app, otherOlder));
+    }
+
+    [Fact]
+    public async Task A_rule_of_a_payment_intermediary_links_only_the_subscription_s_amount()
+    {
+        // #863: the intermediary's label names no merchant.
+        var (app, account) = await StartAsync(fixture);
+        await using var _ = app;
+        var older = await AddAsync(app, account, "a", D(3, 5), -12.99m, "PRLV SEPA ACME PAY");
+        var purchase = await AddAsync(app, account, "b", D(3, 7), -80m, "PRLV SEPA ACME PAY");
+        var line = await AddAsync(app, account, "c", D(4, 5), -12.99m, "PRLV SEPA ACME PAY");
+        var other = await AddAsync(app, account, "d", D(4, 6), -45m, "PRLV SEPA ACME PAY");
+        var alone = await AddAsync(app, account, "e", D(5, 6), -30m, "PRLV SEPA ACME PAY");
+        var netflix = await MonthlyAsync(app);
+
+        await LinkAsync(app, line, "subscriptions", netflix.Value);
+
+        Assert.Equal("2026-03-05", (await LinkOfAsync(app, older))!.TargetKey);
+        Assert.Null(await LinkOfAsync(app, purchase));
+        Assert.Null(await LinkOfAsync(app, other));
+        Assert.Null(await LinkOfAsync(app, alone)); // no other line near that charge: the label's past tells
+    }
+
+    [Fact]
+    public async Task A_rule_links_both_lines_of_an_instalment_debited_in_two()
+    {
+        var (app, account) = await StartAsync(fixture);
+        await using var _ = app;
+        var loan = await LoanApi.NewAsync(app, LoanApi.Short(app)); // 1 000 a month from 2025-01-15
+        var first = await AddAsync(app, account, "a", new(2025, 3, 15), -600m, "PRLV SEPA CREDIT IMMO");
+        var second = await AddAsync(app, account, "b", new(2025, 3, 16), -400m, "PRLV SEPA CREDIT IMMO");
+        var line = await AddAsync(app, account, "c", new(2025, 4, 15), -600m, "PRLV SEPA CREDIT IMMO");
+
+        await LinkAsync(app, line, "realestate", loan);
+
+        Assert.Equal("2025-03-15", (await LinkOfAsync(app, first))!.TargetKey);
+        Assert.Equal("2025-03-15", (await LinkOfAsync(app, second))!.TargetKey);
+    }
+
+    /// <summary>A links the line to the charge of <paramref name="key"/> and approves it.</summary>
+    private static async Task LinkToChargeAsync(NidApp app, Guid line, Guid item, string key)
+    {
+        var proposed = await app.RawAsync(app.AdultA, HttpMethod.Post, Proposals, new
+        {
+            kind = "banking.link_transaction", targetItemId = item, payload = new { transactionId = line, module = "realestate", itemId = item, key },
+        });
+        Assert.True(proposed.StatusCode == HttpStatusCode.Created, await proposed.Content.ReadAsStringAsync());
+        var approved = await ApproveAsync(app, await JsonOf(proposed));
+        Assert.True(approved.StatusCode == HttpStatusCode.OK, await approved.Content.ReadAsStringAsync());
+    }
+
+    private static async Task<Guid> CostAsync(NidApp app, Guid property, string category, string amount, string startsOn)
+        => await LoanApi.CreatedAsync(await app.RawAsync(app.AdultA, HttpMethod.Post, $"{PropertyApi.Properties}/{property}/recurring-costs",
+            new { category, amount, every = new { count = 1, unit = "month" }, startsOn }));
+
+    [Fact]
+    public async Task A_rule_made_from_an_insurance_paid_apart_never_links_the_instalment()
+    {
+        // #851: the instalment (1 000) and the insurance (30) fall due the same day on the same loan.
+        var (app, account) = await StartAsync(fixture);
+        await using var _ = app;
+        var body = LoanApi.Short(app);
+        body["insurances"] = new[] { new { mode = "fixed_monthly", monthlyAmount = "30", startsOn = "2025-01-15", paidApart = true } };
+        var loan = await LoanApi.NewAsync(app, body);
+        var older = await AddAsync(app, account, "a", new(2025, 3, 15), -14m, "PRLV SEPA ASSUREUR");
+        var line = await AddAsync(app, account, "b", new(2025, 4, 15), -16m, "PRLV SEPA ASSUREUR");
+
+        await LinkToChargeAsync(app, line, loan, "insurance:2025-04-15");
+
+        Assert.Equal("insurance:2025-04-15", (await LinkOfAsync(app, line))!.TargetKey);
+        Assert.Equal("insurance:2025-03-15", (await LinkOfAsync(app, older))!.TargetKey);
+    }
+
+    [Fact]
+    public async Task A_rule_links_the_cost_it_was_made_from_not_the_nearest_one()
+    {
+        // #851: the lines are debited on the energy's day, the insurance is due four days before.
+        var (app, account) = await StartAsync(fixture);
+        await using var _ = app;
+        var home = await PropertyApi.NewPropertyAsync(app, PropertyApi.Home(app));
+        var insurance = await CostAsync(app, home, "insurance", "30", "2026-01-01");
+        await CostAsync(app, home, "energy", "200", "2026-01-05");
+        var older = await AddAsync(app, account, "a", D(3, 5), -30m, "PRLV SEPA ASSUREUR");
+        var line = await AddAsync(app, account, "b", D(4, 5), -30m, "PRLV SEPA ASSUREUR");
+
+        await LinkToChargeAsync(app, line, home, $"cost:{insurance:N}:2026-04-01");
+
+        Assert.Equal($"cost:{insurance:N}:2026-03-01", (await LinkOfAsync(app, older))!.TargetKey);
+    }
+
+    [Fact]
+    public async Task A_rule_leaves_another_property_tax_of_the_month_unlinked()
+    {
+        // #836: the tax office debits both properties' taxes under one label, within days of each other.
+        var (app, account) = await StartAsync(fixture);
+        await using var _ = app;
+        var home = await PropertyApi.NewPropertyAsync(app, PropertyApi.Home(app));
+        var tax = await LoanApi.CreatedAsync(await app.RawAsync(app.AdultA, HttpMethod.Post, $"{PropertyApi.Properties}/{home}/recurring-costs",
+            new { category = "property_tax", amount = "600", every = new { count = 1, unit = "year" }, startsOn = "2025-10-15" }));
+        var line = await AddAsync(app, account, "a", D(10, 15), -600m, "PRLV SEPA DGFIP IMPOT FONCIER");
+        var other = await AddAsync(app, account, "b", D(10, 17), -900m, "PRLV SEPA DGFIP IMPOT FONCIER");
+
+        await LinkToChargeAsync(app, line, home, $"cost:{tax:N}:2026-10-15");
+
+        Assert.Null(await LinkOfAsync(app, other));
+    }
+
+    [Fact]
+    public async Task A_rule_links_a_cost_paid_in_two_lines()
+    {
+        var (app, account) = await StartAsync(fixture);
+        await using var _ = app;
+        var home = await PropertyApi.NewPropertyAsync(app, PropertyApi.Home(app));
+        var works = await CostAsync(app, home, "maintenance", "1000", "2026-01-05");
+        var first = await AddAsync(app, account, "a", D(3, 5), -400m, "PRLV SEPA ARTISAN");
+        var second = await AddAsync(app, account, "b", D(3, 8), -600m, "PRLV SEPA ARTISAN");
+        var line = await AddAsync(app, account, "c", D(4, 5), -400m, "PRLV SEPA ARTISAN");
+        var rest = await AddAsync(app, account, "d", D(4, 8), -600m, "PRLV SEPA ARTISAN");
+
+        await LinkToChargeAsync(app, line, home, $"cost:{works:N}:2026-04-05");
+
+        Assert.Equal($"cost:{works:N}:2026-03-05", (await LinkOfAsync(app, first))!.TargetKey);
+        Assert.Equal($"cost:{works:N}:2026-03-05", (await LinkOfAsync(app, second))!.TargetKey);
+        Assert.Equal($"cost:{works:N}:2026-04-05", (await LinkOfAsync(app, rest))!.TargetKey); // its other part is the person's link
+    }
+
+    [Fact]
+    public async Task A_rule_links_a_bill_whose_amount_varies_each_month()
+    {
+        var (app, account) = await StartAsync(fixture);
+        await using var _ = app;
+        var home = await PropertyApi.NewPropertyAsync(app, PropertyApi.Home(app));
+        var energy = await CostAsync(app, home, "energy", "100", "2026-01-05");
+        var older = await AddAsync(app, account, "a", D(3, 5), -120m, "PRLV SEPA ENERGIE");
+        var line = await AddAsync(app, account, "b", D(4, 5), -95m, "PRLV SEPA ENERGIE");
+
+        await LinkToChargeAsync(app, line, home, $"cost:{energy:N}:2026-04-05");
+
+        var link = (await LinkOfAsync(app, older))!;
+        Assert.Equal(($"cost:{energy:N}:2026-03-05", LinkOutcome.PriceDiffers), (link.TargetKey, link.Outcome));
     }
 
     [Fact]

@@ -5,6 +5,8 @@ import { DateField } from '@/components/form/DateField';
 import { Field } from '@/components/form/Field';
 import { SelectField } from '@/components/form/SelectField';
 import { InfoTip } from '@/components/InfoTip';
+import { formatLocalDate } from '@/components/LocalDate';
+import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Textarea } from '@/components/ui/textarea';
 import type { AssetFieldsValues } from './assetForm';
@@ -71,6 +73,40 @@ export function VehicleFields() {
       <Controller control={form.control} name="energy" render={({ field }) => (
         <Field label={t('assets_form.energy')} error={e.energy?.message}>
           {(c) => <SelectField {...c} value={field.value} onValueChange={field.onChange} options={[{ value: '', label: '—' }, ...ASSET_ENERGIES.map((k) => ({ value: k, label: energyText(t, k) }))]} />}
+        </Field>
+      )} />
+    </div>
+  );
+}
+
+/**
+ * #651: a vehicle's next technical inspection and next service, both the household's dates, future ones included. Left empty, the
+ * inspection is the one Nid suggests (`suggestedOn`, the server's), and « Revenir à la date proposée » empties it again.
+ */
+export function VehicleDueFields({ suggestedOn }: { suggestedOn?: string | null }) {
+  const { t } = useTranslation();
+  const form = useFormContext<AssetFieldsValues>();
+  const e = form.formState.errors;
+  if (form.watch('kind') !== 'vehicle') return null;
+  const own = form.watch('nextInspectionOn') !== '';
+  return (
+    <div className="grid gap-3 sm:grid-cols-2">
+      <div className="space-y-1">
+        <Controller control={form.control} name="nextInspectionOn" render={({ field }) => (
+          <Field label={t('assets_form.next_inspection')} tip={<InfoTip label={t('assets_form.next_inspection')}>{t('assets_form.next_inspection_tip')}</InfoTip>}
+            hint={suggestedOn && !own ? t('assets_form.next_inspection_hint', { date: formatLocalDate(suggestedOn) }) : undefined} error={e.nextInspectionOn?.message}>
+            {(c) => <DateField {...c} value={field.value} onChange={field.onChange} />}
+          </Field>
+        )} />
+        {own && suggestedOn ? (
+          <Button type="button" variant="link" size="sm" className="h-auto px-0" onClick={() => form.setValue('nextInspectionOn', '', { shouldDirty: true })}>
+            {t('assets_form.next_inspection_reset')}
+          </Button>
+        ) : null}
+      </div>
+      <Controller control={form.control} name="nextServiceOn" render={({ field }) => (
+        <Field label={t('assets_form.next_service')} error={e.nextServiceOn?.message}>
+          {(c) => <DateField {...c} value={field.value} onChange={field.onChange} />}
         </Field>
       )} />
     </div>

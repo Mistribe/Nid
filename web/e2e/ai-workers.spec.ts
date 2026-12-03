@@ -16,7 +16,7 @@ test('alice pairs the worker, tests it, finds its job and asks the assistant', a
   test.skip(!code || !fingerprint, 'needs NID_WORKER_PAIRING (deploy/smoke.sh)');
   // #450: a calibration (30-second passes) and the guess pass it asks for.
   test.setTimeout(5 * 60_000);
-  await signIn(page, 'alice', '/admin/ai');
+  await signIn(page, 'alice', '/admin/ai?tab=workers');
   // A run that stopped before its revoke left the worker registered here; smoke.sh's `unpair` already reset the worker's side.
   const { csrf } = (await (await page.request.get('/auth/session')).json()) as { csrf: string };
   const { workers } = (await (await page.request.get('/api/v1/ai/workers')).json()) as { workers: { id: string; url: string; status: string }[] };
@@ -77,7 +77,7 @@ test('alice pairs the worker, tests it, finds its job and asks the assistant', a
 
   await guessesACategory(page, headers);
 
-  await page.goto('/admin/ai');
+  await page.goto('/admin/ai?tab=workers');
   await page.getByRole('row', { name: /Worker e2e/ }).getByRole('button', { name: 'Actions pour Worker e2e' }).click();
   await page.getByRole('menuitem', { name: 'Révoquer' }).click();
   await page.getByRole('alertdialog').getByRole('button', { name: 'Confirmer' }).click();

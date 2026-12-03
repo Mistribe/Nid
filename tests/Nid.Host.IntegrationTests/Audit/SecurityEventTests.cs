@@ -154,6 +154,17 @@ public class SecurityEventTests(PostgresFixture fixture) : IClassFixture<Postgre
     }
 
     [Fact]
+    public async Task Switching_the_dvf_data_records_its_field()
+    {
+        await using var app = await NidApp.StartAsync(fixture);
+
+        (await app.RawAsync(app.AdultA, HttpMethod.Patch, "/api/v1/admin/household", new { dvfEnabled = true })).EnsureSuccessStatusCode();
+
+        var settings = Assert.Single(await EventsAsync(app, "household_settings_changed"));
+        Assert.Equal("dvf_enabled", JsonDocument.Parse(settings.Data).RootElement.GetProperty("fields").GetString());
+    }
+
+    [Fact]
     public async Task Switching_banking_records_its_fields_never_the_application_id()
     {
         await using var app = await NidApp.StartAsync(fixture);

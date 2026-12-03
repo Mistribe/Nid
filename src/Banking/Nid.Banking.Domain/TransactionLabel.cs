@@ -73,6 +73,13 @@ public static partial class TransactionLabel
         return string.Join(' ', Tokens(normalizedLabel).Where(t => !t.Any(char.IsDigit) || (!DatePart(t) && seen.Contains(t))));
     }
 
+    // « PAYPAL *ACME » names the merchant, so it is a label like another.
+    [GeneratedRegex(@"^(PAYPAL|STRIPE|SUMUP|KLARNA|ALMA|LYDIA)\b(?! ?\*)")]
+    private static partial Regex Intermediary();
+
+    /// <summary>#885: a payment intermediary's label that does not name the merchant: it says nothing of what it paid.</summary>
+    public static bool IsIntermediary(string normalizedLabel) => Intermediary().IsMatch(normalizedLabel);
+
     // A date written with slashes (05/11/26) or with spaces (« DU 05 11 26 », OFX): a short number is a day, a month or a year.
     private static bool DatePart(string token) => DateToken().IsMatch(token) || (token.Length <= 4 && token.All(char.IsAsciiDigit));
 

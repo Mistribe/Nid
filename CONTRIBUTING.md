@@ -30,12 +30,12 @@ To report a vulnerability, do not open an issue: see [SECURITY.md](SECURITY.md).
    becomes the squash-merge commit, and it sets the next version (see below).
 4. **Description**: the [pull request template](.github/pull_request_template.md), in English, every section filled
    in. Link the issue it resolves with `Closes #N`.
-5. **Tests**: CI builds and checks a pull request but does **not** run the tests. Run the ones for the areas you change
-   before opening it, and say so in the test plan:
+5. **Tests**: CI runs every suite on a pull request. Locally, run only the tests your change affects, and name them in the
+   test plan:
 
    ```bash
-   dotnet test --solution Nid.slnx --configuration Release --max-parallel-test-modules 1   # for src/ or tests/ (Docker required)
-   pnpm --dir web check                                                                   # for web/
+   dotnet test --project tests/Nid.RealEstate.IntegrationTests   # the test project of the code you touch (Docker required for the integration ones)
+   pnpm --dir web exec vitest run src/features/proposals         # the front-end folder you touch
    ```
 
    A pull request that only changes documentation or workflows has nothing to run.

@@ -37,6 +37,39 @@ public sealed class Valuations(CoreDbContext db, FactGate gate, IClock clock) : 
         return Result.Success(ToValuation(row));
     }, ct);
 
+    public Task<Result<IReadOnlyList<Valuation>>> RecordManyAsync(ItemId item, IReadOnlyList<NewValuation> valuations, CancellationToken ct) => gate.WriteAsync(async () =>
+    {
+        if (valuations.Count == 0)
+            return Result.Success<IReadOnlyList<Valuation>>([]);
+        var writer = await gate.ForWriteAsync(item, ct);
+        if (!writer.TryGetValue(out var w))
+            return Result.Failure<IReadOnlyList<Valuation>>(FailureOf(writer));
+        var today = await gate.TodayAsync(ct);
+
+        // What RecordAsync asks the database once per value, asked once for all: the dates taken.
+        var id = item.Value;
+        var dates = valuations.Select(v => v.AsOf).Distinct().ToList();
+        var taken = (await db.Valuations.AsNoTracking()
+            .Where(r => r.ItemId == id && r.RetiredAt == null && dates.Contains(r.AsOf))
+            .Select(r => r.AsOf).ToListAsync(ct)).ToHashSet();
+
+        var now = clock.GetCurrentInstant();
+        var rows = new List<ValuationRow>(valuations.Count);
+        foreach (var valuation in valuations)
+        {
+            if (valuation.Item != item)
+                return Result.Failure<IReadOnlyList<Valuation>>(new Failure(CoreFactCodes.InvalidFact, "Every value of the write is on its item.", null));
+            if (FactGate.Check(w!, valuation.Value, valuation.AsOf, today).TryGetFailure(out var failure) || FactRules.CheckValuation(valuation).TryGetFailure(out failure))
+                return Result.Failure<IReadOnlyList<Valuation>>(failure!);
+            if (!taken.Add(valuation.AsOf))
+                return Result.Failure<IReadOnlyList<Valuation>>(new Failure(CoreFactCodes.FactConflict, "This item already has a value on that date; nothing is replaced.", null));
+            rows.Add(NewRow(valuation, w!, now, supersedes: null));
+        }
+        db.Valuations.AddRange(rows);
+        await db.SaveChangesAsync(ct);
+        return Result.Success<IReadOnlyList<Valuation>>(rows.Select(ToValuation).ToList());
+    }, ct);
+
     public Task<Result<Valuation>> SupersedeAsync(ItemId item, Guid id, NewValuation replacement, CancellationToken ct) => gate.WriteAsync(async () =>
     {
         if (replacement.Item != item)

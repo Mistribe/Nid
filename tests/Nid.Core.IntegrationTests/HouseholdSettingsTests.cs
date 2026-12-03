@@ -63,6 +63,21 @@ public class HouseholdSettingsTests(PostgresFixture postgres)
     }
 
     [Fact]
+    public async Task Dvf_is_off_by_default_and_switched_by_the_admin()
+    {
+        await using var db = await postgres.NewDatabaseAsync();
+        var settings = new HouseholdSettings(db);
+
+        Assert.False((await settings.ReadAsync(TestContext.Current.CancellationToken)).DvfEnabled);
+        Assert.True((await settings.UpdateAsync(new HouseholdSettingsChange(null, null, DvfEnabled: true), TestContext.Current.CancellationToken))
+            .TryGetValue(out var on));
+        Assert.True(on.DvfEnabled);
+        // A field left out is left unchanged.
+        Assert.True((await settings.UpdateAsync(new HouseholdSettingsChange(null, null, IrlEnabled: true), TestContext.Current.CancellationToken)).TryGetValue(out var kept));
+        Assert.True(kept.DvfEnabled);
+    }
+
+    [Fact]
     public async Task Projection_assumptions_round_trip()
     {
         await using var db = await postgres.NewDatabaseAsync();

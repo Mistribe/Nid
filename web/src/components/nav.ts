@@ -1,4 +1,4 @@
-import { ArrowLeftRight, Baby, Bell, Bot, Building, Building2, Calculator, CalendarCheck, CalendarDays, ChartCandlestick, FileText, FlaskConical, Download, Gem, House, HousePlus, Inbox, KeyRound, Landmark, LayoutGrid, Library, Mail, PiggyBank, Repeat, Server, ShieldCheck, Settings, ShoppingBasket, Sunset, Target, Timer, TrendingUp, Upload, Users, Wallet } from 'lucide-react';
+import { ArrowLeftRight, Baby, Bell, Bot, Building, Building2, Calculator, CalendarCheck, CalendarDays, ChartCandlestick, FileText, FlaskConical, Download, Gem, House, HousePlus, Inbox, KeyRound, Landmark, LayoutGrid, Library, Mail, MapPin, PiggyBank, Repeat, Server, ShieldCheck, Settings, ShoppingBasket, Sunset, Target, Timer, TrendingUp, Upload, Users, Wallet } from 'lucide-react';
 import type { LucideIcon } from 'lucide-react';
 import type { components } from '@/api/schema';
 import type { Tile } from '@/components/ModuleTile';
@@ -35,6 +35,7 @@ export const NAV = [
   { group: 'admin', module: null, admin: true, mobile: 'none', to: '/admin/fx', icon: ArrowLeftRight, tile: 'neutral', label: 'nav.admin_fx' },
   { group: 'admin', module: null, admin: true, mobile: 'none', to: '/admin/prices', icon: ChartCandlestick, tile: 'neutral', label: 'nav.admin_prices' },
   { group: 'admin', module: null, admin: true, mobile: 'none', to: '/admin/irl', icon: Building, tile: 'neutral', label: 'nav.admin_irl' },
+  { group: 'admin', module: null, admin: true, mobile: 'none', to: '/admin/dvf', icon: MapPin, tile: 'neutral', label: 'nav.admin_dvf' },
   { group: 'admin', module: null, admin: true, mobile: 'none', to: '/admin/inflation', icon: TrendingUp, tile: 'neutral', label: 'nav.admin_inflation' },
   { group: 'admin', module: null, admin: true, mobile: 'none', to: '/admin/jobs', icon: Timer, tile: 'neutral', label: 'nav.admin_jobs' },
   { group: 'admin', module: null, admin: true, mobile: 'none', to: '/admin/banking', icon: Landmark, tile: 'neutral', label: 'nav.admin_banking' },

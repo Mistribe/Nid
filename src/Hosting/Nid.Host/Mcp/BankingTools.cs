@@ -16,7 +16,7 @@ public sealed class BankingTools
 {
     [McpServerTool(Name = "list_bank_transactions", ReadOnly = true)]
     [Description("The booked bank lines of the accounts the person reads, newest first, 50 per page, each with its link (the charge it pays) when the "
-        + "person may see it. By default only the lines not linked yet. " + McpSetup.Untrusted)]
+        + "person may see it, and its note (propose_set_bank_note). By default only the lines not linked yet. " + McpSetup.Untrusted)]
     public static Task<CallToolResult> ListBankTransactions(IServiceProvider services,
         [Description("Only the lines of the account associated with this envelope (list_envelopes).")] Guid? envelopeId = null,
         [Description("ISO first booking date (yyyy-mm-dd).")] string? from = null, [Description("ISO last booking date (yyyy-mm-dd).")] string? to = null,
@@ -26,8 +26,9 @@ public sealed class BankingTools
             ? McpCalls.RunAsync(services, r => new ListBankTransactionsQuery(new ItemId(envelope), r.OptionalDate(from, "from"), r.OptionalDate(to, "to"), page, state), ct)
             : McpCalls.RunAsync(services, r => new ListBankLinesQuery(state, r.OptionalDate(from, "from"), r.OptionalDate(to, "to"), page), ct);
 
-    /// <summary>One line to categorise: what the person sees on the statement, and the id to propose a category for.</summary>
-    public sealed record UncategorisedLine(Guid Id, LocalDate BookedOn, string Label, string? Counterparty, string Amount, string Currency, string AccountName);
+    /// <summary>One line to categorise: what the person sees on the statement, its note (#892), and the id to propose a category for.</summary>
+    public sealed record UncategorisedLine(Guid Id, LocalDate BookedOn, string Label, string? Counterparty, string Amount, string Currency, string AccountName,
+        string? Note);
 
     /// <summary>A category a line may take: <paramref name="Kind"/> is expense, income or transfer.</summary>
     public sealed record CategoryChoice(Guid Id, string Name, string? ParentName, string Kind);
@@ -49,7 +50,7 @@ public sealed class BankingTools
         return await McpCalls.RunAsync(services, () => new ListBankLinesQuery("all", null, null, page, Uncategorised: true), (BankTransactionPage lines) =>
         {
             return new UncategorisedLines(
-                [.. lines.Items.Select(t => new UncategorisedLine(t.Id, t.BookedOn, t.Label, t.Counterparty, t.Amount, t.Currency, t.AccountName))], lines.HasMore,
+                [.. lines.Items.Select(t => new UncategorisedLine(t.Id, t.BookedOn, t.Label, t.Counterparty, t.Amount, t.Currency, t.AccountName, t.Note))], lines.HasMore,
                 [.. categories.Where(c => !c.Archived).Select(c => new CategoryChoice(c.Id, c.Name, c.ParentId is { } p ? names.GetValueOrDefault(p) : null, c.Kind))]);
         }, ct);
     }

@@ -1,5 +1,6 @@
 using Nid.Core.Application.Fx;
 using Nid.Investments.Application.Prices;
+using Nid.RealEstate.Application.Dvf;
 using Nid.RealEstate.Application.Irl;
 using Nid.Platform.Contracts;
 using Nid.Subscriptions.Application.Catalog;
@@ -76,6 +77,14 @@ public class AdminMarkerTests
     {
         Type[] irl = [typeof(CollectIrlCommand), typeof(RequestIrlSyncCommand), typeof(GetIrlAdminQuery), typeof(GetIrlRunsQuery), typeof(SetIrlValueCommand)];
         Assert.DoesNotContain(irl, t => !typeof(IAdminOnly).IsAssignableFrom(t));
+    }
+
+    /// <summary>#11: the public sales load, its trigger, its journal and its départements are the admin's.</summary>
+    [Fact]
+    public void The_dvf_load_is_admin_only()
+    {
+        Type[] dvf = [typeof(CollectDvfCommand), typeof(RequestDvfSyncCommand), typeof(GetDvfRunsQuery), typeof(GetDvfDepartementsQuery)];
+        Assert.DoesNotContain(dvf, t => !typeof(IAdminOnly).IsAssignableFrom(t));
     }
 
     /// <summary>docs/ai/README.md §12 (#585): only an admin configures the AI (workers, data policy, uses, budget, retention, jobs);

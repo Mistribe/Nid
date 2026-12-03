@@ -7,7 +7,7 @@ public sealed class LineRecategoriser(ILinkStore links, ICategoryStore categorie
 {
     public async Task ApplyAsync(BankTransaction line, CancellationToken ct)
     {
-        // The link does not keep its charge's kind: the item's kind stands in, as for the backfill.
+        // The link does not keep its charge's kind: its key or the item's kind stands in, as for the backfill.
         if ((await links.ForTransactionsAsync([line.Id], ct)).GetValueOrDefault(line.Id) is { } link
             && await reader.KeyAsync(link, null, line.Amount > 0, ct) is { } key
             && await categories.ResolveKeyAsync(key, ct) is { } category)

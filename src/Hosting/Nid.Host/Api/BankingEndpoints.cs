@@ -140,6 +140,12 @@ public static class BankingEndpoints
                 => (await invoker.InvokeAsync(new BankAccountOverviewQuery(id), ct)).ToHttp(overview => overview))
             .Returns<BankAccountOverview>();
 
+        // #873: « Fusionner dans un autre compte »: without intoAccountId, the accounts offered; confirm=false previews, writing nothing.
+        api.MapPost("/accounts/{id:guid}/merge", async (Guid id, BankAccountMergeBody body, IInvoker invoker, CancellationToken ct)
+                => (await invoker.InvokeAsync(new MergeBankAccountCommand(id, body.IntoAccountId, body.Confirm ?? false, body.KeepProbablyKnown ?? false), ct))
+                    .ToHttp(view => view))
+            .Returns<BankAccountMergeView>();
+
         // #346: « Créer une enveloppe » in « Régler »: the envelope and the link, together or neither.
         api.MapPost("/accounts/{id:guid}/envelope", async (Guid id, BankAccountEnvelopeBody body, IInvoker invoker, CancellationToken ct) =>
             {
@@ -452,12 +458,18 @@ public static class BankingEndpoints
                     return Results.Problem(statusCode: StatusCodes.Status400BadRequest, detail: "The file part is required.");
                 if (file.Length > StatementReader.MaxBytes)
                     return tooLarge;
-                Guid? envelopeId = null;
+                Guid? envelopeId = null, accountId = null;
                 if (Text("envelopeId") is { } rawEnvelope)
                 {
                     if (!Guid.TryParse(rawEnvelope, out var parsed))
                         return Results.Problem(statusCode: StatusCodes.Status400BadRequest, detail: "The envelopeId is not a valid identifier.");
                     envelopeId = parsed;
+                }
+                if (Text("accountId") is { } rawAccount)
+                {
+                    if (!Guid.TryParse(rawAccount, out var parsed))
+                        return Results.Problem(statusCode: StatusCodes.Status400BadRequest, detail: "The accountId is not a valid identifier.");
+                    accountId = parsed;
                 }
                 bool? Flag(string name) => Text(name) is not { } raw ? false : bool.TryParse(raw, out var value) ? value : null;
                 if (Flag("confirm") is not { } confirm || Flag("keepProbablyKnown") is not { } keep)
@@ -466,7 +478,7 @@ public static class BankingEndpoints
                 await using var stream = file.OpenReadStream();
                 var content = new byte[file.Length];
                 await stream.ReadExactlyAsync(content, ct);
-                return (await invoker.InvokeAsync(new ImportStatementCommand(content, envelopeId is { } id ? new ItemId(id) : null, confirm, keep), ct))
+                return (await invoker.InvokeAsync(new ImportStatementCommand(content, envelopeId is { } id ? new ItemId(id) : null, confirm, keep, accountId), ct))
                     .ToHttp(view => view);
             })
             .Accepts<StatementForm>("multipart/form-data")
@@ -510,7 +522,7 @@ public static class BankingEndpoints
     private const long FormSlack = 64 * 1024;
 
     /// <summary>The import form, for the OpenAPI document only: the route reads the form itself.</summary>
-    public sealed record StatementForm(IFormFile File, Guid? EnvelopeId, bool Confirm, bool KeepProbablyKnown);
+    public sealed record StatementForm(IFormFile File, Guid? EnvelopeId, bool Confirm, bool KeepProbablyKnown, Guid? AccountId);
 
     private static string Callback(IOptions<NidAuthOptions> auth) => auth.Value.PublicUrl.TrimEnd('/') + CallbackPath;
 
@@ -606,6 +618,10 @@ public static class BankingEndpoints
     /// <summary>#449: a suggestion dismissed: its pattern, <c>direction</c> <c>debit</c> or <c>credit</c>, and its category.</summary>
     [JsonUnmappedMemberHandling(JsonUnmappedMemberHandling.Disallow)]
     public sealed record SuggestionDismissalBody(string? Pattern, string? Direction, Guid? CategoryId);
+
+    /// <summary>#873: the account to merge into (none: the accounts offered), and whether to write it.</summary>
+    [JsonUnmappedMemberHandling(JsonUnmappedMemberHandling.Disallow)]
+    public sealed record BankAccountMergeBody(Guid? IntoAccountId, bool? Confirm, bool? KeepProbablyKnown);
 
     /// <summary>Without <c>connectionId</c>, every connection of the person.</summary>
     [JsonUnmappedMemberHandling(JsonUnmappedMemberHandling.Disallow)]

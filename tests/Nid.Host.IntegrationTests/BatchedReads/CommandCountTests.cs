@@ -1,5 +1,6 @@
 using System.Net;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.EntityFrameworkCore.Diagnostics;
 using Microsoft.Extensions.DependencyInjection;
 using Nid.Banking.Infrastructure.Persistence;
 using Nid.Childcare.Infrastructure.Persistence;
@@ -138,20 +139,20 @@ public class CommandCountTests(PostgresFixture fixture) : IClassFixture<Postgres
         Assert.Equal(once, twice);
     }
 
-    private static void Count(IServiceCollection services, CommandCounter counter)
+    internal static void Count(IServiceCollection services, params IInterceptor[] counters)
     {
-        services.ConfigureDbContext<CoreDbContext>(o => o.AddInterceptors(counter));
-        services.ConfigureDbContext<SubscriptionsDbContext>(o => o.AddInterceptors(counter));
-        services.ConfigureDbContext<InvestmentsDbContext>(o => o.AddInterceptors(counter));
-        services.ConfigureDbContext<IncomeDbContext>(o => o.AddInterceptors(counter));
-        services.ConfigureDbContext<GoalsDbContext>(o => o.AddInterceptors(counter));
-        services.ConfigureDbContext<Nid.Assets.Infrastructure.Persistence.AssetsDbContext>(o => o.AddInterceptors(counter));
-        services.ConfigureDbContext<Nid.Tax.Infrastructure.Persistence.TaxDbContext>(o => o.AddInterceptors(counter));
-        services.ConfigureDbContext<RealEstateDbContext>(o => o.AddInterceptors(counter));
-        services.ConfigureDbContext<PlatformDbContext>(o => o.AddInterceptors(counter));
-        services.ConfigureDbContext<BankingDbContext>(o => o.AddInterceptors(counter));
-        services.ConfigureDbContext<ChildcareDbContext>(o => o.AddInterceptors(counter));
-        services.ConfigureDbContext<DocumentsDbContext>(o => o.AddInterceptors(counter));
+        services.ConfigureDbContext<CoreDbContext>(o => o.AddInterceptors(counters));
+        services.ConfigureDbContext<SubscriptionsDbContext>(o => o.AddInterceptors(counters));
+        services.ConfigureDbContext<InvestmentsDbContext>(o => o.AddInterceptors(counters));
+        services.ConfigureDbContext<IncomeDbContext>(o => o.AddInterceptors(counters));
+        services.ConfigureDbContext<GoalsDbContext>(o => o.AddInterceptors(counters));
+        services.ConfigureDbContext<Nid.Assets.Infrastructure.Persistence.AssetsDbContext>(o => o.AddInterceptors(counters));
+        services.ConfigureDbContext<Nid.Tax.Infrastructure.Persistence.TaxDbContext>(o => o.AddInterceptors(counters));
+        services.ConfigureDbContext<RealEstateDbContext>(o => o.AddInterceptors(counters));
+        services.ConfigureDbContext<PlatformDbContext>(o => o.AddInterceptors(counters));
+        services.ConfigureDbContext<BankingDbContext>(o => o.AddInterceptors(counters));
+        services.ConfigureDbContext<ChildcareDbContext>(o => o.AddInterceptors(counters));
+        services.ConfigureDbContext<DocumentsDbContext>(o => o.AddInterceptors(counters));
     }
 
     /// <summary>The read made once to warm it (query compilation, first-request work), then counted on a second read.</summary>

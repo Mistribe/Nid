@@ -25,6 +25,34 @@ public class ChargeMatchTests
     public void A_charge_outside_tolerance_is_not_near()
         => Assert.Empty(ChargeMatch.Near(L(D(3, 11), -12.99m), [C(0, D(3, 5), 12.99m)]));
 
+    [Theory]
+    [InlineData(6, true)] // due the 1st, usually taken the 5th
+    [InlineData(10, true)]
+    [InlineData(11, false)]
+    [InlineData(-3, true)] // still near its own date
+    public void A_charge_is_near_its_usual_day_too(int late, bool expected)
+        => Assert.Equal(expected, ChargeMatch.Near(L(D(3, 1).PlusDays(late - 1), -20m), [C(0, D(3, 1), 20m) with { Delay = 4 }]).Count == 1);
+
+    [Fact]
+    public void The_nearest_usual_day_wins_over_the_nearest_date()
+        => Assert.Equal([0, 1], ChargeMatch.Near(L(D(3, 28), -20m), [C(0, D(3, 1), 20m) with { Delay = 27 }, C(1, D(4, 1), 20m) with { Delay = 27 }]));
+
+    [Fact]
+    public void The_usual_delay_is_the_median_of_the_last_links()
+    {
+        (string?, LocalDate)[] links =
+        [
+            ("2026-01-01", D(1, 31)), // the seventh last: out
+            ("2026-02-01", D(2, 5)), ("2026-03-01", D(3, 5)), ("2026-04-01", D(4, 7)), ("2026-05-01", D(5, 5)), ("2026-06-01", D(6, 6)), ("2026-07-01", D(7, 20)),
+            ("insurance:2026-07-01", D(7, 1)), ("purchase:0a1b", D(7, 2)), ("rent:2026-07", D(7, 9)), (null, D(7, 3)),
+        ];
+        Assert.Equal(4, ChargeDelay.Usual("", links));
+        Assert.Equal(0, ChargeDelay.Usual("insurance", links));
+        Assert.Equal(0, ChargeDelay.Usual("rent", links));
+        Assert.Equal(-2, ChargeDelay.Usual("cost:0a1b", [("cost:0a1b:2026-03-05", D(3, 3))]));
+        Assert.Equal(0, ChargeDelay.Usual("", []));
+    }
+
     [Fact]
     public void A_credit_never_matches_a_debit_charge()
         => Assert.Empty(ChargeMatch.Near(L(D(3, 5), 12.99m), [C(0, D(3, 5), 12.99m)]));
@@ -52,4 +80,38 @@ public class ChargeMatchTests
     [Fact]
     public void One_agreeing_charge_among_near_ones_is_the_candidate()
         => Assert.Equal(1, ChargeMatch.SingleCandidate(L(D(3, 5), -9.99m), [C(0, D(3, 4), 19.99m), C(1, D(3, 6), 9.99m)], _ => null));
+
+    [Theory]
+    [InlineData(5, -13.99, 31, false)] // a price change, one line a month
+    [InlineData(5, -80.00, 5, true)]
+    [InlineData(5, -80.00, 6, false)]
+    [InlineData(5, -12.99, 0, false)] // the same amount twice
+    public void Two_amounts_too_close_to_be_two_charges(int tolerance, double amount, int days, bool expected)
+        => Assert.Equal(expected, ChargeMatch.SeveralAmounts([L(D(3, 5).PlusDays(days), (decimal)amount), L(D(3, 5), -12.99m), L(D(2, 5), -12.99m)], tolerance));
+
+    [Theory]
+    [InlineData(-400.00, -600.00, 0, true)] // 1 000 in two lines
+    [InlineData(-400.00, -600.00, 6, false)] // the second is not near the charge
+    [InlineData(-400.00, -500.00, 0, false)]
+    [InlineData(-400.00, 600.00, 0, false)] // a refund is not a part
+    public void Lines_near_a_charge_that_add_up_to_it_pay_it_in_parts(double first, double second, int late, bool expected)
+        => Assert.Equal(expected, ChargeMatch.PaidInParts([L(D(3, 4), (decimal)first), L(D(3, 7).PlusDays(late), (decimal)second)], C(0, D(3, 5), 1000m)));
+
+    [Theory]
+    [InlineData(new double[0], false)]
+    [InlineData(new[] { -20.0 }, true)]
+    [InlineData(new[] { -22.0 }, true)]
+    [InlineData(new[] { -12.0 }, false)] // a first part
+    [InlineData(new[] { -12.0, -8.0 }, true)]
+    [InlineData(new[] { 20.0 }, false)] // a refund pays nothing
+    public void A_charge_is_paid_when_its_lines_add_up_to_it(double[] linked, bool expected)
+        => Assert.Equal(expected, ChargeMatch.Paid(C(0, D(3, 5), 20m), linked.Select(a => L(D(3, 5), (decimal)a))));
+
+    [Theory]
+    [InlineData("2026-10-05", "")]
+    [InlineData("insurance:2026-10-05", "insurance")]
+    [InlineData("cost:0a1b:2026-10-05", "cost:0a1b")]
+    [InlineData("rent:2026-10", "rent")]
+    [InlineData("purchase:0a1b", "")]
+    public void A_charge_family_is_its_key_without_the_date(string key, string expected) => Assert.Equal(expected, ChargeFamily.Of(key));
 }

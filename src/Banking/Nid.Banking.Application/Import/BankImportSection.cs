@@ -227,6 +227,7 @@ public sealed class BankImportSection(
         }
 
         var (toLink, notLinked) = await LinksAsync(false, ct);
+        var linked = new List<(BankLink Link, TransactionLinkState State, bool Credit)>();
         foreach (var (plan, line) in toLink)
         {
             // The item's real id: one created by this import was planned at validation.
@@ -242,9 +243,10 @@ public sealed class BankImportSection(
             var link = new BankLink(
                 line!.Id, target?.Item1, target?.Item2, key, plan.Counterpart?.Id, plan.Outcome, plan.Expected,
                 $"person:{context.Actor.Value:D}", InstantPattern.ExtendedIso.Parse(plan.Record.DecidedAt).Value);
-            await links.SetAsync(link, plan.Counterpart is null ? TransactionLinkState.Linked : TransactionLinkState.Internal, ct,
-                await categories.KeyAsync(link, null, line.Amount > 0, ct));
+            linked.Add((link, plan.Counterpart is null ? TransactionLinkState.Linked : TransactionLinkState.Internal, line.Amount > 0));
         }
+        var keys = await categories.KeysAsync(linked.Select(l => (l.Link, (string?)null, l.Credit)).ToList(), ct);
+        await links.SetManyAsync(linked.Select((l, i) => new LinkWrite(l.Link, l.State, keys[i])).ToList(), ct);
         var (rulesCreated, rulesKnown) = await RuleCountsAsync(context, ct);
         foreach (var rule in rulePlans)
         {

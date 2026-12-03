@@ -62,13 +62,13 @@ public sealed record RevokeTokensCommand(PersonId Person) : ICommand<TokensRevok
 public sealed record GetHouseholdSettingsQuery : IQuery<HouseholdSettingsInfo>, IAdminOnly;
 
 public sealed record UpdateHouseholdSettingsCommand(
-    int? MaxAdults, string? ReferenceCurrency, bool? PricesEnabled, bool? IrlEnabled = null, bool? BankingEnabled = null, bool? InflationEnabled = null)
+    int? MaxAdults, string? ReferenceCurrency, bool? PricesEnabled, bool? IrlEnabled = null, bool? BankingEnabled = null, bool? InflationEnabled = null, bool? DvfEnabled = null)
     : ICommand<HouseholdSettingsInfo>, IAdminOnly, IRecordsSecurityEvent
 {
     public SecurityEvent? EventFor(object response)
     {
         var fields = new[] { MaxAdults is null ? null : "max_adults", ReferenceCurrency is null ? null : "reference_currency", PricesEnabled is null ? null : "prices_enabled", IrlEnabled is null ? null : "irl_enabled",
-            BankingEnabled is null ? null : "banking_enabled", InflationEnabled is null ? null : "inflation_enabled" };
+            BankingEnabled is null ? null : "banking_enabled", InflationEnabled is null ? null : "inflation_enabled", DvfEnabled is null ? null : "dvf_enabled" };
         var joined = string.Join(",", fields.OfType<string>());
         // No field was given (Minor #4): nothing changed, so nothing is worth an event.
         return joined.Length == 0 ? null : new SecurityEvent(SecurityEventNames.HouseholdSettingsChanged, null, [],
@@ -141,7 +141,7 @@ public sealed class UpdateHouseholdSettingsHandler(IHouseholdSettings settings)
 {
     public async ValueTask<Result<HouseholdSettingsInfo>> HandleAsync(UpdateHouseholdSettingsCommand command, CancellationToken ct = default)
         => await settings.UpdateAsync(new HouseholdSettingsChange(
-            command.MaxAdults, command.ReferenceCurrency, command.PricesEnabled, command.IrlEnabled, command.BankingEnabled, command.InflationEnabled), ct);
+            command.MaxAdults, command.ReferenceCurrency, command.PricesEnabled, command.IrlEnabled, command.BankingEnabled, command.InflationEnabled, command.DvfEnabled), ct);
 }
 
 /// <summary>

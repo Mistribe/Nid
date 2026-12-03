@@ -33,6 +33,9 @@ function fieldsShape(t: TFunction) {
     fiscalHp: z.string(),
     energy: z.string(),
     depreciationRate: z.string(),
+    // #651: the household's dates, future ones too; empty inspection: the server's suggestion.
+    nextInspectionOn: z.string(),
+    nextServiceOn: z.string(),
     note: z.string().max(2000, t('investments_form.note_too_long')),
   };
 }
@@ -57,8 +60,11 @@ export function checkVehicle(v: VehicleValues, ctx: z.RefinementCtx, t: TFunctio
   if (!optional(pastDate)(v.mileageOn)) issue('mileageOn', t('assets_form.date_past'));
   if (!optional((x) => FISCAL_HP.test(x) && asNumber(x) >= 1)(v.fiscalHp)) issue('fiscalHp', t('assets_form.fiscal_hp_format'));
   if (!optional((x) => DEPRECIATION.test(x) && asNumber(x) > 0)(v.depreciationRate ?? '')) issue('depreciationRate', t('assets_form.depreciation_format'));
+  for (const due of ['nextInspectionOn', 'nextServiceOn'] as const)
+    if (!optional((x) => ISO_DATE.test(x) && x >= '1900-01-01')(v[due] ?? '')) issue(due, t('field_error.request_date'));
 }
-type VehicleValues = { kind: string; registeredOn: string; mileageKm: string; mileageOn: string; fiscalHp: string; energy: string; depreciationRate?: string };
+type VehicleValues = { kind: string; registeredOn: string; mileageKm: string; mileageOn: string; fiscalHp: string; energy: string; depreciationRate?: string;
+  nextInspectionOn?: string; nextServiceOn?: string };
 
 const dated = (t: TFunction) => z.string().refine(optional((v) => ISO_DATE.test(v) && v >= '1900-01-01'), t('edit.required'))
   .refine((v) => v <= todayIso(), t('field_error.core_date_in_future'));
@@ -101,6 +107,8 @@ const vehicle = (v: VehicleValues) => v.kind === 'vehicle' ? {
   ...(v.fiscalHp.trim() ? { fiscalHp: asNumber(v.fiscalHp) } : {}),
   ...(v.energy ? { energy: v.energy } : {}),
   ...(v.depreciationRate?.trim() ? { depreciationRate: asNumber(v.depreciationRate) } : {}),
+  ...(v.nextInspectionOn ? { nextInspectionOn: v.nextInspectionOn } : {}),
+  ...(v.nextServiceOn ? { nextServiceOn: v.nextServiceOn } : {}),
 } : {};
 
 /** The creation request: empty optional fields are left out, so the server answers what is missing. */
@@ -129,11 +137,13 @@ export function editDefaults(a: AssetView): EditAssetValues {
     registeredOn: a.registeredOn ?? '', mileageKm: a.mileageKm == null ? '' : String(a.mileageKm), mileageOn: a.mileageOn ?? '',
     fiscalHp: a.fiscalHp == null ? '' : String(a.fiscalHp), energy: a.energy ?? '',
     depreciationRate: a.depreciationRate == null ? '' : toFieldAmount(String(a.depreciationRate)),
+    // Only the household's own date: a suggested one stays the server's, so it keeps moving with the inspections recorded.
+    nextInspectionOn: a.nextInspection?.basis === 'household' ? a.nextInspection.on : '', nextServiceOn: a.nextServiceOn ?? '',
     purchasePrice: a.purchasePrice ? toFieldAmount(a.purchasePrice.amount.replace(/\.00$/, '')) : '', purchasedOn: a.purchasedOn ?? '',
   };
 }
 
-const OWN = ['name', 'kind', 'weightGrams', 'fineness', 'registeredOn', 'mileageKm', 'mileageOn', 'fiscalHp', 'energy', 'depreciationRate', 'note'] as const;
+const OWN = ['name', 'kind', 'weightGrams', 'fineness', 'registeredOn', 'mileageKm', 'mileageOn', 'fiscalHp', 'energy', 'depreciationRate', 'nextInspectionOn', 'nextServiceOn', 'note'] as const;
 
 /** A server path to the field that owns it: the one value is the form's amount and its date. */
 export function assetFieldPath(path: string): (typeof OWN)[number] | 'amount' | 'valueOn' | 'purchasePrice' | 'purchasedOn' | undefined {

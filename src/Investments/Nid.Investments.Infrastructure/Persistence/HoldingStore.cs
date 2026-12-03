@@ -102,14 +102,25 @@ public sealed class HoldingStore(InvestmentsDbContext db) : IHoldingStore
             r.Lines.OrderBy(l => l.HoldingId).Select(l => new SnapshotLine(l.HoldingId, l.Units, l.UnitPrice, l.Value, l.CostBasisPerUnit)).ToList())).ToList();
     }
 
-    public async Task SaveSnapshotAsync(HoldingSnapshot snapshot, CancellationToken ct)
+    public Task SaveSnapshotAsync(HoldingSnapshot snapshot, CancellationToken ct) => SaveSnapshotsAsync([snapshot], ct);
+
+    public async Task SaveSnapshotsAsync(IReadOnlyList<HoldingSnapshot> snapshots, CancellationToken ct)
     {
-        var row = await db.HoldingSnapshots.Include(s => s.Lines).SingleOrDefaultAsync(s => s.Id == snapshot.Id, ct);
-        if (row is null)
+        if (snapshots.Count == 0)
+            return;
+        var ids = snapshots.Select(s => s.Id).ToList();
+        var rows = await db.HoldingSnapshots.Include(s => s.Lines).Where(s => ids.Contains(s.Id)).ToDictionaryAsync(s => s.Id, ct);
+        foreach (var snapshot in snapshots)
         {
-            row = new HoldingSnapshotRow { Id = snapshot.Id, EnvelopeItemId = snapshot.Envelope.Value };
-            db.HoldingSnapshots.Add(row);
+            if (!rows.TryGetValue(snapshot.Id, out var row))
+                db.HoldingSnapshots.Add(rows[snapshot.Id] = row = new HoldingSnapshotRow { Id = snapshot.Id, EnvelopeItemId = snapshot.Envelope.Value });
+            Copy(snapshot, row);
         }
+        await db.SaveChangesAsync(ct);
+    }
+
+    private static void Copy(HoldingSnapshot snapshot, HoldingSnapshotRow row)
+    {
         row.AsOf = snapshot.AsOf;
         row.SourceLabel = snapshot.SourceLabel;
         row.Complete = snapshot.Complete;
@@ -128,7 +139,6 @@ public sealed class HoldingStore(InvestmentsDbContext db) : IHoldingStore
             target.Value = line.Value;
             target.CostBasisPerUnit = line.CostBasisPerUnit;
         }
-        await db.SaveChangesAsync(ct);
     }
 
     public async Task DeleteSnapshotAsync(Guid snapshot, CancellationToken ct)
@@ -200,12 +210,21 @@ public sealed class HoldingStore(InvestmentsDbContext db) : IHoldingStore
             marks);
     }
 
-    public async Task MarkAsync(HoldingTable table, Guid id, ImportMark mark, CancellationToken ct)
+    public async Task MarkManyAsync(HoldingTable table, IReadOnlyDictionary<Guid, ImportMark> marks, CancellationToken ct)
     {
-        var row = await Marked(table).SingleAsync(r => r.Id == id, ct);
-        row.ImportRef = mark.Ref;
-        row.ImportHash = mark.Hash;
-        row.ImportedBy = mark.ImportedBy.Value;
+        if (marks.Count == 0)
+            return;
+        var ids = marks.Keys.ToList();
+        var rows = await Marked(table).Where(r => ids.Contains(r.Id)).ToListAsync(ct);
+        if (rows.Count != marks.Count)
+            throw new InvalidOperationException("A row to mark does not exist.");
+        foreach (var row in rows)
+        {
+            var mark = marks[row.Id];
+            row.ImportRef = mark.Ref;
+            row.ImportHash = mark.Hash;
+            row.ImportedBy = mark.ImportedBy.Value;
+        }
         await db.SaveChangesAsync(ct);
     }
 

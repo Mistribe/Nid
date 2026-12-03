@@ -24,6 +24,7 @@ using Nid.Investments.Contracts;
 using Nid.Investments.Infrastructure.Persistence;
 using Nid.Platform;
 using Nid.Platform.Contracts;
+using Nid.Platform.Import;
 using Nid.Platform.Infrastructure.Persistence;
 using UnambitiousFx.Myelin;
 using Nid.RealEstate.Contracts;
@@ -87,6 +88,8 @@ var bankingKey = Nid.Banking.Contracts.BankingKey.Inspect(builder.Configuration.
 builder.Services.AddSingleton(bankingKey);
 var irlOptions = builder.Configuration.GetSection("Irl").Get<IrlOptions>() ?? new IrlOptions();
 builder.Services.AddSingleton(irlOptions);
+var dvfOptions = builder.Configuration.GetSection("Dvf").Get<DvfOptions>() ?? new DvfOptions();
+builder.Services.AddSingleton(dvfOptions);
 var inflationOptions = builder.Configuration.GetSection("Inflation").Get<InflationOptions>() ?? new InflationOptions();
 builder.Services.AddSingleton(inflationOptions);
 // Post-configured, so the section overrides Nid's defaults (NidOutbound.Apply in AddNid) whatever the order.
@@ -127,10 +130,13 @@ var smtpOptions = demo.Enabled ? new SmtpOptions() : builder.Configuration.GetSe
 smtpOptions.Validate(builder.Configuration["Auth:PublicUrl"]);
 builder.Services.AddNidEmail(smtpOptions, builder.Configuration["Auth:PublicUrl"] ?? "");
 builder.Services.AddNid(connectionString);
+// The only imports a demo runs are its own, on start (visitors' are refused): they get longer than a request.
+if (demo.Enabled)
+    builder.Services.AddSingleton(new ImportOptions { OperationTimeout = DemoHousehold.LoadTimeout });
 builder.Services.AddNidOpenApi();
 if (!generatingOpenApi && !adminMode && builder.Configuration.GetValue("Jobs:Enabled", true))
 {
-    builder.Services.AddNidJobs(connectionString, fxOptions, priceOptions, irlOptions, inflationOptions, bankingOptions, builder.Configuration.GetValue("Jobs:SchedulerName", "nid")!);
+    builder.Services.AddNidJobs(connectionString, fxOptions, priceOptions, irlOptions, dvfOptions, inflationOptions, bankingOptions, builder.Configuration.GetValue("Jobs:SchedulerName", "nid")!);
     // Startup work, not a job: it must not show on the admin Jobs screen.
     builder.Services.AddHostedService<Nid.Host.Jobs.CategoryBackfillStartup>();
     // Model jobs and worker declarations (docs/ai/README.md §4): a loop of its own, not on the Jobs screen.

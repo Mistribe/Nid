@@ -30,16 +30,16 @@ public static class AdminEndpoints
     [JsonUnmappedMemberHandling(JsonUnmappedMemberHandling.Disallow)]
     public sealed record HouseholdBody(
         int? MaxAdults, string? ReferenceCurrency, bool? PricesEnabled, bool? IrlEnabled, bool? BankingEnabled, string? EnableBankingAppId,
-        int? BankRetentionMonths, bool? ClearBankRetention, bool? InflationEnabled = null);
+        int? BankRetentionMonths, bool? ClearBankRetention, bool? InflationEnabled = null, bool? DvfEnabled = null);
 
     /// <summary>The household's settings with Banking's own (#513), as the admin area reads them.</summary>
     public sealed record HouseholdSettingsView(
         int MaxAdults, string ReferenceCurrency, int AdultCount, bool PricesEnabled, bool IrlEnabled, bool BankingEnabled, string? EnableBankingAppId,
-        int? BankRetentionMonths, bool InflationEnabled)
+        int? BankRetentionMonths, bool InflationEnabled, bool DvfEnabled)
     {
         public static HouseholdSettingsView From(HouseholdSettingsInfo settings, BankingSettingsView banking)
             => new(settings.MaxAdults, settings.ReferenceCurrency.Code, settings.AdultCount, settings.PricesEnabled, settings.IrlEnabled,
-                settings.BankingEnabled, banking.EnableBankingAppId, banking.BankRetentionMonths, settings.InflationEnabled);
+                settings.BankingEnabled, banking.EnableBankingAppId, banking.BankRetentionMonths, settings.InflationEnabled, settings.DvfEnabled);
     }
 
     public sealed record PersonIdResponse(Guid Id);
@@ -118,7 +118,7 @@ public static class AdminEndpoints
                 if (!banking.TryGetValue(out var saved))
                     return banking.ToHttp(b => b);
                 var household = await invoker.InvokeAsync(new UpdateHouseholdSettingsCommand(
-                    body.MaxAdults, body.ReferenceCurrency, body.PricesEnabled, body.IrlEnabled, body.BankingEnabled, body.InflationEnabled), ct);
+                    body.MaxAdults, body.ReferenceCurrency, body.PricesEnabled, body.IrlEnabled, body.BankingEnabled, body.InflationEnabled, body.DvfEnabled), ct);
                 if (household.TryGetValue(out _))
                     await transaction.CommitAsync(ct);
                 return household.ToHttp(settings => HouseholdSettingsView.From(settings, saved));

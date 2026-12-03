@@ -13,7 +13,7 @@ import '@/locales/deletion';
  * `closed`: the item is already ended, so no « end it instead » hint (nor for a kind without a close hint). With `approve` the confirm approves the proposal to delete it (with the preview's version) instead of calling the item's DELETE.
  */
 export default function DeleteItemFlow({ kind, id, onClose, approve, closed }: {
-  kind: DeletableKind; id: string; onClose: () => void; closed?: boolean; approve?: { proposalId: string; proposalVersion: number };
+  kind: DeletableKind; id: string; onClose: () => void; closed?: boolean; approve?: { proposalId: string; proposalVersion: number; acknowledged: string[] };
 }) {
   const { t } = useTranslation();
   const { $api } = useApi();
@@ -33,7 +33,9 @@ export default function DeleteItemFlow({ kind, id, onClose, approve, closed }: {
     },
   };
   const confirm = (version: number) => approve
-    ? approval.mutate({ params: { path: { id: approve.proposalId } }, body: { version: approve.proposalVersion, editedPayload: { id, version } } }, outcome)
+    ? approval.mutate({ params: { path: { id: approve.proposalId } }, body: {
+      version: approve.proposalVersion, editedPayload: { id, version }, ...(approve.acknowledged.length > 0 ? { acknowledged: approve.acknowledged } : {}),
+    } }, outcome)
     : remove.mutate({ id, version }, outcome);
   const active = approve ? approval : remove;
   return <DeleteItemDialog preview={preview.data} previewError={preview.error} closeHint={closed || !isClosable(kind) ? undefined : t(`deletion.close_hint.${kind}`)} pending={active.isPending}

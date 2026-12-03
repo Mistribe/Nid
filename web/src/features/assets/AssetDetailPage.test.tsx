@@ -184,6 +184,65 @@ describe('AssetDetailPage', () => {
   });
   const LINKED = { id: '0192f0bb-0000-7000-8000-0000000000a1', name: 'Assurance auto', price: { amount: '40.00', currency: 'EUR' }, every: { count: 3, unit: 'month' }, nextDeadline: '2026-12-01' };
 
+  // #651: the dates not to miss, as the server gives them.
+  const SUGGESTED = { on: '2027-05-01', basis: 'registration', overdue: false, suggestedOn: '2027-05-01' };
+
+  it('shows the next inspection, the next service and the linked contract due first', async () => {
+    const later = { ...LINKED, id: '0192f0bb-0000-7000-8000-0000000000a2', name: 'Assistance', nextDeadline: '2027-03-01' };
+    serve(assetView({ nextInspection: SUGGESTED, nextServiceOn: '2026-01-20', subscriptions: [later, LINKED] }));
+    const { user } = await renderApp(`/other-assets/${ASSET}`);
+
+    const figures = within(await screen.findByRole('region', { name: 'Valeur du bien' }));
+    expect(figures.getByText('1 mai 2027')).toBeInTheDocument();
+    expect(figures.getByText('20 janvier 2026')).toBeInTheDocument();
+    expect(figures.getByText('1 décembre 2026')).toBeInTheDocument();
+    expect(figures.getByText('Assurance auto')).toBeInTheDocument();
+    expect(figures.queryByText('en retard')).not.toBeInTheDocument();
+    await user.hover(figures.getByRole('button', { name: 'À propos : Prochain contrôle technique' }));
+    expect(await screen.findByRole('tooltip')).toHaveTextContent(/Proposé d’après la date de mise en circulation/);
+  });
+
+  it('flags an overdue inspection', async () => {
+    serve(assetView({ nextInspection: { on: '2023-03-01', basis: 'registration', overdue: true, suggestedOn: '2023-03-01' } }));
+    await renderApp(`/other-assets/${ASSET}`);
+
+    const figures = within(await screen.findByRole('region', { name: 'Valeur du bien' }));
+    expect(figures.getByText('en retard')).toBeInTheDocument();
+  });
+
+  it('sends the household’s inspection and service dates with the edit', async () => {
+    const puts: unknown[] = [];
+    serve(assetView({ note: null, nextInspection: SUGGESTED }), [], puts);
+    const { user } = await renderApp(`/other-assets/${ASSET}`);
+
+    await user.click(await screen.findByRole('button', { name: 'Modifier' }));
+    const dialog = within(await screen.findByRole('dialog', { name: 'Modifier le bien' }));
+    const inspection = dialog.getByLabelText('Prochain contrôle technique');
+    expect(inspection).toHaveValue('');
+    expect(dialog.getByText('Vide : le 1 mai 2027, proposé par Nid.')).toBeInTheDocument();
+    await user.type(inspection, '01/12/2026');
+    await user.type(dialog.getByLabelText('Prochain entretien'), '20/01/2026');
+    await user.click(dialog.getByRole('button', { name: 'Enregistrer' }));
+
+    await waitFor(() => expect(puts).toEqual([expect.objectContaining({ kind: 'vehicle', nextInspectionOn: '2026-12-01', nextServiceOn: '2026-01-20' })]));
+  });
+
+  it('goes back to the suggested inspection by clearing the household’s date', async () => {
+    const puts: Record<string, unknown>[] = [];
+    serve(assetView({ note: null, nextInspection: { on: '2026-12-01', basis: 'household', overdue: false, suggestedOn: '2027-05-01' } }), [], puts);
+    const { user } = await renderApp(`/other-assets/${ASSET}`);
+
+    await user.click(await screen.findByRole('button', { name: 'Modifier' }));
+    const dialog = within(await screen.findByRole('dialog', { name: 'Modifier le bien' }));
+    expect(dialog.getByLabelText('Prochain contrôle technique')).toHaveValue('01/12/2026');
+    await user.click(dialog.getByRole('button', { name: 'Revenir à la date proposée' }));
+    expect(dialog.getByLabelText('Prochain contrôle technique')).toHaveValue('');
+    await user.click(dialog.getByRole('button', { name: 'Enregistrer' }));
+
+    await waitFor(() => expect(puts).toHaveLength(1));
+    expect(puts[0]).not.toHaveProperty('nextInspectionOn');
+  });
+
   it('lists the linked subscriptions and unlinks one with a PUT', async () => {
     const unlinked: unknown[] = [];
     serve(assetView({ subscriptions: [LINKED] }));

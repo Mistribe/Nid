@@ -202,6 +202,59 @@ public class ValuationsTests(PostgresFixture postgres)
     }
 
     [Fact]
+    public async Task Record_many_saves_the_values_as_one_by_one()
+    {
+        await using var w = await FactWorld.NewAsync(postgres);
+        var item = await w.ItemAsync(w.Alice);
+
+        var saved = (await w.Valuations.RecordManyAsync(item,
+            [Value(item, June, 100m), new NewValuation(item, June.PlusDays(7), FactWorld.Eur(110m), "relevé")], TestContext.Current.CancellationToken)).Ok();
+
+        Assert.Equal([(June, FactWorld.Eur(100m), null), (June.PlusDays(7), FactWorld.Eur(110m), "relevé")], saved.Select(v => (v.AsOf, v.Value, v.Note)));
+        var rows = await w.Db.Valuations.AsNoTracking().ToListAsync(cancellationToken: TestContext.Current.CancellationToken);
+        Assert.Equal(saved.Select(v => v.Id).Order(), rows.Select(r => r.Id).Order());
+        Assert.All(rows, r => Assert.Equal(("manual", "ui", w.Alice.Value, "EUR", (Guid?)null, (Instant?)null),
+            (r.Source, r.CreatedVia, r.CreatedByPersonId, r.Currency, r.SupersedesId, r.RetiredAt)));
+        Assert.Empty((await w.Valuations.RecordManyAsync(item, [], TestContext.Current.CancellationToken)).Ok());
+    }
+
+    [Fact]
+    public async Task Record_many_refuses_them_all_and_replaces_nothing()
+    {
+        await using var w = await FactWorld.NewAsync(postgres);
+        var item = await w.ItemAsync(w.Alice);
+        var other = await w.ItemAsync(w.Alice);
+        (await w.Valuations.RecordAsync(Value(item, June, 100m), TestContext.Current.CancellationToken)).Ok();
+        var next = June.PlusDays(7);
+
+        foreach (var (values, code) in new (NewValuation[] Values, string Code)[]
+                 {
+                     ([Value(item, next, 1m), Value(item, June, 2m)], CoreFactCodes.FactConflict),
+                     ([Value(item, next, 1m), Value(item, next, 2m)], CoreFactCodes.FactConflict),
+                     ([Value(item, next, 1m), Value(item, FactWorld.Today.PlusDays(1), 2m)], CoreFactCodes.DateInFuture),
+                     ([Value(item, next, 1m), new NewValuation(item, June.PlusDays(1), FactWorld.Usd(2m), null)], CoreFactCodes.CurrencyMismatch),
+                     ([Value(item, next, 1m), Value(other, June, 2m)], CoreFactCodes.InvalidFact),
+                 })
+            Assert.Equal(code, Code(await w.Valuations.RecordManyAsync(item, values, TestContext.Current.CancellationToken)));
+
+        Assert.Equal(1, await RowsAsync(w));
+        Assert.Equal(FactWorld.Eur(100m), (await w.Valuations.LatestAsync(item, June, TestContext.Current.CancellationToken)).Ok().Value!.Value);
+    }
+
+    [Fact]
+    public async Task Record_many_needs_write_access_to_the_item()
+    {
+        await using var w = await FactWorld.NewAsync(postgres);
+        var hidden = await w.ItemAsync(w.Alice, Visibility.Private);
+        var readable = await w.ItemAsync(w.Alice, Visibility.Shared);
+        w.Act(w.Bob);
+
+        Assert.IsType<NotFoundFailure>(FailureOf(await w.Valuations.RecordManyAsync(hidden, [Value(hidden, June, 1m)], TestContext.Current.CancellationToken)));
+        Assert.IsType<UnauthorizedFailure>(FailureOf(await w.Valuations.RecordManyAsync(readable, [Value(readable, June, 1m)], TestContext.Current.CancellationToken)));
+        Assert.Equal(0, await RowsAsync(w));
+    }
+
+    [Fact]
     public async Task Parallel_records_of_one_date_leave_one_current_value_and_no_exception()
     {
         await using var w = await FactWorld.NewAsync(postgres);

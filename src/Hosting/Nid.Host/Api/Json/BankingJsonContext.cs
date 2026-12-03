@@ -68,4 +68,6 @@ namespace Nid.Host.Api.Json;
 [JsonSerializable(typeof(BankingDiagnosticsView))]
 [JsonSerializable(typeof(BankingConnectionTestView))]
 [JsonSerializable(typeof(Nid.Banking.Application.Files.StatementImportView))]
+[JsonSerializable(typeof(BankingEndpoints.BankAccountMergeBody))]
+[JsonSerializable(typeof(Nid.Banking.Application.Files.BankAccountMergeView))]
 internal sealed partial class BankingJsonContext : JsonSerializerContext;

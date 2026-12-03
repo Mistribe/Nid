@@ -48,6 +48,7 @@ public sealed class CoreDbContext(DbContextOptions<CoreDbContext> options) : DbC
             e.Property(x => x.IrlEnabled).HasDefaultValue(false);
             e.Property(x => x.InflationEnabled).HasDefaultValue(true);
             e.Property(x => x.BankingEnabled).HasDefaultValue(false);
+            e.Property(x => x.DvfEnabled).HasDefaultValue(false);
         });
 
         // Property purchase scenario spec §5: the document of a registry item.

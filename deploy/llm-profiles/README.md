@@ -2,7 +2,7 @@
 
 Les fournisseurs cloud que Nid sait appeler (`docs/ingestion/llm-providers.md` §4), un fichier par offre. Ils sont
 embarqués dans l'image : les changer, c'est publier une nouvelle version de Nid. Un administrateur active un profil dans
-Réglages › IA, après avoir confirmé la région du foyer, entré la clé du fournisseur et accepté les conditions datées.
+Administration › IA › Fournisseurs cloud, après avoir confirmé la région du foyer, entré la clé du fournisseur et accepté les conditions datées.
 
 | Champ | Contenu |
 |---|---|
@@ -15,7 +15,7 @@ Réglages › IA, après avoir confirmé la région du foyer, entré la clé du 
 | `contextTokens` | Ce que le modèle lit, en jetons (1 024 au moins), obligatoire : l'assistant en borne ce qu'il envoie (#527). Mieux vaut une valeur prudente : trop basse, elle ne fait que demander des questions plus précises |
 | `dataTerms.trainsOnData` | Par région (`eea_ch_uk`, `other`) : `true` refuse le profil au chargement |
 | `dataTerms.humanReview`, `retentionDays`, `retentionSwitches` | Ce que le fournisseur fait des demandes ; `humanReview` nul quand ses conditions ne le disent pas, `retentionDays` absent quand elles ne donnent pas de durée |
-| `dataTerms.termsUrl`, `reviewedOn` | Les conditions lues et leur date ; au-delà de 90 jours, Réglages › IA prévient |
+| `dataTerms.termsUrl`, `reviewedOn` | Les conditions lues et leur date ; au-delà de 90 jours, Administration › IA prévient |
 | `quotas`, `pricing` | Limites et prix (par million de jetons, en entrée et en sortie) |
 
 Relire les conditions d'un fournisseur, c'est changer `reviewedOn` : un profil déjà activé doit alors être accepté de

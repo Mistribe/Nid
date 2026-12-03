@@ -52,7 +52,7 @@ function StatementPreviewView({ preview }: { preview: unknown }) {
               <TableRow key={m.index}>
                 <TableCell>{formatLocalDate(m.on)}</TableCell>
                 <TableCell>{flowKindText(t, m)}</TableCell>
-                <TableCell>{m.label ?? ''}</TableCell>
+                <TableCell className="min-w-32 whitespace-normal wrap-anywhere">{m.label ?? ''}</TableCell>
                 <TableCell className="text-right">{formatMoney(m.amount)}</TableCell>
                 <TableCell>{m.recorded ? t('proposal.movements.recorded') : ''}</TableCell>
               </TableRow>
@@ -155,6 +155,7 @@ export const statement: KindUi = {
   },
   field: (path) => (path === 'payload.asOf' ? 'asOf' : path.startsWith('payload.value') ? 'amount' : undefined),
   Fields: StatementFields,
-  nothing: (values, original) => !asStatement(original).value && (values as StatementForm).keep.every((keep) => !keep),
+  nothing: (t, values, original) =>
+    !asStatement(original).value && (values as StatementForm).keep.every((keep) => !keep) ? t('proposal.nothing_to_record') : undefined,
   link: (p) => ({ to: '/investments/$id', params: { id: p.targetItemId ?? '' } }),
 };

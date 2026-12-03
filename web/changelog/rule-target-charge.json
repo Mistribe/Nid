@@ -1,0 +1,4 @@
+{
+  "en": "A link rule remembers which charge it was made from: on a loan with an insurance paid apart, or a property with several costs, it links the next lines to that one instead of the nearest in date. A rule made before that does not guess between two costs: link one line again to complete it.",
+  "fr": "Une règle de liaison retient l’échéance dont elle vient : sur un prêt à l’assurance prélevée à part, ou un bien à plusieurs charges, elle relie les opérations suivantes à celle-là et non à la plus proche en date. Une règle plus ancienne ne choisit pas entre deux charges : reliez une opération à nouveau pour la compléter."
+}

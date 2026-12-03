@@ -21,6 +21,8 @@ public sealed class HouseholdSettingsRow
     public bool InflationEnabled { get; set; } = true;
     /// <summary>Bank sync spec D14: the admin switch; Banking keeps its own settings (#513).</summary>
     public bool BankingEnabled { get; set; }
+    /// <summary>The admin switch of the public sales data (DVF): a property may then opt in to being geocoded by the IGN.</summary>
+    public bool DvfEnabled { get; set; }
 }
 
 public sealed class ScenarioRow

@@ -271,7 +271,7 @@ Règles :
 
 - **Liens** : un lien est rattaché à l'opération trouvée par `(account_ref, provider_ref)`, décidé par la personne qui importe (`person:<elle>`) ; son état passe à `linked`, ou `internal` pour un virement ou un règlement de carte. Un lien dont l'opération est absente ou déjà liée, ou dont l'élément n'est pas modifiable par la personne, est **ignoré** et compté `unchanged` (pas d'erreur) ; un `target_ref` ou un `ref` inconnus du fichier sont `import.unresolved_reference`.
 - **Cible** : un `target_ref` doit désigner **une seule** entité parmi `subscriptions`, `properties` et `loans` (les `id` ne sont uniques que dans leur section) ; deux entités de même `id` donnent `import.unresolved_reference`. Une clé `flow:<id>` (loyer déjà enregistré) désigne un flux de l'instance d'origine : elle n'est pas reprise à l'import, le lien est conservé sans clé.
-- **Règles** : elles appartiennent à la personne qui importe ; une règle dont l'élément n'est pas modifiable par elle est ignorée (`unchanged`), une règle identique déjà là aussi.
+- **Règles** : elles appartiennent à la personne qui importe ; une règle dont l'élément n'est pas modifiable par elle est ignorée (`unchanged`), une règle identique déjà là aussi. Le fichier ne porte pas l'échéance que la règle retient (#851 : mensualité, assurance, telle charge d'un bien) : la règle importée n'en a pas tant qu'une opération n'est pas reliée à nouveau, et ne choisit pas entre deux charges d'un bien.
 - **Opérations** : dédoublonnées comme celles d'un relevé, par `provider_ref` ou empreinte ; réimporter le même fichier n'ajoute rien (`unchanged`). Le rapport compte `created` et `unchanged`, jamais `conflict` ni `replaced` : une opération n'est jamais réécrite.
 - **Clés non stables** (choix assumé) : un compte importé reçoit un nouvel `acc-<uuid>` dans l'instance qui l'importe ; un nouvel export de cette instance donne donc d'autres `ref` que le fichier d'origine. Le fichier d'origine, réimporté, retrouve toujours ses comptes par leur `ref`.
 - **Pas d'empreinte d'IBAN** : le fichier ne porte que les quatre derniers caractères, qui ne suffisent pas à reconnaître un compte. Un compte importé n'a donc pas d'empreinte d'IBAN : un relevé ou une connexion bancaire du même compte réel crée ensuite **un compte distinct**.
@@ -352,7 +352,7 @@ Une garde à domicile et ses mois, saisis tels que payés (aucun calcul de paie)
 
 ### 5.10 `assets` (Autres biens)
 
-Les biens que la personne lit, archivés compris (#186). La valeur d'un bien vient de son prix d'achat, puis des valorisations du fichier qui le nomment (`valuations`, §5.6, `item` = `id` du bien) ; ses seuls flux sont les frais d'un véhicule (#649) : `flows` avec `kind` = `expense` et `category` parmi `service`, `repair`, `tyres`, `other` (`assets.invalid_category` au chemin `kind` ou `category` sinon).
+Les biens que la personne lit, archivés compris (#186). La valeur d'un bien vient de son prix d'achat, puis des valorisations du fichier qui le nomment (`valuations`, §5.6, `item` = `id` du bien) ; ses seuls flux sont les frais d'un véhicule (#649) : `flows` avec `kind` = `expense` et `category` parmi `service`, `inspection`, `repair`, `tyres`, `fuel`, `other` (`assets.invalid_category` au chemin `kind` ou `category` sinon).
 
 | Champ | Type | Remarques |
 |---|---|---|
@@ -371,6 +371,8 @@ Les biens que la personne lit, archivés compris (#186). La valeur d'un bien vie
 | `fiscal_hp` | entier? | `vehicle` seulement, de 1 à 99 (`assets.invalid_fiscal_hp`) |
 | `energy` | string? | `vehicle` seulement : `petrol`, `diesel`, `hybrid`, `plug_in_hybrid`, `electric`, `lpg`, `other` (`assets.invalid_energy`) |
 | `depreciation_rate` | décimal? | `vehicle` seulement, perte de valeur par an en %, de 0 à 100 exclus, deux décimales au plus (`assets.invalid_depreciation_rate`) ; écrit comme chaîne (`"12.50"`) |
+| `next_inspection_on` | date? | `vehicle` seulement : la date du prochain contrôle technique donnée par le foyer (absente : la date proposée, #651) |
+| `next_service_on` | date? | `vehicle` seulement : la date du prochain entretien (#651) |
 | `visibility`, `share_level`, `ownership`, `closed` | | Comme `goals` |
 
 **Règles** : comme `goals` (§8) — inchangée, en conflit, ou remplacée quand l'import remplace. **Une valeur est toujours présente** : un bien sans `purchase_price` doit être nommé par au moins une valorisation du même fichier, sinon `assets.value_required` sur sa ligne. La règle ne regarde que le fichier : les valorisations déjà enregistrées ne la satisfont pas, même au remplacement. Le bien passe juste après `persons` (ordre 5) : un abonnement du fichier peut le nommer (`subscriptions[i].asset`, §5.3), et `valuations` le nomme ensuite.
