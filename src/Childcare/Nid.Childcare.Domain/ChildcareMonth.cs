@@ -73,7 +73,7 @@ public static class ChildcareMonth
             (deductedDays, childSick, leaveTaken) = (deductedDays + n, childSick + c, leaveTaken + l);
             // A week straddling the date keeps its 45 h over the whole week; each day's extra hours go to its own run.
             var (from, until) = (runs[i].From, i + 1 < runs.Count ? runs[i + 1].From : LocalDate.MaxIsoValue);
-            var (comp, over) = ExtraHours.Compute(input.Month, [.. input.Days, .. input.NeighbourDays], input.Plan, runs[i].Terms, day => day >= from && day < until);
+            var (comp, over) = ExtraHours.Compute(input.Month, [.. input.Days, .. input.NeighbourDays], input.Plan, day => day >= from && day < until);
             complementaryRuns.Add(comp);
             overtimeRuns.Add(over);
         }
