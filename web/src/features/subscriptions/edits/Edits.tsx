@@ -6,7 +6,7 @@ import { present, toProblem } from '@/api/errors';
 import type { components } from '@/api/schema';
 import { RowMenu } from '@/components/page/RowMenu';
 import { ProblemMessage } from '@/components/ProblemMessage';
-import { invalidateSubscriptions, type Detail, type Purchase } from '@/api/subscriptions';
+import { invalidateSubscriptions, type Detail, type Phase, type Purchase } from '@/api/subscriptions';
 import '@/locales/forms';
 
 const ConfirmDialog = lazy(() => import('@/components/ConfirmDialog'));
@@ -23,6 +23,34 @@ export function ReadOnly({ detail, persons }: { detail: Detail; persons: Person[
 }
 
 const PURCHASE = '/api/v1/subscriptions/{id}/purchases/{purchaseId}' as const;
+const PHASE = '/api/v1/subscriptions/{id}/phases/{phaseId}' as const;
+
+/** #896: the phase a price change opened, the last one when it starts the day the previous one ends; none otherwise. */
+export const undoablePhase = (phases: Phase[]): Phase | undefined => {
+  const last = phases.at(-1);
+  return last && phases.some((p) => p.endsOn === last.startsOn) ? last : undefined;
+};
+
+/** #896: the last phase's `⋯` menu: « Annuler ce changement de prix » asks first, then the page announces it. */
+export function UndoPriceChange({ detail, phase, onUndone }: { detail: Detail; phase: Phase; onUndone: (message: string) => void }) {
+  const { t } = useTranslation();
+  const { $api } = useApi();
+  const queryClient = useQueryClient();
+  const [asking, setAsking] = useState(false);
+  const undo = $api.useMutation('delete', PHASE, { onSuccess: () => { void invalidateSubscriptions(queryClient); onUndone(t('edit.price_change_undone')); } });
+  return (
+    <span className="flex flex-wrap items-center justify-end gap-2">
+      <RowMenu label={t('edit.phase_menu')} items={[{ label: t('edit.undo_price_change'), onSelect: () => setAsking(true), destructive: true }]} />
+      {asking ? (
+        <Suspense fallback={null}>
+          <ConfirmDialog label={t('edit.undo_price_change')} confirmation={t('edit.undo_price_change_confirm')} pending={undo.isPending} onClose={() => setAsking(false)}
+            onConfirm={() => { setAsking(false); undo.mutate({ params: { path: { id: detail.id, phaseId: phase.id } } }); }} />
+        </Suspense>
+      ) : null}
+      {undo.error ? <ProblemMessage problem={present(toProblem(undo.error))} /> : null}
+    </span>
+  );
+}
 
 /** A purchase's `⋯` menu: « Supprimer » asks first, then the page announces it. */
 export function DeletePurchase({ detail, purchase, onDeleted }: { detail: Detail; purchase: Purchase; onDeleted: (message: string) => void }) {

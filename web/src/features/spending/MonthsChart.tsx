@@ -21,9 +21,9 @@ const plot = (amount: string | null | undefined) => (amount ? toPlot(amount) : n
 
 /**
  * #428: the period month by month (dataviz.md §2), what came in against what went out: commitments and everyday spending stacked,
- * income and what is left as lines. Every figure read is the server's (tooltip, table); an unknown one leaves a gap.
+ * income and what is left as lines, the smoothed month as a dashed line. Every figure read is the server's (tooltip, table); an unknown one leaves a gap.
  */
-export function MonthsChart({ months, currency }: { months: Month[]; currency: string }) {
+export function MonthsChart({ months, currency, leftMonthly }: { months: Month[]; currency: string; leftMonthly?: string | null }) {
   const { t } = useTranslation();
   const [asTable, setAsTable] = useState(false);
   // Accueil's colours: everyday spending slot 7, « Reste » slot 6; income in the text tone, as Biens' cash-flow line.
@@ -67,6 +67,10 @@ export function MonthsChart({ months, currency }: { months: Month[]; currency: s
             <XAxis dataKey="label" tickLine={false} tickMargin={8} minTickGap={24} />
             <YAxis width={64} tickLine={false} axisLine={false} tickFormatter={(n: number) => axis.format(n)} />
             <ReferenceLine y={0} stroke="var(--border)" />
+            {leftMonthly ? (
+              <ReferenceLine y={toPlot(leftMonthly)} stroke="var(--color-left)" strokeDasharray="4 4"
+                label={{ value: t('spending.left.monthly_line', { amount: formatCurrency(leftMonthly, currency) }), position: 'insideTopLeft', fontSize: 11, fill: 'var(--color-left)' }} />
+            ) : null}
             <ChartTooltip cursor={false} content={<MonthTooltip text={text} labels={config} />} />
             <ChartLegend content={<ChartLegendContent />} />
             <Bar dataKey="committed" stackId="out" fill="var(--color-committed)" stroke="var(--card)" strokeWidth={2} animationDuration={800} />

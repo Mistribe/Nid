@@ -19,7 +19,7 @@ public class ExtraHoursTests
             .Select(d => d.Date.Day == 1 ? d with { Departure = d.Departure!.Value.PlusHours(1) } : d).ToList();
         IReadOnlyList<StatementDay> all = [.. StatementPreparation.Prepare(month.PlusMonths(-1), Plan, [], terms), .. days];
 
-        Assert.Equal((1m, 0m), ExtraHours.Compute(month, all, Plan, terms));
+        Assert.Equal((1m, 0m), ExtraHours.Compute(month, all, Plan));
     }
 
     /// <summary>An hour missing for an unpaid reason, made up on Tuesday: that hour is no longer planned, so it is extra.</summary>
@@ -37,28 +37,28 @@ public class ExtraHoursTests
         Assert.Equal((1m, 0m), ExtraHours.Compute(month, days, Plan));
     }
 
-    /// <summary>A paid absence is planned: the hour worked past Tuesday's plan that week stays within the week's hours (F12812).</summary>
+    /// <summary>A paid absence on Monday does not take back the hour worked past Tuesday's plan: the household asked for both.</summary>
     [Fact]
-    public void A_paid_absence_offsets_extra_hours()
+    public void A_paid_absence_does_not_take_back_extra_hours()
     {
         var month = new YearMonth(2026, 11);
         var days = AbsenceDeductionTests.Absent(Around(month).Where(d => d.Date.Month == 11).ToList(), (2, AbsenceReason.ChildSick))
             .Select(d => d.Date.Day == 3 ? d with { Departure = d.Departure!.Value.PlusHours(1) } : d).ToList();
 
-        Assert.Equal((0m, 0m), ExtraHours.Compute(month, days, Plan, Terms with { UnpaidAbsences = [] }));
+        Assert.Equal((1m, 0m), ExtraHours.Compute(month, days, Plan));
     }
 
     /// <summary>
-    /// A day not planned on top of a week whose Tuesday ends 2 h early for the family: 45 h worked over 38 planned, 7 complementary
-    /// hours and none past 45 h worked, though the paid 2 h would make 47.
+    /// A day not planned on top of a week whose Tuesday ends 2 h early for the family: its 9 h stay complementary, and the week's
+    /// 45 h worked make none overtime, though the paid 2 h would make 47.
     /// </summary>
     [Fact]
-    public void An_early_departure_offsets_an_unplanned_day()
+    public void An_early_departure_does_not_take_back_an_unplanned_day()
     {
         var month = new YearMonth(2026, 11);
         var days = With(Around(month), ExtraWednesday).Select(d => d.Date == D(2026, 11, 10) ? d with { Departure = d.Departure!.Value.PlusHours(-2), Absence = AbsenceReason.Family } : d).ToList();
 
-        Assert.Equal((7m, 0m), ExtraHours.Compute(month, days, Plan, Terms with { UnpaidAbsences = [] }));
+        Assert.Equal((9m, 0m), ExtraHours.Compute(month, days, Plan));
     }
 
     private static IReadOnlyList<StatementDay> Around(YearMonth month)
@@ -82,8 +82,8 @@ public class ExtraHoursTests
     {
         var month = new YearMonth(2026, 11);
         var training = new StatementDay(D(2026, 11, 12), true, false, null, null, false, AbsenceReason.CarerTraining);
-        Assert.Equal((9m, 0m), ExtraHours.Compute(month, With(With(Around(month), ExtraWednesday), training), Plan, Terms with { UnpaidAbsences = [] }));
-        Assert.Equal((9m, 0m), ExtraHours.Compute(month, With(With(Around(month), ExtraWednesday), training with { Absence = AbsenceReason.FamilyAgreed }), Plan, Terms with { UnpaidAbsences = [] }));
+        Assert.Equal((9m, 0m), ExtraHours.Compute(month, With(With(Around(month), ExtraWednesday), training), Plan));
+        Assert.Equal((9m, 0m), ExtraHours.Compute(month, With(With(Around(month), ExtraWednesday), training with { Absence = AbsenceReason.FamilyAgreed }), Plan));
     }
 
     /// <summary>Twenty minutes extra in two weeks: 40 minutes in the month, declared as one hour; half an hour goes up, a quarter down.</summary>

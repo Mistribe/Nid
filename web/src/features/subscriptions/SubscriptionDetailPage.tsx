@@ -30,7 +30,7 @@ import { ContractTermsForm } from './contract/ContractTermsForm';
 import { InsuranceForm } from './contract/InsuranceForm';
 import { InsuranceSection } from './contract/InsuranceSection';
 import { CoverageBand } from './CoverageBand';
-import { DeletePurchase, ReadOnly } from './edits/Edits';
+import { DeletePurchase, ReadOnly, UndoPriceChange, undoablePhase } from './edits/Edits';
 import { PriceChangeForm } from './edits/PriceChangeForm';
 import { PurchaseForm } from './edits/PurchaseForm';
 import { SettingsForm } from './edits/SettingsForm';
@@ -87,6 +87,7 @@ export function SubscriptionDetailPage() {
   const purchaseRef = useRef<HTMLButtonElement>(null);
   const menuRef = useRef<HTMLButtonElement>(null);
   const purchasesHeadingRef = useRef<HTMLHeadingElement>(null);
+  const phasesHeadingRef = useRef<HTMLHeadingElement>(null);
   // Once a dialog is gone (its focus trap with it), the focus goes back to what opened it: its button, or `⋯` for the
   // menu's entries. Never a saved row, nor a tab's content: the header is visible from any tab.
   const opened = useRef<typeof dialog>(null);
@@ -126,6 +127,7 @@ export function SubscriptionDetailPage() {
   const shown = tab === 'settings' && !detail.canWrite ? 'overview' : tab;
   const allCharges = expandedFor === id;
   const charges = allCharges ? detail.charges : chargesWindow(detail.charges);
+  const undoable = detail.canWrite ? undoablePhase(detail.phases) : undefined;
   // #376: dates in the short form, so that a figure holds on one line; what qualifies a figure goes in its hint.
   const nextCharge = detail.nextChargeOn
     ? { label: t('subscription.next_charge'), value: formatLocalDate(detail.nextChargeOn, 'short') }
@@ -222,7 +224,7 @@ export function SubscriptionDetailPage() {
           id: 'history', label: t('subscription.tab.history'),
           content: (
             <>
-              <Section title={t('subscription.phases')}>
+              <Section title={t('subscription.phases')} headingRef={phasesHeadingRef}>
                 <Table aria-label={t('subscription.phases')}>
                   <TableHeader>
                     <TableRow>
@@ -231,6 +233,7 @@ export function SubscriptionDetailPage() {
                       <TableHead className="text-right">{t('subscription.col_price')}</TableHead>
                       <TableHead>{t('subscription.col_every')}</TableHead>
                       <TableHead>{t('subscription.col_payer')}</TableHead>
+                      {undoable ? <TableHead className="w-0"><span className="sr-only">{t('subscription.col_actions')}</span></TableHead> : null}
                     </TableRow>
                   </TableHeader>
                   <TableBody>
@@ -241,6 +244,11 @@ export function SubscriptionDetailPage() {
                         <TableCell className="text-right"><Money value={p.price} tabular /></TableCell>
                         <TableCell>{durationText(t, p.every)}</TableCell>
                         <TableCell>{payerText(t, p.payer, persons)}</TableCell>
+                        {undoable ? (
+                          <TableCell>{p.id === undoable.id
+                            ? <UndoPriceChange detail={detail} phase={p} onUndone={(message) => { toast.success(message); phasesHeadingRef.current?.focus(); }} />
+                            : null}</TableCell>
+                        ) : null}
                       </TableRow>
                     ))}
                   </TableBody>

@@ -116,7 +116,12 @@ public static class SubscriptionEndpoints
                     new ClosePhaseCommand(new ItemId(id), new BillingPhaseId(phaseId), r.RequiredDate(body.EndsOn, "endsOn")), phase => new IdResponse(phase.Value), ct))
             .Returns<IdResponse>();
 
-        api.MapPost("/{id:guid}/price-changes", async (Guid id, PriceChangeBody body, IInvoker invoker, CancellationToken ct) =>
+        api.MapDelete("/{id:guid}/phases/{phaseId:guid}", async (Guid id, Guid phaseId, IInvoker invoker, CancellationToken ct)
+            => (await invoker.InvokeAsync(new UndoPriceChangeCommand(new ItemId(id), new BillingPhaseId(phaseId)), ct))
+                .ToHttp(phase => new IdResponse(phase.Value)))
+            .Returns<IdResponse>();
+
+        api.MapPost("/{id:guid}/price-changes",async (Guid id, PriceChangeBody body, IInvoker invoker, CancellationToken ct) =>
             {
                 var reader = new FieldReader();
                 var command = body.ToCommand(new ItemId(id), reader);

@@ -370,6 +370,9 @@ public static class RouteActions
             "End a subscription's billing period on a date (a cancellation). " + Ids + Amounts, Destructive: true),
         new("change_subscription_price", "POST", "/api/v1/subscriptions/{id:guid}/price-changes", typeof(PriceChangeBody),
             "Change a subscription's price from a date (propose_invoice does it from an invoice). " + Ids + Amounts),
+        new("undo_subscription_price_change", "DELETE", "/api/v1/subscriptions/{id:guid}/phases/{phaseId:guid}", null,
+            "Undo a subscription's price change: its last billing period (phaseId), when it starts the day the previous one ends, is "
+            + "removed and the previous price runs again. " + Ids, Destructive: true),
         new("add_purchase", "POST", "/api/v1/subscriptions/{id:guid}/purchases", typeof(PurchaseInput),
             "Record a one-off purchase linked to a subscription. " + Ids + Amounts),
         new("delete_purchase", "DELETE", "/api/v1/subscriptions/{id:guid}/purchases/{purchaseId:guid}", null,

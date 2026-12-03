@@ -103,6 +103,7 @@ public class SpendingLeftTests(PostgresFixture fixture) : IClassFixture<Postgres
         Assert.All(unknown.GetProperty("months").EnumerateArray(), m => Assert.Null(Text(m, "income")));
         Assert.Equal((null, null, "600.00"), (Text(unknown, "income"), Text(unknown, "left"), Text(unknown, "everyday")));
         Assert.Equal(JsonValueKind.Null, unknown.GetProperty("savingsRate").ValueKind);
+        Assert.Null(Text(unknown, "leftMonthly"));
 
         // A raise from September: 1 000 a month, then 1 500.
         var salary = await app.NewIncomeSourceAsync("Salaire Alice", app.AdultA);
@@ -132,6 +133,8 @@ public class SpendingLeftTests(PostgresFixture fixture) : IClassFixture<Postgres
         Assert.Equal(Number(period, "income") - Number(period, "committed") - Number(period, "everyday"), Number(period, "left"));
         Assert.Equal(Math.Round(Number(period, "left") / 5000m * 100m, 1, MidpointRounding.AwayFromZero), period.GetProperty("savingsRate").GetDecimal());
         Assert.Null(Text(period, "leftEstimate"));
+        // The smoothed month averages the months that are over, October still running.
+        Assert.Equal(Math.Round(months.Take(3).Sum(m => Number(m, "left")) / 3m, 2, MidpointRounding.AwayFromZero), Number(period, "leftMonthly"));
     }
 
     [Fact]

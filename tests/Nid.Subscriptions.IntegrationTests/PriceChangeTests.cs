@@ -181,6 +181,61 @@ public class PriceChangeTests(PostgresFixture fixture) : IClassFixture<PostgresF
         Assert.Equal([null, 12], phases.Select(p => p.MaxCycles));
     }
 
+    private static async Task<List<Guid>> PhaseIdsAsync(NidApp app, Guid id)
+        => (await app.GetAsync<JsonElement>(app.AdultA, $"/api/v1/subscriptions/{id}")).GetProperty("phases").EnumerateArray()
+            .Select(p => p.GetProperty("id").GetGuid()).ToList();
+
+    /// <summary>#896: undoing a price change deletes its phase, and the previous one runs on with its cycles back.</summary>
+    [Fact]
+    public async Task Undoing_a_price_change_brings_back_the_previous_phase_and_its_cycles()
+    {
+        await using var app = await NidApp.StartAsync(fixture);
+        var id = await FixedTermAsync(app, 12);
+        (await app.RawAsync(app.AdultA, HttpMethod.Post, $"/api/v1/subscriptions/{id}/price-changes", Change("2025-06-01"))).EnsureSuccessStatusCode();
+        var phases = await PhaseIdsAsync(app, id);
+
+        var response = await app.RawAsync(app.AdultA, HttpMethod.Delete, $"/api/v1/subscriptions/{id}/phases/{phases[1]}");
+
+        Assert.Equal(HttpStatusCode.OK, response.StatusCode);
+        await using var subs = PostgresFixture.NewSubscriptionsContext(app.ConnectionString);
+        var phase = Assert.Single(await subs.Phases.Where(p => p.ItemId == id).ToListAsync(TestContext.Current.CancellationToken));
+        Assert.Equal((phases[0], (NodaTime.LocalDate?)null, 10m, (int?)12), (phase.Id, phase.EndsOn, phase.PriceAmount, phase.MaxCycles));
+    }
+
+    /// <summary>#896: only the last phase, when it follows the previous one directly; the first or a middle one is refused.</summary>
+    [Fact]
+    public async Task Only_the_last_price_change_is_undone()
+    {
+        await using var app = await NidApp.StartAsync(fixture);
+        var id = await app.NewMonthlyAsync(app.AdultA, 10m);
+        (await app.RawAsync(app.AdultA, HttpMethod.Post, $"/api/v1/subscriptions/{id.Value}/price-changes", Change("2025-06-01"))).EnsureSuccessStatusCode();
+        (await app.RawAsync(app.AdultA, HttpMethod.Post, $"/api/v1/subscriptions/{id.Value}/price-changes", Change("2025-09-01", "19.99"))).EnsureSuccessStatusCode();
+        var phases = await PhaseIdsAsync(app, id.Value);
+
+        foreach (var phase in phases.Take(2))
+        {
+            var refused = await app.RawAsync(app.AdultA, HttpMethod.Delete, $"/api/v1/subscriptions/{id.Value}/phases/{phase}");
+            Assert.Equal(HttpStatusCode.UnprocessableEntity, refused.StatusCode);
+            Assert.Equal("subscriptions.undo_refused",
+                (await refused.Content.ReadFromJsonAsync<JsonElement>(TestContext.Current.CancellationToken)).GetProperty("code").GetString());
+        }
+        Assert.Equal(HttpStatusCode.OK, (await app.RawAsync(app.AdultA, HttpMethod.Delete, $"/api/v1/subscriptions/{id.Value}/phases/{phases[2]}")).StatusCode);
+        Assert.Equal(phases.Take(2), await PhaseIdsAsync(app, id.Value));
+    }
+
+    [Fact]
+    public async Task An_adult_who_can_read_but_not_write_cannot_undo()
+    {
+        await using var app = await NidApp.StartAsync(fixture);
+        var id = await app.NewMonthlyAsync(app.AdultA, 10m);
+        (await app.RawAsync(app.AdultA, HttpMethod.Post, $"/api/v1/subscriptions/{id.Value}/price-changes", Change("2025-06-01"))).EnsureSuccessStatusCode();
+        var phases = await PhaseIdsAsync(app, id.Value);
+
+        var response = await app.RawAsync(app.AdultB, HttpMethod.Delete, $"/api/v1/subscriptions/{id.Value}/phases/{phases[1]}");
+
+        Assert.Equal(HttpStatusCode.Forbidden, response.StatusCode);
+    }
+
     [Fact]
     public async Task A_phase_whose_cycles_are_all_spent_is_not_open()
     {
