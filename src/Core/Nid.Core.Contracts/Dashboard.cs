@@ -267,6 +267,10 @@ public static class UpcomingKinds
     // Issue #716: a rent still unpaid past the watch's grace, dated today, in « À faire » with what is owed.
     public const string RentArrears = "realestate.rent_arrears";
 
+    // Issue #651: a vehicle's next technical inspection and next service.
+    public const string VehicleInspection = "assets.vehicle_inspection";
+    public const string VehicleService = "assets.vehicle_service";
+
     /// <summary>A kind of « À faire », never of « À venir » nor the calendar.</summary>
     public static bool IsTodo(string kind) => kind is IncomeGapSoon or RentArrears;
 }
@@ -301,10 +305,13 @@ public static class CalendarModules
     public const string Investments = "investments";
     public const string Income = "income";
 
+    /// <summary>Issue #651: the other assets, a vehicle's inspection and service.</summary>
+    public const string Assets = "assets";
+
     /// <summary>The tax calendar and the PER deadline, about no item.</summary>
     public const string Tax = "tax";
 
-    public static readonly IReadOnlyList<string> All = [Subscriptions, Loans, Properties, Investments, Income, Tax];
+    public static readonly IReadOnlyList<string> All = [Subscriptions, Loans, Properties, Assets, Investments, Income, Tax];
 
     /// <summary>Issue #241: childcare has no event, only expected debits: a module of the calendar page's amounts, never of the feed.</summary>
     public const string Childcare = "childcare";

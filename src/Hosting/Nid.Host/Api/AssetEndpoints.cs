@@ -153,7 +153,8 @@ public static class AssetEndpoints
     public sealed record CreateAssetBody(
         string? Name, string? Kind, string? PurchasePrice, string? PurchasedOn, string? Note, decimal? WeightGrams, decimal? Fineness,
         string? RegisteredOn, int? MileageKm, string? MileageOn, int? FiscalHp, string? Energy, decimal? DepreciationRate,
-        string? CurrentValue, string? CurrentValueOn, string? Currency, string? Visibility, IReadOnlyList<OwnerBody>? Owners, string? ShareLevel = null)
+        string? CurrentValue, string? CurrentValueOn, string? Currency, string? Visibility, IReadOnlyList<OwnerBody>? Owners, string? ShareLevel = null,
+        string? NextInspectionOn = null, string? NextServiceOn = null)
     {
         internal CreateAssetCommand? ToCommand(FieldReader reader)
         {
@@ -169,7 +170,7 @@ public static class AssetEndpoints
             }
             var owners = LoanBodies.Borrowers(reader, Owners, "owners");
             var details = AssetBodies.Details(reader, Kind, PurchasePrice, PurchasedOn, Note, WeightGrams, Fineness,
-                RegisteredOn, MileageKm, MileageOn, FiscalHp, Energy, DepreciationRate);
+                RegisteredOn, MileageKm, MileageOn, FiscalHp, Energy, DepreciationRate, NextInspectionOn, NextServiceOn);
             var current = LoanBodies.Number(reader, CurrentValue, "currentValue", required: false);
             var currentOn = reader.Date(CurrentValueOn, "currentValueOn", required: false);
             return reader.Ok ? new CreateAssetCommand(Name ?? "", details, current, currentOn, currency, visibility!.Value, owners!, level!.Value) : null;
@@ -179,12 +180,13 @@ public static class AssetEndpoints
     /// <summary>Replaces every field, kind included, with the <c>version</c> read with the asset.</summary>
     public sealed record EditAssetBody(
         string? Name, string? Kind, string? PurchasePrice, string? PurchasedOn, string? Note, decimal? WeightGrams, decimal? Fineness,
-        string? RegisteredOn, int? MileageKm, string? MileageOn, int? FiscalHp, string? Energy, decimal? DepreciationRate, uint? Version)
+        string? RegisteredOn, int? MileageKm, string? MileageOn, int? FiscalHp, string? Energy, decimal? DepreciationRate, uint? Version,
+        string? NextInspectionOn = null, string? NextServiceOn = null)
     {
         internal EditAssetCommand? ToCommand(ItemId id, FieldReader reader)
         {
             var details = AssetBodies.Details(reader, Kind, PurchasePrice, PurchasedOn, Note, WeightGrams, Fineness,
-                RegisteredOn, MileageKm, MileageOn, FiscalHp, Energy, DepreciationRate);
+                RegisteredOn, MileageKm, MileageOn, FiscalHp, Energy, DepreciationRate, NextInspectionOn, NextServiceOn);
             if (Version is null)
                 reader.Add("version", "request.required", "The version read with the asset is required.");
             return reader.Ok ? new EditAssetCommand(id, Name ?? "", details, Version!.Value) : null;
@@ -195,7 +197,7 @@ public static class AssetEndpoints
 
     /// <summary>
     /// #649: <c>{ occurredOn, amount, category, note?, externalRef?, documentId? }</c>: an expense of a vehicle, <c>category</c> one of
-    /// service, repair, tyres, fuel, other; <c>externalRef</c> (<c>bank:{lineId}</c>) is unique among the asset's costs; <c>documentId</c> is its invoice (a correction keeps the stored one unless it gives another, or <c>clearDocument</c> is true).
+    /// service, inspection, repair, tyres, fuel, other; <c>externalRef</c> (<c>bank:{lineId}</c>) is unique among the asset's costs; <c>documentId</c> is its invoice (a correction keeps the stored one unless it gives another, or <c>clearDocument</c> is true).
     /// </summary>
     public sealed record AssetCostBody(string? OccurredOn, string? Amount, string? Category, string? Note, string? ExternalRef = null, Guid? DocumentId = null, bool? ClearDocument = null)
     {
@@ -211,9 +213,11 @@ public static class AssetEndpoints
     {
         public static AssetDetails Details(
             FieldReader reader, string? kind, string? price, string? purchasedOn, string? note, decimal? weight, decimal? fineness,
-            string? registeredOn, int? mileageKm, string? mileageOn, int? fiscalHp, string? energy, decimal? depreciationRate)
+            string? registeredOn, int? mileageKm, string? mileageOn, int? fiscalHp, string? energy, decimal? depreciationRate,
+            string? nextInspectionOn, string? nextServiceOn)
             => new(kind ?? "", LoanBodies.Number(reader, price, "purchasePrice", required: false), reader.Date(purchasedOn, "purchasedOn", required: false),
                 note, weight, fineness, reader.Date(registeredOn, "registeredOn", required: false), mileageKm,
-                reader.Date(mileageOn, "mileageOn", required: false), fiscalHp, energy, depreciationRate);
+                reader.Date(mileageOn, "mileageOn", required: false), fiscalHp, energy, depreciationRate,
+                reader.Date(nextInspectionOn, "nextInspectionOn", required: false), reader.Date(nextServiceOn, "nextServiceOn", required: false));
     }
 }

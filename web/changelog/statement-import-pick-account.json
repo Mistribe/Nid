@@ -1,0 +1,4 @@
+{
+  "en": "A statement file that does not say which account it comes from can now go into an account already in Nid, such as the one synced with the bank, instead of a new « Statement » account.",
+  "fr": "Un relevé qui ne dit pas de quel compte il vient peut maintenant aller dans un compte déjà présent, comme celui synchronisé avec la banque, au lieu d’un nouveau compte « Relevé »."
+}

@@ -48,6 +48,17 @@ public class DemoModeTests(PostgresFixture postgres) : IClassFixture<PostgresFix
     }
 
     [Fact]
+    public async Task The_demo_household_has_longer_to_load_than_an_import_from_the_browser()
+    {
+        await using var factory = DemoFactory(await postgres.NewConnectionStringAsync());
+
+        var limit = factory.Services.GetRequiredService<ImportOptions>().OperationTimeout;
+
+        Assert.Equal(DemoHousehold.LoadTimeout, limit);
+        Assert.True(limit > new ImportOptions().OperationTimeout);
+    }
+
+    [Fact]
     public async Task A_restart_on_the_same_database_keeps_the_demo_household_as_it_is()
     {
         var connectionString = await postgres.NewConnectionStringAsync();

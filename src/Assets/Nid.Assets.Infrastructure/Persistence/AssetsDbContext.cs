@@ -22,7 +22,8 @@ public sealed class AssetsDbContext(DbContextOptions<AssetsDbContext> options) :
                 t.HasCheckConstraint("ck_asset_purchase", "(purchase_price is null) = (purchased_on is null)");
                 t.HasCheckConstraint("ck_asset_metal", "kind = 'precious_metal' or (weight_grams is null and fineness is null)");
                 t.HasCheckConstraint("ck_asset_vehicle",
-                    "kind = 'vehicle' or (registered_on is null and mileage_km is null and mileage_on is null and fiscal_hp is null and energy is null and depreciation_rate is null)");
+                    "kind = 'vehicle' or (registered_on is null and mileage_km is null and mileage_on is null and fiscal_hp is null and energy is null and depreciation_rate is null"
+                    + " and next_inspection_on is null and next_service_on is null)");
                 t.HasCheckConstraint("ck_asset_depreciation", "depreciation_rate is null or (depreciation_rate > 0 and depreciation_rate < 100)");
                 t.HasCheckConstraint("ck_asset_mileage", "(mileage_km is null) = (mileage_on is null)");
                 t.HasCheckConstraint("ck_asset_import",

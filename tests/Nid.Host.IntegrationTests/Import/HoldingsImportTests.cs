@@ -180,6 +180,26 @@ public class HoldingsImportTests(PostgresFixture fixture) : IClassFixture<Postgr
         return validated.Report!.Issues;
     }
 
+    /// <summary>Two records on one stored snapshot: the first by its date, the second by its file id. Both are written, the last holds.</summary>
+    [Fact]
+    public async Task A_snapshot_replaced_by_its_date_then_by_its_id_keeps_the_last_mark()
+    {
+        await using var app = await NidApp.StartAsync(fixture);
+        var client = new ImportClient(app);
+        await EnvelopesImportTests.CommitAsync(client, app, app.AdultA, File());
+        string Dated(string id, string amount) => $$$"""
+            {"id":"{{{id}}}","item":"env-av","as_of":"2024-12-31","lines":[{"holding":"h-euro","value":{"amount":"{{{amount}}}","currency":"EUR"}}]}
+            """;
+
+        var replaced = await EnvelopesImportTests.CommitAsync(
+            client, app, app.AdultA, File(snapshots: $"[{Dated("s-new", "3100.00")},{Dated("s-2024", "3200.00")}]"), replace: true);
+
+        Assert.Equal(new CountsResponse(0, 0, 0, 2), replaced.Report!.Sections["holding_snapshots"]);
+        // The stored snapshot is s-2024 again, with the last content.
+        var again = await EnvelopesImportTests.CommitAsync(client, app, app.AdultA, File(snapshots: $"[{Dated("s-2024", "3200.00")}]"));
+        Assert.Equal(new CountsResponse(0, 1, 0), again.Report!.Sections["holding_snapshots"]);
+    }
+
     [Fact]
     public async Task A_switch_of_three_legs_imports_as_one_operation_and_exports_under_one_reference()
     {

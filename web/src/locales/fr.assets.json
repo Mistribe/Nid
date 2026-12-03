@@ -78,6 +78,11 @@
     "depreciation_tip": "Chaque année, le véhicule vaut ce pourcentage de moins que l’année d’avant : à 20 %, un véhicule de 10 000 € vaut 8 000 € un an plus tard, puis 6 400 € l’année suivante. Le calcul part de la dernière valeur que vous avez saisie (sinon du prix d’achat) et repart de zéro à chaque nouvelle valeur.",
     "depreciation_format": "Indiquez un pourcentage entre 0 et 100 exclus, par exemple 12,5.",
     "customize": "Personnaliser",
+    "next_inspection": "Prochain contrôle technique",
+    "next_inspection_hint": "Vide : le {{date}}, proposé par Nid.",
+    "next_inspection_tip": "Une voiture passe son premier contrôle technique 4 ans après sa mise en circulation, puis tous les 2 ans. Nid propose la date d’après la mise en circulation ou le dernier contrôle enregistré dans les frais ; changez-la si votre centre vous en a donné une autre.",
+    "next_inspection_reset": "Revenir à la date proposée",
+    "next_service": "Prochain entretien",
     "fiscal_hp_tip": "Puissance fiscale : le nombre de CV écrit sur la carte grise (case P.6).",
     "energy": "Énergie",
     "date_past": "Indiquez une date qui n’est pas dans le futur.",
@@ -123,7 +128,14 @@
     "km": "{{value}} km",
     "fiscal_hp": "Puissance fiscale",
     "cv": "{{value}} CV",
-    "energy": "Énergie"
+    "energy": "Énergie",
+    "next_inspection": "Prochain contrôle technique",
+    "inspection_from_registration": "Proposé d’après la date de mise en circulation (premier contrôle 4 ans après). Enregistrer un contrôle dans les frais propose le suivant.",
+    "inspection_from_last": "Proposé d’après le dernier contrôle enregistré dans les frais (un contrôle tous les 2 ans).",
+    "inspection_from_household": "La date que vous avez indiquée. Enregistrer un contrôle dans les frais propose le suivant.",
+    "overdue": "en retard",
+    "next_service": "Prochain entretien",
+    "contract_deadline": "Prochaine échéance du contrat"
   },
   "assets_valuations": {
     "title": "Valeurs",
@@ -220,6 +232,7 @@
     "category": "Catégorie",
     "category_option": {
       "service": "Entretien",
+      "inspection": "Contrôle technique",
       "repair": "Réparation",
       "tyres": "Pneus",
       "fuel": "Carburant / recharge",

@@ -12,6 +12,7 @@ import { DateInput, ValueComparison, errorOf, sameAmount, wireAmount, type KindU
 import { amortization } from './amortizationKind';
 import { breakdown } from './breakdownKind';
 import { categorise } from './categoriseKind';
+import { dvfSuggestion } from './dvfKind';
 import { holdings } from './holdingsKind';
 import { invoice } from './invoiceKind';
 import { link } from './linkKind';
@@ -77,6 +78,7 @@ const KINDS: Record<string, KindUi> = {
   'income.change_pay': payslip,
   'subscriptions.change_price': invoice,
   'realestate.import_amortization': amortization,
+  'realestate.suggest_valuation': dvfSuggestion,
   'banking.link_transaction': link,
   'banking.create_subscription': recurring,
   'banking.categorise_transactions': categorise,

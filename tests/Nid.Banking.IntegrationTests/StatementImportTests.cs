@@ -73,14 +73,15 @@ public class StatementImportTests(PostgresFixture fixture) : IClassFixture<Postg
     private static byte[] October_() => Ofx(Iban, October, 1234.56m, D(10, 28));
 
     private static Task<HttpResponseMessage> ImportAsync(
-        NidApp app, PersonId person, byte[] file, bool confirm, ItemId? envelope = null, bool keepProbablyKnown = false)
+        NidApp app, PersonId person, byte[] file, bool confirm, ItemId? envelope = null, bool keepProbablyKnown = false, Guid? account = null)
         => app.RawContentAsync(person, HttpMethod.Post, Statements, DocumentApi.Multipart(file,
-            $"fileName=releve.ofx&confirm={confirm}&keepProbablyKnown={keepProbablyKnown}" + (envelope is { } e ? $"&envelopeId={e.Value}" : "")));
+            $"fileName=releve.ofx&confirm={confirm}&keepProbablyKnown={keepProbablyKnown}" + (envelope is { } e ? $"&envelopeId={e.Value}" : "")
+            + (account is { } a ? $"&accountId={a}" : "")));
 
     private static async Task<JsonElement> ImportedAsync(
-        NidApp app, PersonId person, byte[] file, bool confirm, ItemId? envelope = null, bool keepProbablyKnown = false)
+        NidApp app, PersonId person, byte[] file, bool confirm, ItemId? envelope = null, bool keepProbablyKnown = false, Guid? account = null)
     {
-        var response = await ImportAsync(app, person, file, confirm, envelope, keepProbablyKnown);
+        var response = await ImportAsync(app, person, file, confirm, envelope, keepProbablyKnown, account);
         Assert.True(response.StatusCode == HttpStatusCode.OK, await response.Content.ReadAsStringAsync());
         return await BankingApi.JsonAsync(response);
     }
@@ -269,6 +270,94 @@ public class StatementImportTests(PostgresFixture fixture) : IClassFixture<Postg
         await using var db = Db(app);
         Assert.Equal((1, 3), (await db.Accounts.CountAsync(cancellationToken: TestContext.Current.CancellationToken),
             await db.Transactions.CountAsync(t => t.AccountId == synced, cancellationToken: TestContext.Current.CancellationToken)));
+    }
+
+    private static Guid[] Offered(JsonElement view) => [.. view.GetProperty("accounts").EnumerateArray().Select(a => a.GetProperty("id").GetGuid())];
+
+    [Fact]
+    public async Task A_file_without_an_iban_goes_into_the_synced_account_the_importer_picks()
+    {
+        var (app, _) = await StartAsync(fixture, D(10, 29));
+        await using var _app = app;
+        await BankingApi.ConnectAsync(app, app.AdultA, "code-a", BankingApi.Account("uid-1", "hash-1", Iban, "Courant A"),
+            BankingApi.Account("uid-2", "hash-2", OtherIban, "Courant dollars", currency: "USD"), BankingApi.Account("uid-3", "hash-3", null, "Carte A", type: "CARD"));
+        await BankingApi.ConnectAsync(app, app.AdultB, "code-b", BankingApi.Account("uid-b", "hash-b", "FR7630004000031234567890143", "Compte de B"));
+        foreach (var uid in new[] { "uid-1", "uid-2", "uid-3" })
+            app.Banks.Balances[("session-code-a", uid)] = [new ProviderBalance("CLBD", 100m, uid == "uid-2" ? "USD" : "EUR", D(10, 28))];
+        app.Banks.Transactions[("session-code-a", "uid-1")] =
+        [
+            new("api-1", D(10, 12), null, -13.49m, "EUR", "CARTE X1234 11/10 AMAZON EU SARL", null, null),
+            new("api-2", D(10, 15), null, -84.20m, "EUR", "PRLV SEPA EDF CLIENTS PARTICULIERS ECHEANCE OCTOBRE", null, null),
+        ];
+        await using (var scope = app.Services.CreateAsyncScope())
+        {
+            scope.ServiceProvider.GetRequiredService<IActorAccessor>().Current = Actor.System;
+            await scope.ServiceProvider.GetRequiredService<IInvoker>().InvokeAsync(new SyncAllCommand(), TestContext.Current.CancellationToken);
+        }
+        Guid synced;
+        await using (var db = Db(app))
+            synced = (await db.Accounts.SingleAsync(a => a.Name == "Courant A", TestContext.Current.CancellationToken)).Id;
+        // An account number, no IBAN: no key of the file finds the synced account.
+        var file = Ofx("00012345678", October, 1234.56m, D(10, 28));
+
+        // Only A's euro checking account is offered: not the dollar one, not the card, not B's.
+        var preview = await ImportedAsync(app, app.AdultA, file, confirm: false);
+        Assert.Equal((true, "Relevé ·5678"), (preview.GetProperty("newAccount").GetBoolean(), preview.GetProperty("accountName").GetString()));
+        Assert.Equal([synced], Offered(preview));
+        var single = Assert.Single(preview.GetProperty("accounts").EnumerateArray());
+        Assert.Equal(("Courant A", "0189"), (single.GetProperty("name").GetString(), single.GetProperty("ibanMasked").GetString()));
+
+        // Previewed into the picked account: F1 is the API's line, D23 holds back F2 (its label cut), F3 is new.
+        var picked = await ImportedAsync(app, app.AdultA, file, confirm: false, account: synced);
+        Assert.Equal((false, synced, "Courant A"),
+            (picked.GetProperty("newAccount").GetBoolean(), picked.GetProperty("accountId").GetGuid(), picked.GetProperty("accountName").GetString()));
+        Assert.Equal([synced], Offered(picked));
+        Assert.Equal((1, 1, 1, false), Counts(picked));
+
+        Assert.Equal((1, 1, 1, true), Counts(await ImportedAsync(app, app.AdultA, file, confirm: true, account: synced)));
+        await using (var db = Db(app))
+        {
+            Assert.Equal(3, await db.Accounts.CountAsync(a => a.CreatedByPersonId == app.AdultA.Value, TestContext.Current.CancellationToken));
+            Assert.Equal([("F3", synced)], (await db.Transactions.Where(t => t.FetchedVia == "file").ToListAsync(TestContext.Current.CancellationToken))
+                .Select(t => (t.ProviderRef, t.AccountId)));
+        }
+
+        // The next import of the same file finds the account by itself, and offers nothing.
+        var again = await ImportedAsync(app, app.AdultA, file, confirm: false);
+        Assert.Equal((false, synced), (again.GetProperty("newAccount").GetBoolean(), again.GetProperty("accountId").GetGuid()));
+        Assert.Empty(Offered(again));
+        Assert.Equal((0, 2, 1, false), Counts(again));
+    }
+
+    [Fact]
+    public async Task A_picked_account_the_importer_cannot_write_or_of_another_kind_or_currency_is_refused()
+    {
+        var (app, _) = await StartAsync(fixture, D(10, 29));
+        await using var _app = app;
+        await BankingApi.ConnectAsync(app, app.AdultA, "code-a", BankingApi.Account("uid-1", "hash-1", Iban, "Courant A"),
+            BankingApi.Account("uid-2", "hash-2", null, "Carte A", type: "CARD"));
+        await BankingApi.ConnectAsync(app, app.AdultB, "code-b", BankingApi.Account("uid-b", "hash-b", OtherIban, "Compte secret de B"));
+        Dictionary<string, Guid> ids;
+        await using (var db = Db(app))
+            ids = await db.Accounts.ToDictionaryAsync(a => a.Name, a => a.Id, TestContext.Current.CancellationToken);
+        var file = Ofx("00012345678", October, 1234.56m, D(10, 28));
+
+        foreach (var confirm in new[] { false, true })
+        {
+            var response = await ImportAsync(app, app.AdultA, file, confirm, account: ids["Compte secret de B"]);
+            var body = await response.Content.ReadAsStringAsync(TestContext.Current.CancellationToken);
+            await BankingApi.AssertRefusedAsync(response, HttpStatusCode.UnprocessableEntity, BankingCodes.FileAccountMismatch);
+            foreach (var secret in new[] { "Compte secret", ids["Compte secret de B"].ToString(), "0129" })
+                Assert.DoesNotContain(secret, body, StringComparison.Ordinal);
+            await BankingApi.AssertRefusedAsync(await ImportAsync(app, app.AdultA, file, confirm, account: ids["Carte A"]),
+                HttpStatusCode.UnprocessableEntity, BankingCodes.FileAccountMismatch);
+            await BankingApi.AssertRefusedAsync(await ImportAsync(app, app.AdultA, Ofx("00012345678", October, 10m, D(10, 28), "USD"), confirm, account: ids["Courant A"]),
+                HttpStatusCode.UnprocessableEntity, BankingCodes.CurrencyMismatch);
+        }
+
+        await using var after = Db(app);
+        Assert.Equal((3, 0, 0), (await after.Accounts.CountAsync(TestContext.Current.CancellationToken), await after.Transactions.CountAsync(TestContext.Current.CancellationToken),
+            await after.Connections.CountAsync(c => c.Source == "file", TestContext.Current.CancellationToken)));
     }
 
     [Fact]
@@ -564,6 +653,9 @@ public class StatementImportTests(PostgresFixture fixture) : IClassFixture<Postg
 
         public Task<BankAccount?> FindAsync(Guid id, CancellationToken ct) => inner.FindAsync(id, ct);
 
+        public Task AddFileSourceAsync(Guid account, Guid fileConnection, string? iban, string accountId, CancellationToken ct)
+            => inner.AddFileSourceAsync(account, fileConnection, iban, accountId, ct);
+
         public Task<IReadOnlyList<BankAccount>> FindManyAsync(IReadOnlyCollection<Guid> ids, CancellationToken ct) => inner.FindManyAsync(ids, ct);
 
         public Task<BankAccount> UpsertFromFileAsync(
@@ -572,6 +664,11 @@ public class StatementImportTests(PostgresFixture fixture) : IClassFixture<Postg
             => inner.UpsertFromFileAsync(fileConnection, iban, accountId, currency, name, ct, kind, ibanLast4);
 
         public Task<bool> ClaimFromFileAsync(Guid account, PersonId person, CancellationToken ct) => inner.ClaimFromFileAsync(account, person, ct);
+
+        public Task<IReadOnlySet<Guid>> StatementOnlyAsync(IReadOnlyCollection<Guid> accounts, CancellationToken ct) => inner.StatementOnlyAsync(accounts, ct);
+
+        public Task<bool> MergeAsync(Guid source, Guid target, IReadOnlyDictionary<Guid, Guid> dropped, bool moveSources, CancellationToken ct)
+            => inner.MergeAsync(source, target, dropped, moveSources, ct);
 
         public Task<BankAccount?> ForEnvelopeAsync(ItemId envelope, CancellationToken ct) => inner.ForEnvelopeAsync(envelope, ct);
 

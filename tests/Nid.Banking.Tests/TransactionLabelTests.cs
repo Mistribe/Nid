@@ -32,14 +32,14 @@ public class TransactionLabelTests
     // The loan number recurs, the date does not: two loans of one creditor get two rules.
     [InlineData("REMB PRET 111111A DU 05/11/26", "REMB PRET 111111A DU")]
     // A reference that changes every month is dropped, as the plain stem drops it.
-    [InlineData("ACME ASSURANCES 2533585G10845512", "ACME ASSURANCES")]
+    [InlineData("ACME ASSURANCES 1111111A11111111", "ACME ASSURANCES")]
     // A date-shaped token is never kept, even when an earlier line holds it.
     [InlineData("REMB PRET 333333C DU 05/10/26", "REMB PRET DU")]
     // A date written with spaces (OFX) is dropped too: its day and year recur, they name no loan.
     [InlineData("REMB PRET 111111A DU 05 11 26", "REMB PRET 111111A DU")]
     public void A_rule_stem_keeps_the_numbers_that_recur(string normalized, string expected)
         => Assert.Equal(expected, TransactionLabel.RuleStem(normalized, [
-            "REMB PRET 111111A DU 05/10/26", "REMB PRET 222222B DU 05/10/26", "ACME ASSURANCES 2530785G10419996", "OTHER 05/10/26",
+            "REMB PRET 111111A DU 05/10/26", "REMB PRET 222222B DU 05/10/26", "ACME ASSURANCES 2222222B22222222", "OTHER 05/10/26",
             "REMB PRET 111111A DU 05 10 26",
         ]));
 
@@ -50,4 +50,15 @@ public class TransactionLabelTests
     [InlineData("REMB PRET 111111A DU", "REMB 111111A", false)]
     public void A_rule_reads_a_line_of_its_stem_holding_its_numbers(string ruleStem, string normalized, bool expected)
         => Assert.Equal(expected, TransactionLabel.RuleMatches(ruleStem, normalized));
+
+    [Theory]
+    [InlineData("PRLV SEPA PayPal Europe S.a.r.l. et Cie 123/PAYPAL 123", true)]
+    [InlineData("PRLV SEPA KLARNA BANK AB", true)]
+    [InlineData("LYDIA", true)]
+    [InlineData("CB PAYPAL *ACME", false)] // it names the merchant
+    [InlineData("CB SUMUP*ACME", false)]
+    [InlineData("PRLV SEPA ALMANACH ACME", false)]
+    [InlineData("PRLV SEPA ACME PAYPAL", false)]
+    public void A_payment_intermediary_opens_the_label_without_a_merchant(string label, bool expected)
+        => Assert.Equal(expected, TransactionLabel.IsIntermediary(TransactionLabel.Normalize(label)));
 }

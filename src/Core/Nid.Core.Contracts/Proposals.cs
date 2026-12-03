@@ -36,6 +36,9 @@ public static class ProposalCodes
     public const string TargetRequired = "core.proposal_target_required";
     public const string NotSubmitter = "core.proposal_not_submitter";
 
+    /// <summary>#855: another adult's proposal on the same resource was approved since, and the approval did not acknowledge it.</summary>
+    public const string Overlap = "core.proposal_overlap";
+
     /// <summary>Warning codes.</summary>
     public const string ApplyFailed = "apply_failed";
     public const string PayloadVersionUnsupported = "payload_version_unsupported";
@@ -51,6 +54,9 @@ public static class ProposalCodes
 public interface IProposalSubmitter
 {
     Task<Result<bool>> SubmitAsync(string kind, ItemId? item, JsonElement payload, string? sourceLabel, CancellationToken ct);
+
+    /// <summary>The payloads of the pending proposals of <paramref name="kind"/> on <paramref name="item"/>, whoever submitted them. No access check: for in-process callers (jobs) only, never a route.</summary>
+    Task<IReadOnlyList<JsonElement>> PendingAsync(string kind, ItemId item, CancellationToken ct);
 }
 
 /// <summary>Breakdowns spec C10: a module stamps the source document on its own rows that an approval wrote.</summary>

@@ -445,6 +445,20 @@ describe('EnvelopeDetailPage', () => {
     );
     const empty = () => detail({ kind: 'checking', valuations: [], figures: figures({ value: null, asOf: null, netContributions: null, gain: null, gainPct: null, annualReturnPct: null, gainAfterFees: null }) });
 
+    it('sends to the proposal when another adult’s was approved on the envelope since', async () => {
+      serve(empty());
+      banking([account()], [proposal('pr1')]);
+      server.use(http.post('*/api/v1/core/proposals/:id/approve', () =>
+        HttpResponse.json({ status: 409, code: 'core.proposal_overlap', detail: 'English' }, { status: 409 })));
+      const { user } = await renderApp(`/investments/${PEA}`);
+
+      const notice = await screen.findByRole('note', { name: 'À valider' });
+      await user.click(within(notice).getByRole('button', { name: 'Valider' }));
+
+      expect(await within(notice).findByRole('alert')).toHaveTextContent(/vient d’être approuvée : relisez celle-ci/);
+      expect(within(notice).getByRole('link', { name: 'Voir dans À valider' })).toHaveAttribute('href', '/proposals/pr1');
+    });
+
     it('shows a bank value waiting, says the value awaits approval, and approves it in place', async () => {
       serve(empty());
       banking([account()], [proposal('pr1')]);

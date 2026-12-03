@@ -27,24 +27,61 @@ describe('Des catégories d’opérations bancaires', () => {
   beforeEach(resetFocus);
   beforeAll(async () => { await import('./ProposalDetailPage'); await import('./ProposalsPage'); });
 
-  it('lists each line with its current and proposed category, and counts the hidden ones', async () => {
+  it('lists the lines that will change apart from the others, and counts both', async () => {
     const p = categorise();
     const sent = serve([p], { preview: categorisePreview });
     const { user, container } = await renderApp(`/proposals/${p.id}`);
 
     expect(await screen.findByRole('heading', { level: 1, name: 'Catégories d’opérations bancaires' })).toBeInTheDocument();
     expect(screen.queryByText('Nouvel élément')).toBeNull();
-    expect(screen.getByText(/^3 opérations proposées\. 1 d’entre elles est sur un compte que vous ne voyez pas/)).toBeInTheDocument();
-    const rows = within(screen.getByRole('table', { name: 'Comparaison' })).getAllByRole('row');
-    expect(rows).toHaveLength(3);
-    expect(rows[1]).toHaveTextContent(/5 octobre 2026.*CARREFOUR CITY.*Courant B.*-30,00\s€.*—.*Courses/);
-    expect(rows[1]).not.toHaveTextContent('Ne sera pas modifiée');
-    expect(rows[2]).toHaveTextContent(/DECATHLON.*Courant A.*-25,00\s€.*Divers.*Sport.*Ne sera pas modifiée/);
+    // Three proposed: one applies, one a person chose, one on an account the reader does not see.
+    expect(screen.getByText('1 catégorie sera appliquée. 2 opérations ne seront pas modifiées. Parmi elles, 1 est sur un compte que vous ne voyez pas.')).toBeInTheDocument();
+    const applied = within(screen.getByRole('table', { name: 'Catégories à appliquer' })).getAllByRole('row');
+    expect(applied).toHaveLength(2);
+    expect(applied[1]).toHaveTextContent(/5 oct. 2026.*CARREFOUR CITY.*Courant B.*-30,00\s€.*—.*Courses/);
+    const left = within(screen.getByRole('region', { name: 'Opérations non modifiées' }));
+    expect(left.getByText(/a déjà été choisie ou validée par une personne/)).toBeInTheDocument();
+    const rows = within(left.getByRole('table')).getAllByRole('row');
+    expect(rows).toHaveLength(2);
+    expect(rows[1]).toHaveTextContent(/DECATHLON.*Courant A.*-25,00\s€.*Divers.*Sport/);
     expect(screen.queryByRole('textbox')).toBeNull();
     await expectNoAxeViolations(container);
 
     await user.click(screen.getByRole('button', { name: 'Approuver' }));
     await waitFor(() => expect(sent.approve).toEqual({ version: 1 }));
+  });
+
+  it('names the current and the proposed category of each line on a phone too', async () => {
+    const p = categorise();
+    serve([p], { preview: categorisePreview });
+    await renderApp(`/proposals/${p.id}`);
+
+    const item = within(await screen.findByRole('list', { name: 'Opérations non modifiées' })).getByRole('listitem');
+    expect(item).toHaveTextContent(/DECATHLON.*-25,00\s€.*Courant A.*Catégorie actuelle\s: Divers.*Catégorie proposée\s: Sport/);
+  });
+
+  it('says only what applies when every line will change', async () => {
+    const p = categorise();
+    serve([p], { preview: { count: 1, hidden: 0, lines: [categorisePreview.lines[0]] } });
+    await renderApp(`/proposals/${p.id}`);
+
+    expect(await screen.findByText('1 catégorie sera appliquée.')).toBeInTheDocument();
+    expect(screen.queryByRole('region', { name: 'Opérations non modifiées' })).toBeNull();
+    expect(screen.getByRole('button', { name: 'Approuver' })).toBeEnabled();
+  });
+
+  it('cannot be approved when no line would change', async () => {
+    const p = categorise();
+    serve([p], { preview: { count: 3, hidden: 2, lines: [categorisePreview.lines[1]] } });
+    await renderApp(`/proposals/${p.id}`);
+
+    expect(await screen.findByText('3 opérations ne seront pas modifiées. Parmi elles, 2 sont sur des comptes que vous ne voyez pas.')).toBeInTheDocument();
+    expect(screen.queryByRole('table', { name: 'Catégories à appliquer' })).toBeNull();
+    const approve = screen.getByRole('button', { name: 'Approuver' });
+    expect(approve).toBeDisabled();
+    expect(approve).toHaveAccessibleDescription('Aucune opération ne serait modifiée : rejetez la proposition.');
+    expect(screen.queryByText(/approuvez, ou rejetez/)).toBeNull();
+    expect(screen.getByRole('button', { name: 'Rejeter' })).toBeEnabled();
   });
 
   it('tells, once approved, how many lines were applied and how many were left unchanged', async () => {

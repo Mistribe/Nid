@@ -4,6 +4,8 @@
 set -euo pipefail
 cd "$(dirname "$0")"
 COMPOSE=(docker compose -f compose.yaml -f compose.local.yaml -f local/compose.worker-gate.yaml)
+# The images: built from this checkout, or, with NID_SMOKE_BUILD=--no-build, the ones already loaded (CI: e2e.yml's `image`).
+BUILD=${NID_SMOKE_BUILD:---build}
 # The volumes' prefix: COMPOSE_PROJECT_NAME runs the test next to another installation, whose nid_* volumes it leaves alone.
 P=${COMPOSE_PROJECT_NAME:-nid}
 URL=https://nid.localtest.me
@@ -31,7 +33,7 @@ reaches() {
 "${COMPOSE[@]}" up -d --wait --wait-timeout 120 pocket-id proxy
 read -r CLIENT_ID CLIENT_SECRET < <(node local/bootstrap-pocket-id.mjs)
 ./setup.sh --nid-host nid.localtest.me --auth-host auth.localtest.me --oidc-client-id "$CLIENT_ID" --oidc-client-secret "$CLIENT_SECRET" >/dev/null
-"${COMPOSE[@]}" up -d --build --wait --wait-timeout 300
+"${COMPOSE[@]}" up -d "$BUILD" --wait --wait-timeout 300
 api_ready
 echo "ok: every service is up and healthy"
 
@@ -61,10 +63,10 @@ echo "ok: nid runs with a read-only root, no capability and user 1654"
 [ "$(curl -sk -o /dev/null -w '%{content_type}' "$URL/mcp")" != "text/html; charset=utf-8" ]
 echo "ok: a missing asset is a 404 and /mcp is not the SPA"
 
-# #476: a model worker next to Nid for the « Réglages › IA » journey, which pairs it with the code and fingerprint of its console
+# #476: a model worker next to Nid for the « Administration › IA » journey, which pairs it with the code and fingerprint of its console
 # (« Pairing code: ABCD-EFGH  Key fingerprint: <hex> »). #528: with the scripted engine of compose.local.yaml, for the assistant.
 # #603: behind local/compose.worker-gate.yaml's gate, the worker has no route to nid.
-"${COMPOSE[@]}" --profile worker up -d --build --wait --wait-timeout 300 worker engine worker-gate
+"${COMPOSE[@]}" --profile worker up -d "$BUILD" --wait --wait-timeout 300 worker engine worker-gate
 # `unpair` rather than `pairing-code`: a worker-data volume left by an earlier run holds a pairing; its last line is the new code.
 read -r _ _ code _ _ fingerprint < <("${COMPOSE[@]}" --profile worker exec -T worker dotnet Nid.Ai.Worker.dll unpair | tail -1) || true
 [[ $code =~ ^[A-Z0-9]{4}-[A-Z0-9]{4}$ && -n $fingerprint ]] || { echo "FAIL: the worker gave no pairing code (unpair: $code $fingerprint)" >&2; exit 1; }

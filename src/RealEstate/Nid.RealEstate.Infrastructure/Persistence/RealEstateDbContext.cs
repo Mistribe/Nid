@@ -32,6 +32,12 @@ public sealed class RealEstateDbContext(DbContextOptions<RealEstateDbContext> op
 
     public DbSet<IrlRunRow> IrlRuns => Set<IrlRunRow>();
 
+    public DbSet<DvfSaleRow> DvfSales => Set<DvfSaleRow>();
+
+    public DbSet<DvfLoadRow> DvfLoads => Set<DvfLoadRow>();
+
+    public DbSet<DvfRunRow> DvfRuns => Set<DvfRunRow>();
+
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {
         modelBuilder.HasDefaultSchema(Schema);
@@ -152,6 +158,10 @@ public sealed class RealEstateDbContext(DbContextOptions<RealEstateDbContext> op
                 t.HasCheckConstraint("ck_property_stale_after_days", "stale_after_days is null or stale_after_days between 1 and 3650");
                 t.HasCheckConstraint("ck_property_rental_starts_on", "rental_starts_on is null or rental_starts_on >= purchase_date");
                 t.HasCheckConstraint("ck_property_energy_class", "energy_class is null or energy_class in ('A','B','C','D','E','F','G')");
+                t.HasCheckConstraint("ck_property_dwelling", "dwelling is null or dwelling in ('flat','house')");
+                t.HasCheckConstraint("ck_property_geocoded",
+                    "(latitude is null and longitude is null and geocoded_label is null and geocoded_score is null and geocoded_city_code is null)"
+                    + " or (latitude is not null and longitude is not null and geocoded_label is not null and geocoded_score is not null and geocoded_city_code is not null)");
                 t.HasCheckConstraint("ck_property_import", ImportCheck);
             });
             e.HasKey(x => x.ItemId);
@@ -162,6 +172,10 @@ public sealed class RealEstateDbContext(DbContextOptions<RealEstateDbContext> op
             e.Property(x => x.OtherAcquisitionCosts).HasColumnType("numeric(19,4)");
             e.Property(x => x.SurfaceM2).HasColumnType("numeric(19,4)");
             e.Property(x => x.ReturnAssumptions).HasColumnType("jsonb");
+            e.Property(x => x.DvfOptIn).HasDefaultValue(false);
+            e.Property(x => x.Latitude).HasColumnType("numeric(9,6)");
+            e.Property(x => x.Longitude).HasColumnType("numeric(9,6)");
+            e.Property(x => x.GeocodedScore).HasColumnType("numeric(4,3)");
             MapXmin(e.Property(x => x.Version));
         });
 
@@ -226,6 +240,33 @@ public sealed class RealEstateDbContext(DbContextOptions<RealEstateDbContext> op
             e.HasKey(x => x.Id);
             e.Property(x => x.Id).ValueGeneratedNever();
             // At most one running row, as investments.price_run: a second start fails on this index.
+            e.HasIndex(x => x.Status).IsUnique().HasFilter("status = 'running'");
+            e.HasIndex(x => x.StartedAt);
+        });
+
+        modelBuilder.Entity<DvfSaleRow>(e =>
+        {
+            e.ToTable("dvf_sale", t => t.HasCheckConstraint("ck_dvf_sale_dwelling", "dwelling in ('flat','house')"));
+            e.HasKey(x => new { x.MutationId, x.Departement, x.Year });
+            e.Property(x => x.SurfaceM2).HasColumnType("numeric(9,2)");
+            e.Property(x => x.Price).HasColumnType("numeric(14,2)");
+            e.Property(x => x.Latitude).HasColumnType("numeric(9,6)");
+            e.Property(x => x.Longitude).HasColumnType("numeric(9,6)");
+            e.HasIndex(x => new { x.Departement, x.Year });
+            e.HasIndex(x => new { x.Dwelling, x.Latitude, x.Longitude });
+        });
+
+        modelBuilder.Entity<DvfLoadRow>(e =>
+        {
+            e.ToTable("dvf_load");
+            e.HasKey(x => new { x.Departement, x.Year });
+        });
+
+        modelBuilder.Entity<DvfRunRow>(e =>
+        {
+            e.ToTable("dvf_run", t => t.HasCheckConstraint("ck_dvf_run_status", "status in ('running','succeeded','failed')"));
+            e.HasKey(x => x.Id);
+            e.Property(x => x.Id).ValueGeneratedNever();
             e.HasIndex(x => x.Status).IsUnique().HasFilter("status = 'running'");
             e.HasIndex(x => x.StartedAt);
         });

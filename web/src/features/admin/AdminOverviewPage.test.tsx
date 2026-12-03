@@ -12,7 +12,7 @@ const main = () => within(screen.getByRole('main'));
 const item = (name: string) => main().getByRole('link', { name }).closest('li')!;
 
 const SECTIONS: [string, string][] = [
-  ['Taux de change', '/admin/fx'], ['Cours', '/admin/prices'], ['IRL', '/admin/irl'], ['Inflation', '/admin/inflation'],
+  ['Taux de change', '/admin/fx'], ['Cours', '/admin/prices'], ['IRL', '/admin/irl'], ['DVF', '/admin/dvf'], ['Inflation', '/admin/inflation'],
   ['Tâches', '/admin/jobs'], ['Banque', '/admin/banking'], ['Catalogue', '/admin/catalog'],
   ['Utilisateurs', '/admin/users'], ['Foyer', '/admin/household'], ['Journal de sécurité', '/admin/security'],
   ['Système', '/admin/system'], ['Notifications', '/admin/notifications'],

@@ -359,6 +359,10 @@ public sealed record StoredProposal(
     Guid? SupersededById, string CreatedVia, Guid? TokenId, PersonId CreatedBy, string? SourceLabel, Instant CreatedAt,
     PersonId? DecidedBy, Instant? DecidedAt, string? DecisionNote, IReadOnlyList<Guid> AppliedRefs, uint Version, Guid? DocumentId = null);
 
+/// <summary>#855: another adult's proposal on the same resource, without its payload or its document.</summary>
+public sealed record ProposalOverlap(
+    Guid Id, string Kind, string Status, Guid CreatedByPersonId, Guid? DecidedByPersonId, Instant? DecidedAt);
+
 public sealed record ProposalPage(IReadOnlyList<StoredProposal> Items, int Total);
 
 public sealed record SubmitOutcome(StoredProposal Proposal, bool Created, IReadOnlyList<Guid>? Superseded = null);
@@ -369,6 +373,16 @@ public interface IProposalStore
     Task<SubmitOutcome> SubmitAsync(NewProposal proposal, CancellationToken ct);
 
     Task<StoredProposal?> FindAsync(Guid id, CancellationToken ct);
+
+    /// <summary>
+    /// #855: the proposals of other adults on <paramref name="proposal"/>'s resource (its target or, without one, its payload's `id` in
+    /// the same module) approved after it was created, then those pending that <paramref name="viewer"/> sees. Neither a job's nor a
+    /// consent request (<see cref="PrivateRequestProposal"/>), which overlaps nothing itself.
+    /// </summary>
+    Task<IReadOnlyList<ProposalOverlap>> OverlapsAsync(StoredProposal proposal, PersonId viewer, CancellationToken ct);
+
+    /// <summary>#855: one approval at a time on <paramref name="proposal"/>'s resource, until the caller's transaction ends.</summary>
+    Task LockResourceAsync(StoredProposal proposal, CancellationToken ct);
 
     /// <summary>
     /// The proposals on <paramref name="targets"/>, and those without a target <paramref name="person"/> submitted (none when null), in

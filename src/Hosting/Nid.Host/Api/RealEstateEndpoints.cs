@@ -1,5 +1,6 @@
 using Nid.Core.Contracts;
 using Nid.RealEstate.Application;
+using Nid.RealEstate.Application.Dvf;
 using Nid.RealEstate.Application.Irl;
 using Nid.RealEstate.Contracts;
 using Nid.RealEstate.Domain;
@@ -44,6 +45,18 @@ public static class RealEstateEndpoints
                     : (await invoker.InvokeAsync(new SetIrlValueCommand(year, quarter, value, publishedOn!.Value), ct)).ToHttp(r => r);
             })
             .Returns<IrlValueView>();
+
+        api.MapPost("/dvf/sync", async (IInvoker invoker, CancellationToken ct)
+            => (await invoker.InvokeAsync(new RequestDvfSyncCommand(), ct)).ToHttp(r => r, StatusCodes.Status202Accepted))
+            .Returns<DvfSyncRequested>(StatusCodes.Status202Accepted);
+
+        api.MapGet("/dvf/runs", async (int? page, IInvoker invoker, CancellationToken ct)
+            => (await invoker.InvokeAsync(new GetDvfRunsQuery(page), ct)).ToHttp(r => r))
+            .Returns<DvfRunPage>();
+
+        api.MapGet("/dvf/departements", async (IInvoker invoker, CancellationToken ct)
+            => (await invoker.InvokeAsync(new GetDvfDepartementsQuery(), ct)).ToHttp(r => r))
+            .Returns<DvfDepartementList>();
 
         api.MapGet("/loans", async (string? scope, bool? ended, Guid? envelope, bool? unfinanced, bool? writable, IInvoker invoker, CancellationToken ct)
             => await FieldReader.Run(invoker, r => new ListLoansQuery(r.Scope(scope), ended ?? false, envelope is { } e ? new ItemId(e) : null, unfinanced ?? false, writable ?? false), list => list, ct))
@@ -336,6 +349,27 @@ public static class RealEstateEndpoints
         api.MapDelete("/properties/{id:guid}/return-assumptions", async (Guid id, IInvoker invoker, CancellationToken ct)
             => (await invoker.InvokeAsync(new ClearPropertyReturnAssumptionsCommand(new ItemId(id)), ct)).ToHttp(x => new IdResponse(x.Value)))
             .Returns<IdResponse>();
+
+        // #11: a property's opt-in to public sales data (DVF) and where the geocoder put it; a GET never sends the address.
+        api.MapGet("/properties/{id:guid}/dvf", async (Guid id, IInvoker invoker, CancellationToken ct)
+            => (await invoker.InvokeAsync(new GetPropertyDvfQuery(new ItemId(id)), ct)).ToHttp(view => view))
+            .Returns<PropertyDvfView>();
+
+        api.MapPut("/properties/{id:guid}/dvf", async (Guid id, PropertyDvfBody body, IInvoker invoker, CancellationToken ct)
+            => LoanWire.TryParse<Dwelling>(body.Dwelling, out var dwelling)
+                ? (await invoker.InvokeAsync(new OptInPropertyDvfCommand(new ItemId(id), dwelling), ct)).ToHttp(view => view)
+                : ResultHttp.Problem(new UnambitiousFx.Functional.Failures.Failure(DvfCodes.InvalidDwelling, "A dwelling is flat or house.",
+                    new Dictionary<string, object?> { ["field"] = "dwelling" })))
+            .Returns<PropertyDvfView>();
+
+        api.MapDelete("/properties/{id:guid}/dvf", async (Guid id, IInvoker invoker, CancellationToken ct)
+            => (await invoker.InvokeAsync(new OptOutPropertyDvfCommand(new ItemId(id)), ct)).ToHttp(view => view))
+            .Returns<PropertyDvfView>();
+
+        // « Recalculer »: reads the stored sales only (never the geocoder) and submits the suggestion as a proposal.
+        api.MapPost("/properties/{id:guid}/dvf/suggestion", async (Guid id, IInvoker invoker, CancellationToken ct)
+            => (await invoker.InvokeAsync(new SuggestPropertyValuationCommand(new ItemId(id)), ct)).ToHttp(r => r))
+            .Returns<DvfSuggested>();
 
         api.MapPost("/properties/{id:guid}/valuations", async (Guid id, PropertyValuationBody body, IInvoker invoker, CancellationToken ct) =>
             {
@@ -778,6 +812,9 @@ public static class RealEstateEndpoints
 
     /// <summary>Spec 3C1 §4: an estimate, under the envelopes' member names; the amount an invariant decimal string (precision 1).</summary>
     public sealed record PropertyValuationBody(string? AsOf, string? Amount, string? Note);
+
+    /// <summary><c>Dwelling</c>: <c>flat</c> or <c>house</c>.</summary>
+    public sealed record PropertyDvfBody(string? Dwelling);
 
     /// <summary>Property return spec §3: every field optional; amounts and rates as decimal strings, rates as fractions.</summary>
     public sealed record PropertyReturnAssumptionsBody(

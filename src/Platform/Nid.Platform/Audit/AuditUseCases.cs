@@ -110,6 +110,7 @@ public static partial class SecurityEventViews
         [SecurityEventNames.TokenAuthFailed] = ["prefix"],
         [SecurityEventNames.McpToolCalled] = ["tool"],
         [SecurityEventNames.BankStatementImported] = ["account", "source", "new", "known", "probably_known", "kept"],
+        [SecurityEventNames.BankAccountMerged] = ["account", "into", "moved", "known", "probably_known", "kept"],
         [SecurityEventNames.ModelWorkerRegistered] = ["worker", "name"],
         [SecurityEventNames.ModelWorkerPaired] = ["worker", "name"],
         [SecurityEventNames.ModelWorkerChanged] = ["worker", "name", "change"],

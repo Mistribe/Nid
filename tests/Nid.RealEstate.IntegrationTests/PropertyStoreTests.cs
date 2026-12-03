@@ -35,6 +35,28 @@ public class PropertyStoreTests(PostgresFixture fixture) : IClassFixture<Postgre
     }
 
     [Fact]
+    public async Task The_dvf_block_round_trips_located_unlocated_and_off()
+    {
+        var ct = TestContext.Current.CancellationToken;
+        var store = new PropertyStore(PostgresFixture.NewRealEstateContext(await fixture.NewConnectionStringAsync()));
+        var id = ItemId.New();
+        await store.CreateAsync(id, Home(), ct);
+        Assert.Equal(PropertyDvf.Off, await store.FindDvfAsync(id, ct));
+
+        var located = new PropertyDvf(true, PersonId.New(), Dwelling.House,
+            new PropertyLocation(47.218371m, -1.553621m, "12 rue des Lilas 44000 Nantes", 0.915m, "44109", "12 rue des Lilas, Nantes", Instant.FromUtc(2026, 12, 1, 8, 0)), null);
+        await store.SaveDvfAsync(id, located, ct);
+        Assert.Equal(located, await store.FindDvfAsync(id, ct));
+
+        var unlocated = new PropertyDvf(true, located.OptedInBy, Dwelling.Flat, null, "zzz");
+        await store.SaveDvfAsync(id, unlocated, ct);
+        Assert.Equal(unlocated, await store.FindDvfAsync(id, ct));
+
+        await store.SaveDvfAsync(id, PropertyDvf.Off, ct);
+        Assert.Equal(PropertyDvf.Off, await store.FindDvfAsync(id, ct));
+    }
+
+    [Fact]
     public async Task Return_assumptions_round_trip()
     {
         var store = new PropertyStore(PostgresFixture.NewRealEstateContext(await fixture.NewConnectionStringAsync()));

@@ -83,7 +83,7 @@ Vous pouvez le relancer : **il ne remplace jamais un secret existant**, sauf le 
 définissez `Auth__AccessGroup` et `Auth__AdminGroup` pour `nid` dans un `deploy/compose.override.yaml`.
 
 Une liste `Outbound:AllowedHosts` configurée remplace celle par défaut : elle doit contenir `www.boursorama.com` et
-`query2.finance.yahoo.com` pour la collecte des cours, `bdm.insee.fr` pour celle de l'IRL, `discord.com` et `discordapp.com` pour les webhooks Discord des notifications et `api.enablebanking.com` pour la synchronisation bancaire.
+`query2.finance.yahoo.com` pour la collecte des cours, `bdm.insee.fr` pour celle de l'IRL, `discord.com` et `discordapp.com` pour les webhooks Discord des notifications, `api.enablebanking.com` pour la synchronisation bancaire, `data.geopf.fr` pour situer un bien inscrit aux ventes publiques (DVF) et `www.data.gouv.fr` et `static.data.gouv.fr` pour télécharger les ventes publiques (DVF).
 
 ## 3. Brancher le proxy
 
@@ -734,7 +734,7 @@ docker compose exec worker dotnet Nid.Ai.Worker.dll pairing-code
 # Pairing code: ABCD-EFGH  Key fingerprint: 1a2b 3c4d …
 ```
 
-Puis, en administrateur, dans Nid (Réglages › IA › « Ajouter un worker ») : enregistrer l'adresse `https://worker:8443` (placement « local »), comparer l'empreinte
+Puis, en administrateur, dans Nid (Administration › IA › Workers › « Ajouter un worker ») : enregistrer l'adresse `https://worker:8443` (placement « local »), comparer l'empreinte
 affichée à celle du worker, saisir le code. C'est la seule étape. Le code vaut 15 minutes et 5 essais ; redémarrer le
 worker en donne un autre. Un worker apparié refuse tout nouvel appairage.
 

@@ -164,6 +164,9 @@ public sealed class TransactionRow
 
     /// <summary>#84: a person's note on the line, 500 characters at most; null when none.</summary>
     public string? Note { get; set; }
+
+    /// <summary>#837: a person unlinked the line; no link rule links it again, a person's own link clears it.</summary>
+    public bool RuleDeclined { get; set; }
 }
 
 /// <summary>#84: a part of a split line; <see cref="Amount"/> is signed like the line, the parts add up to it. Kept in <see cref="Position"/> order.</summary>
@@ -333,6 +336,7 @@ public sealed class RuleRow
     public string LabelStem { get; set; } = "";
     public string TargetModule { get; set; } = "";
     public Guid TargetItemId { get; set; }
+    public string? TargetCharge { get; set; }
     public Guid CreatedByPersonId { get; set; }
     public Instant CreatedAt { get; set; }
     public Instant? LastUsedAt { get; set; }

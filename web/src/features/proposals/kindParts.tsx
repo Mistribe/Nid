@@ -21,7 +21,7 @@ export type LinkTarget = { to: '/investments/$id' | '/income/$id' | '/subscripti
 /** Spec 4D1 §5: what a kind brings to « À valider ». Each kind reads its own payload and preview. */
 export type KindUi = {
   /** An i18n key. */
-  label: `proposals.kind.${'valuation' | 'statement' | 'holdings' | 'breakdown' | 'payslip' | 'invoice' | 'amortization' | 'link' | 'recurring' | 'categorise' | 'make_private'}`;
+  label: `proposals.kind.${'valuation' | 'statement' | 'holdings' | 'breakdown' | 'payslip' | 'invoice' | 'amortization' | 'link' | 'recurring' | 'categorise' | 'make_private' | 'dvf_suggestion'}`;
   summary: (t: TFunction, p: ProposalView) => string;
   /** `original`: the payload, for a kind whose server preview leaves out what it proposes. */
   Preview: (props: { preview: unknown; original: unknown }) => JSX.Element;
@@ -39,14 +39,17 @@ export type KindUi = {
   link: (p: ProposalView) => LinkTarget | undefined;
   /** The kind names no item, now or once approved: no « Élément » line. */
   targetless?: true;
+  /** Never edited (`notEditable`): its fields are one sentence, which invites to approve. */
+  uneditable?: true;
   /** What an approved proposal changed, told under its decision. */
   outcome?: (t: TFunction, p: ProposalView) => string;
-  /** True when approving would record nothing: the approval is then disabled. */
-  nothing?: (values: FieldValues, original: unknown) => boolean;
+  /** The sentence shown when approving would record nothing: the approval is then disabled, and an uneditable kind's own sentence left out. */
+  nothing?: (t: TFunction, values: FieldValues, original: unknown, preview: unknown) => string | undefined;
 };
 
 /** For a kind approved as proposed or rejected, never edited (the server refuses an edit): no field, this sentence instead. */
-export const notEditable = (text: (t: TFunction) => string): Pick<KindUi, 'schema' | 'toForm' | 'toPayload' | 'field' | 'Fields'> => ({
+export const notEditable = (text: (t: TFunction) => string): Pick<KindUi, 'schema' | 'toForm' | 'toPayload' | 'field' | 'Fields' | 'uneditable'> => ({
+  uneditable: true,
   schema: () => z.object({}),
   toForm: () => ({}),
   toPayload: () => null,
@@ -85,7 +88,7 @@ export function Row({ label, children }: { label: string; children: ReactNode })
   return (
     <TableRow>
       <TableHead scope="row" className="font-normal">{label}</TableHead>
-      <TableCell className="text-right">{children}</TableCell>
+      <TableCell className="text-right whitespace-normal">{children}</TableCell>
     </TableRow>
   );
 }

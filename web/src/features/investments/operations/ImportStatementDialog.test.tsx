@@ -4,6 +4,7 @@ import { http, HttpResponse } from 'msw/http';
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 import { CSRF_HEADER } from '@/api/client';
 import { expectNoAxeViolations } from '@/test/axe';
+import { pick } from '@/test/controls';
 import { renderApp } from '@/test/renderApp';
 import { server } from '@/test/server';
 import { detail, PEA } from '../testData';
@@ -11,7 +12,7 @@ import type { StatementImport } from '@/api/banking';
 
 const preview = (over: Partial<StatementImport> = {}): StatementImport => ({
   format: 'ofx', accountId: null, newAccount: true, accountName: 'Relevé ·8901', ibanMasked: null, from: '2026-10-01', to: '2026-10-28',
-  newCount: 12, knownCount: 3, probablyKnownCount: 2, currency: 'EUR', closingBalance: '1234.56', closingBalanceOn: '2026-10-28', written: false, ...over,
+  newCount: 12, knownCount: 3, probablyKnownCount: 2, currency: 'EUR', closingBalance: '1234.56', closingBalanceOn: '2026-10-28', written: false, accounts: [], ...over,
 });
 
 type Sent = { fields: Record<string, string>; file: string; csrf: string | null };
@@ -141,6 +142,32 @@ describe('ImportStatementDialog', () => {
     await waitFor(() => expect(input).toBeEnabled());
     expect(within(dialog).queryByText(/12 nouvelles/)).toBeNull();
     expect(within(dialog).getByRole('button', { name: 'Lire le relevé' })).toBeInTheDocument();
+  });
+
+  it('offers the accounts a file without an IBAN may go into, previews the picked one again and imports into it', async () => {
+    const joint = '0190a000-0000-7000-8000-000000000001';
+    const accounts = [{ id: joint, name: 'Compte joint', ibanMasked: '1234' }];
+    const api = serve((f) => HttpResponse.json(f.accountId
+      ? preview({ accounts, newAccount: false, accountId: joint, accountName: 'Compte joint', ibanMasked: '1234', newCount: 4, knownCount: 6, probablyKnownCount: 1, written: f.confirm === 'true' })
+      : preview({ accounts, written: f.confirm === 'true' })));
+    server.use(http.get('*/api/v1/banking/connections', () => HttpResponse.json([])), http.get('*/api/v1/banking/accounts', () => HttpResponse.json([])));
+    const { user } = await renderApp('/settings/banks');
+    await user.click(await screen.findByRole('button', { name: 'Importer un relevé' }));
+    const dialog = await screen.findByRole('dialog', { name: 'Importer un relevé' });
+    await user.upload(within(dialog).getByLabelText('Relevé (OFX ou CAMT.053)'), ofx());
+    await user.click(within(dialog).getByRole('button', { name: 'Lire le relevé' }));
+
+    // « Nouveau compte » stays the default.
+    expect(await within(dialog).findByRole('combobox', { name: 'Ajouter à' })).toHaveTextContent('Nouveau compte');
+    await pick(user, 'Ajouter à', 'Compte joint · 1234');
+
+    expect(await within(dialog).findByText('4 nouvelles, 6 déjà connues, 1 probablement déjà connue')).toBeInTheDocument();
+    expect(within(dialog).queryByText('Nouveau compte', { selector: '[data-slot="badge"]' })).toBeNull();
+    expect(api.sent[1]!.fields).toEqual({ accountId: joint, confirm: 'false', keepProbablyKnown: 'false' });
+
+    await user.click(within(dialog).getByRole('button', { name: 'Importer' }));
+    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+    expect(api.sent[2]!.fields).toEqual({ accountId: joint, confirm: 'true', keepProbablyKnown: 'false' });
   });
 
   it('imports from Réglages › Banques without an envelope, banking on but not configured', async () => {

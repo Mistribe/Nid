@@ -155,4 +155,16 @@ public class AssetRulesTests
     [Fact]
     public void Check_refuses_a_depreciation_rate_on_art()
         => Refused(new AssetDetails("art", null, null, null, null, null, DepreciationRate: 10m), AssetsCodes.VehicleOnly, "depreciationRate");
+
+    [Fact]
+    public void Check_accepts_future_inspection_and_service_dates_on_a_vehicle()
+        => Assert.Null(AssetRules.Check(new AssetDetails("vehicle", null, null, null, null, null, NextInspectionOn: Today.PlusYears(1), NextServiceOn: Today.PlusMonths(3)), Today));
+
+    [Fact]
+    public void Check_refuses_an_inspection_date_on_art()
+        => Refused(new AssetDetails("art", null, null, null, null, null, NextInspectionOn: Today), AssetsCodes.VehicleOnly, "nextInspectionOn");
+
+    [Fact]
+    public void Check_refuses_a_service_date_on_a_metal()
+        => Refused(new AssetDetails("precious_metal", null, null, null, null, null, NextServiceOn: Today), AssetsCodes.VehicleOnly, "nextServiceOn");
 }

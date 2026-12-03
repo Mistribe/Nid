@@ -1,6 +1,6 @@
 import { HttpResponse, http } from 'msw/http';
 import { server } from '@/test/server';
-import type { ProposalView } from '@/api/proposals';
+import type { ProposalDetail, ProposalView } from '@/api/proposals';
 
 export const preview = {
   current: null,
@@ -8,7 +8,7 @@ export const preview = {
   proposed: { asOf: '2025-09-30', amount: { amount: '23500.00', currency: 'EUR' } },
 };
 
-export function serve(items: ProposalView[], over: { canDecide?: boolean; preview?: unknown } = {}) {
+export function serve(items: ProposalView[], over: { canDecide?: boolean; preview?: unknown; overlaps?: ProposalDetail['overlaps'] } = {}) {
   let pending = [...items];
   const sent: { approve?: unknown; reject?: unknown } = {};
   server.use(
@@ -16,7 +16,7 @@ export function serve(items: ProposalView[], over: { canDecide?: boolean; previe
     http.get('*/api/v1/core/proposals', () => HttpResponse.json({ items: pending, total: pending.length })),
     http.get('*/api/v1/core/proposals/:id', ({ params }) => {
       const p = items.find((i) => i.id === params.id)!;
-      return HttpResponse.json({ proposal: p, preview: p.status === 'pending' ? over.preview ?? preview : null, canDecide: over.canDecide ?? true });
+      return HttpResponse.json({ proposal: p, preview: p.status === 'pending' ? over.preview ?? preview : null, canDecide: over.canDecide ?? true, overlaps: over.overlaps ?? [] });
     }),
     http.post('*/api/v1/core/proposals/:id/approve', async ({ params, request }) => {
       sent.approve = await request.json();

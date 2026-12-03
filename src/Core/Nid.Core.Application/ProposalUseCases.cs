@@ -61,7 +61,9 @@ public sealed record ProposalList(IReadOnlyList<ProposalView> Items, int Total) 
     public object WithReadableDocuments(IReadOnlySet<Guid> readable) => this with { Items = [.. Items.Select(p => p.Masked(readable))] };
 }
 
-public sealed record ProposalDetail(ProposalView Proposal, JsonElement? Preview, bool CanDecide) : IExposesItems, IExposesDocuments
+/// <summary><paramref name="Overlaps"/> (#855): for who can decide it, the other adults' proposals on the same resource.</summary>
+public sealed record ProposalDetail(ProposalView Proposal, JsonElement? Preview, bool CanDecide, IReadOnlyList<ProposalOverlap> Overlaps)
+    : IExposesItems, IExposesDocuments
 {
     public IEnumerable<ItemId> ExposedItems() => Proposal.TargetItemId is { } target ? [new ItemId(target)] : [];
 
@@ -99,7 +101,9 @@ public sealed record GetProposalQuery(Guid Id) : IQuery<ProposalDetail>, IPropos
     public AccessKind Access => AccessKind.Read;
 }
 
-public sealed record ApproveProposalCommand(Guid Id, uint Version, JsonElement? EditedPayload) : ICommand<ProposalView>, IBrowserOnly, IProposalScoped
+/// <summary><paramref name="Acknowledged"/> (#855): the approved overlaps the decider saw; one missing refuses the approval.</summary>
+public sealed record ApproveProposalCommand(Guid Id, uint Version, JsonElement? EditedPayload, IReadOnlyList<Guid>? Acknowledged = null)
+    : ICommand<ProposalView>, IBrowserOnly, IProposalScoped
 {
     Guid IProposalScoped.ProposalId => Id;
 
@@ -234,10 +238,13 @@ internal static class ProposalAccess
             : Result.Success();
 }
 
-public sealed class ProposalSubmitter(IInvoker invoker) : IProposalSubmitter
+public sealed class ProposalSubmitter(IInvoker invoker, IProposalStore store) : IProposalSubmitter
 {
     public async Task<Result<bool>> SubmitAsync(string kind, ItemId? item, JsonElement payload, string? sourceLabel, CancellationToken ct)
         => (await invoker.InvokeAsync(new SubmitProposalCommand(kind, item, payload, sourceLabel), ct)).Map(submitted => submitted.Created);
+
+    public async Task<IReadOnlyList<JsonElement>> PendingAsync(string kind, ItemId item, CancellationToken ct)
+        => [.. (await store.ListAsync(new HashSet<ItemId> { item }, null, ProposalStatus.Pending, ct)).Where(p => p.Kind == kind).Select(p => p.Payload)];
 }
 
 [RequestHandler<SubmitProposalCommand, SubmittedProposal>]
@@ -314,7 +321,7 @@ public sealed class ListProposalsHandler(IProposalStore store, IVisibleItems vis
 
 [RequestHandler<GetProposalQuery, ProposalDetail>]
 public sealed class GetProposalHandler(
-    IContextAccessor context, IAccessPolicy policy, IActorAccessor accessor, ProposalHandlers handlers, IItemRegistry items)
+    IContextAccessor context, IProposalStore store, IAccessPolicy policy, IActorAccessor accessor, ProposalHandlers handlers, IItemRegistry items)
     : IRequestHandler<GetProposalQuery, ProposalDetail>
 {
     public async ValueTask<Result<ProposalDetail>> HandleAsync(GetProposalQuery query, CancellationToken ct = default)
@@ -326,10 +333,21 @@ public sealed class GetProposalHandler(
         var handler = handlers.Find(proposal.Kind);
         if (handler is null || handler.PayloadVersion != proposal.PayloadVersion)
             return Result.Success(new ProposalDetail(ProposalView.From(proposal, names(proposal.Target), proposal.Status == ProposalStatus.Pending
-                ? [new ProposalWarning(ProposalCodes.PayloadVersionUnsupported, "error", "This proposal can only be rejected.")] : null), null, canDecide));
+                ? [new ProposalWarning(ProposalCodes.PayloadVersionUnsupported, "error", "This proposal can only be rejected.")] : null), null, canDecide, []));
         var preview = proposal.Status == ProposalStatus.Pending
             ? await handler.PreviewAsync(proposal.Target ?? default, proposal.EditedPayload ?? proposal.Payload, ct) : (JsonElement?)null;
-        return Result.Success(new ProposalDetail(ProposalView.From(proposal, names(proposal.Target)), preview, canDecide));
+        var overlaps = canDecide ? await OverlapsAsync(handler, proposal, me, ct) : [];
+        return Result.Success(new ProposalDetail(ProposalView.From(proposal, names(proposal.Target)), preview, canDecide, overlaps));
+    }
+
+    /// <summary>Without a target no item rights cover the resource: its overlaps show only to who could still apply the proposal.</summary>
+    private async Task<IReadOnlyList<ProposalOverlap>> OverlapsAsync(IProposalHandler handler, StoredProposal proposal, PersonId me, CancellationToken ct)
+    {
+        var overlaps = await store.OverlapsAsync(proposal, me, ct);
+        return overlaps.Count == 0 || proposal.Target is not null
+               || (await handler.ValidateAsync(default, proposal.EditedPayload ?? proposal.Payload, edited: false, ct)).IsSuccess
+            ? overlaps
+            : [];
     }
 }
 
@@ -363,11 +381,17 @@ public sealed partial class ApproveProposalHandler(
         try
         {
             await using var transaction = await unitOfWork.BeginAsync(ct);
+            await store.LockResourceAsync(proposal, ct);
             var check = command.EditedPayload is not null && handler.RefuseEdit(proposal.Payload, payload) is { } notEditable
                 ? Result.Failure<ProposalCheck>(notEditable)
                 : await handler.ValidateAsync(proposal.Target ?? default, payload, edited: command.EditedPayload is not null, ct);
             if (check.TryGetValue(out var valid))
             {
+                // #855: after the validation, which refuses who lost the resource's rights without telling what happened to it.
+                var seen = command.Acknowledged ?? [];
+                if ((await store.OverlapsAsync(proposal, me, ct)).Any(o => o.DecidedAt is not null && !seen.Contains(o.Id)))
+                    return Result.Failure<ProposalView>(new ConflictFailure(
+                        "Another adult's proposal on this resource was approved since: reload it, then confirm.") { Code = ProposalCodes.Overlap });
                 // Applied and kept normalized, as a submission is.
                 // A payload that now matches what Nid expects (« conforme ») has nothing to apply: approved, nothing written.
                 // #23: an item delete applied here supersedes the item's other pending proposals, not this one (approving.Id, set above).
@@ -396,7 +420,7 @@ public sealed partial class ApproveProposalHandler(
             // Rolled back (the scope was disposed on the way out): the type only, the text may carry internals; the 500 stays.
             try
             {
-                await WarnAsync(proposal.Id, e.GetType().Name, "The application threw.", ct);
+                await WarnAsync(proposal, e.GetType().Name, "The application threw.", ct);
             }
             catch (Exception warnFailed) when (warnFailed is not OperationCanceledException)
             {
@@ -407,12 +431,16 @@ public sealed partial class ApproveProposalHandler(
         }
 
         // Rolled back above (the scope was disposed without a commit): the warning is the only trace, in its own write.
-        await WarnAsync(proposal.Id, refused!.Code, refused.Message, ct);
+        await WarnAsync(proposal, refused!.Code, refused.Message, ct);
         return Result.Failure<ProposalView>(refused);
     }
 
-    private Task WarnAsync(Guid id, string code, string message, CancellationToken ct)
-        => store.AddWarningAsync(id, new ProposalWarning(ProposalCodes.ApplyFailed, "error", $"{code}: {message}"), ct);
+    /// <summary>Once per reason: a retry that fails the same way adds nothing to read.</summary>
+    private Task WarnAsync(StoredProposal proposal, string code, string message, CancellationToken ct)
+    {
+        var warning = new ProposalWarning(ProposalCodes.ApplyFailed, "error", $"{code}: {message}");
+        return proposal.Warnings.Contains(warning) ? Task.CompletedTask : store.AddWarningAsync(proposal.Id, warning, ct);
+    }
 
     private static Result<ProposalView> Fail(string code, string message) => Result.Failure<ProposalView>(new Failure(code, message, null));
 }

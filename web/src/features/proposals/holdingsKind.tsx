@@ -58,7 +58,7 @@ function HoldingsPreviewView({ preview }: { preview: unknown }) {
         <TableBody>
           {p.lines.map((l) => (
             <TableRow key={l.index}>
-              <TableCell>
+              <TableCell className="min-w-32 whitespace-normal wrap-anywhere">
                 <span className="block">{l.name}</span>
                 {l.isin ? <span className="block text-sm text-muted-foreground">{l.isin}</span> : null}
               </TableCell>
@@ -96,9 +96,9 @@ function HoldingsPreviewView({ preview }: { preview: unknown }) {
             {p.movements.map((m) => (
               <TableRow key={m.index}>
                 <TableCell>{formatLocalDate(m.on)}</TableCell>
-                <TableCell>{m.holding}</TableCell>
+                <TableCell className="whitespace-normal">{m.holding}</TableCell>
                 <TableCell>{movementKind(t, m.kind)}</TableCell>
-                <TableCell>{m.label ?? ''}</TableCell>
+                <TableCell className="min-w-32 whitespace-normal wrap-anywhere">{m.label ?? ''}</TableCell>
                 <TableCell className="text-right">{units(m.units)}</TableCell>
                 <TableCell className="text-right">{formatMoney(m.amount)}</TableCell>
                 <TableCell>{m.recorded ? t('proposal.movements.recorded') : ''}</TableCell>

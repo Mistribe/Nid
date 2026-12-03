@@ -134,6 +134,26 @@ public interface IAccountStore
         BankAccountKind kind = BankAccountKind.Checking, string? ibanLast4 = null);
 
     /// <summary>
+    /// #832: <paramref name="account"/> is a statement's of this IBAN or account id, as a file source on <paramref name="fileConnection"/>
+    /// keyed like <see cref="UpsertFromFileAsync"/>'s, so <see cref="FindFromFileAsync"/> finds it. An account that connection already
+    /// sees keeps its source.
+    /// </summary>
+    Task AddFileSourceAsync(Guid account, Guid fileConnection, string? iban, string accountId, CancellationToken ct);
+
+    /// <summary>#873: those of <paramref name="accounts"/> fed by statement files alone: seen by <c>file</c> connections only, no <c>api</c> line.</summary>
+    Task<IReadOnlySet<Guid>> StatementOnlyAsync(IReadOnlyCollection<Guid> accounts, CancellationToken ct);
+
+    /// <summary>
+    /// #873: moves <paramref name="source"/> into <paramref name="target"/>, then deletes it. Its lines keep their ids, so their links, notes,
+    /// parts and categories follow; those of <paramref name="dropped"/> are deleted instead, after handing their twin (the value) their note,
+    /// a person's category or split, and their link or ignoring, each only when the twin has none. Link rules, recurring groups and category
+    /// rules move unless the target has their equivalent; other lines' links to the account and its attached cards follow it. With
+    /// <paramref name="moveSources"/>, its file sources move where the target has none on that connection; its IBAN goes to a target
+    /// without one. False, nothing written, when both accounts hold different IBANs.
+    /// </summary>
+    Task<bool> MergeAsync(Guid source, Guid target, IReadOnlyDictionary<Guid, Guid> dropped, bool moveSources, CancellationToken ct);
+
+    /// <summary>
     /// A bank connection outranks a statement file: when the account's creator holds it through their <c>file</c> connection only, it
     /// becomes <paramref name="person"/>'s, its balance settings (auto-apply, ignored) reset. Whether it changed hands.
     /// </summary>
@@ -331,6 +351,9 @@ public sealed record CategoryUse(Guid Category, int Lines, LocalDate LastOn);
 /// <summary>One month's lines of a category (null: none) in one currency: <paramref name="Debits"/> negative or zero, <paramref name="Credits"/> positive or zero; <paramref name="DebitLines"/> how many debits (#426: lines to classify).</summary>
 public sealed record SpendingSum(Guid? Category, Currency Currency, YearMonth Month, decimal Debits, decimal Credits, int DebitLines = 0);
 
+/// <summary>One of <see cref="ILinkStore.SetManyAsync"/>'s links, as <see cref="ILinkStore.SetAsync"/> takes it.</summary>
+public sealed record LinkWrite(BankLink Link, TransactionLinkState State, string? CategoryKey);
+
 /// <summary>Links between bank lines and the household's records (spec §2.6).</summary>
 public interface ILinkStore
 {
@@ -345,13 +368,17 @@ public interface ILinkStore
 
     /// <summary>
     /// Upserts the link and sets the line's <c>link_state</c> (linked or internal) in one transaction; with a <paramref name="categoryKey"/>,
-    /// the line takes that category as a <c>link</c> one, unless a person's choice holds it (<c>CategoryPrecedence</c>).
+    /// the line takes that category as a <c>link</c> one, unless a person's choice holds it (<c>CategoryPrecedence</c>). Linked, the line
+    /// loses its <see cref="BankTransaction.RuleDeclined"/> mark.
     /// </summary>
     Task SetAsync(BankLink link, TransactionLinkState state, CancellationToken ct, string? categoryKey = null);
 
+    /// <summary><see cref="SetAsync"/> for many links in one transaction, all saved together; of two for one line, the last holds.</summary>
+    Task SetManyAsync(IReadOnlyList<LinkWrite> writes, CancellationToken ct);
+
     /// <summary>
     /// Deletes the link, if any, and sets the line's state (unlinked or ignored); clears a <c>link</c> category, and when ignored a
-    /// <c>rule</c> or <c>hint</c> one too.
+    /// <c>rule</c> or <c>hint</c> one too. A linked line unlinked is marked <see cref="BankTransaction.RuleDeclined"/>.
     /// </summary>
     Task ClearAsync(Guid transaction, TransactionLinkState state, CancellationToken ct);
 
@@ -366,8 +393,11 @@ public interface IRuleStore
 
     Task<IReadOnlyList<BankRule>> ByAsync(PersonId creator, CancellationToken ct);
 
-    /// <summary>Creates the rule, or replaces the target of the creator's rule for (<paramref name="account"/>, <paramref name="stem"/>).</summary>
-    Task<BankRule> UpsertAsync(Guid account, string stem, string module, ItemId target, PersonId by, CancellationToken ct);
+    /// <summary>
+    /// Creates the rule, or replaces the target of the creator's rule for (<paramref name="account"/>, <paramref name="stem"/>). A null
+    /// <paramref name="charge"/> keeps the one the rule has for the same target.
+    /// </summary>
+    Task<BankRule> UpsertAsync(Guid account, string stem, string module, ItemId target, PersonId by, CancellationToken ct, string? charge = null);
 
     Task<bool> DeleteAsync(Guid id, PersonId creator, CancellationToken ct);
 
@@ -415,6 +445,12 @@ public interface ICategoryStore
     Task<int> SetForLinesAsync(
         IReadOnlyCollection<Guid> lines, Guid? category, CategorySource? source, string by, Instant at, bool byPerson, CancellationToken ct,
         Guid? ruleId = null);
+
+    /// <summary>
+    /// <see cref="SetForLinesAsync"/> from the stored links of these lines (<see cref="CategorySource.Link"/>): each line is dated and signed as its
+    /// own link is. How many lines changed.
+    /// </summary>
+    Task<int> SetFromLinksAsync(IReadOnlyCollection<Guid> lines, Guid category, CancellationToken ct);
 
     /// <summary>Clears the category of the lines whose current source is one of <paramref name="sources"/>; how many changed.</summary>
     Task<int> ClearSourceAsync(IReadOnlyCollection<Guid> lines, IReadOnlyCollection<CategorySource> sources, CancellationToken ct);

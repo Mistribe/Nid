@@ -1,0 +1,4 @@
+{
+  "en": "Administration › AI is split into tabs (uses, cloud providers, workers, settings). Cloud providers are one line each, with their key and models in one place, and the page says what is still missing for an enabled provider to be used.",
+  "fr": "Administration › IA se range en onglets (usages, fournisseurs cloud, workers, réglages). Chaque fournisseur cloud tient sur une ligne, avec sa clé et ses modèles au même endroit, et la page dit ce qui manque encore pour qu’un fournisseur activé serve."
+}

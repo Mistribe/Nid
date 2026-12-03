@@ -118,7 +118,7 @@ public static class JobsSetup
     /// Platform migration; Quartz only validates them. No clustering: one nid instance runs (architecture §10),
     /// and a second instance would be the moment to turn it on, with its own test.
     /// </summary>
-    public static IServiceCollection AddNidJobs(this IServiceCollection services, string connectionString, FxOptions options, PriceOptions prices, IrlOptions irl, InflationOptions inflation, Nid.Banking.Contracts.BankingOptions banking,
+    public static IServiceCollection AddNidJobs(this IServiceCollection services, string connectionString, FxOptions options, PriceOptions prices, IrlOptions irl, DvfOptions dvf, InflationOptions inflation, Nid.Banking.Contracts.BankingOptions banking,
         string schedulerName)
     {
         services.AddQuartz(schedulerName, q =>
@@ -157,6 +157,12 @@ public static class JobsSetup
                 .ForJob(IrlJobs.WeeklyKey)
                 .WithIdentity("irl-weekly")
                 .WithCronSchedule(irl.WeeklyCron, cron => cron.InTimeZone(TimeZoneInfo.Utc)));
+
+            q.AddJob<DvfWeeklyJob>(job => job.WithIdentity(DvfJobs.WeeklyKey));
+            q.AddTrigger(t => t
+                .ForJob(DvfJobs.WeeklyKey)
+                .WithIdentity("dvf-weekly")
+                .WithCronSchedule(dvf.Cron, cron => cron.InTimeZone(TimeZoneInfo.Utc)));
 
             q.AddJob<CpiWeeklyJob>(job => job.WithIdentity(InflationJobs.WeeklyKey));
             q.AddTrigger(t => t
@@ -208,6 +214,8 @@ public static class JobsSetup
             new QuartzPriceJobTrigger(sp.GetRequiredKeyedService<ISchedulerFactory>(schedulerName))));
         services.Replace(ServiceDescriptor.Singleton<IIrlJobTrigger>(sp =>
             new QuartzIrlJobTrigger(sp.GetRequiredKeyedService<ISchedulerFactory>(schedulerName))));
+        services.Replace(ServiceDescriptor.Singleton<IDvfJobTrigger>(sp =>
+            new QuartzDvfJobTrigger(sp.GetRequiredKeyedService<ISchedulerFactory>(schedulerName))));
         services.Replace(ServiceDescriptor.Singleton<ICpiJobTrigger>(sp =>
             new QuartzCpiJobTrigger(sp.GetRequiredKeyedService<ISchedulerFactory>(schedulerName))));
         services.Replace(ServiceDescriptor.Singleton<ICatalogJobTrigger>(sp =>

@@ -84,7 +84,7 @@ services:
   postgres:
     profiles: [postgres]
     <<: *hardened
-    image: ${NID_POSTGRES_IMAGE:-ghcr.io/mistribe/nid-postgres:latest@sha256:ead6e5353bad5f9763b190f0f8aa2100954f4c313ff1df3b2a0583c163444343}
+    image: ${NID_POSTGRES_IMAGE:-ghcr.io/mistribe/nid-postgres:latest@sha256:8083bec364d32c2d61ba9b5634a2e63840bf271ee6f264e6f15968ae12701fdf}
     # The image's own postgres user: a fresh volume is already its own, so no capability is needed to change owners.
     user: "999:999"
     environment:
@@ -143,7 +143,7 @@ services:
     deploy: { resources: { limits: { cpus: "0.5", memory: 256m } } }
 
   # A model worker next to Nid (docs/ai/README.md §3), with --profile worker. Nid calls it, never the reverse: it publishes no
-  # port, has no way out and holds nothing that opens Nid. Pair it once in Nid (Settings > AI) with the code of
+  # port, has no way out and holds nothing that opens Nid. Pair it once in Nid (Administration > AI > Workers) with the code of
   #   docker compose exec worker dotnet Nid.Ai.Worker.dll pairing-code
   # and the address https://worker:8443, placement local. Its keys stay on worker-data.
   worker:

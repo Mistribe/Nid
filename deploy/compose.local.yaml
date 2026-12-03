@@ -21,7 +21,7 @@ services:
   # The mail catcher: nid sends its notification emails here and the journeys read them from its API (8025). Never on a real
   # deployment. `edge` is internal, so `outside` carries the published port.
   mailpit:
-    image: axllent/mailpit:v1.34.0@sha256:23a2ef85bc50853ab3093645d1d64679afd8887e89da5e48a88940c172591a4e
+    image: axllent/mailpit:v1.34.1@sha256:1c0beb8db617aa61841cfcbb166529a6c246f606059038e3b0bf08d609fbfb3d
     ports: ["127.0.0.1:8025:8025"]
     networks: [edge, outside]
 
@@ -43,7 +43,7 @@ services:
   # without a model. Never on a real deployment: there, the worker's engine is the household's Ollama or llama.cpp.
   engine:
     profiles: [worker]
-    image: node:26-alpine@sha256:6bd9ab43c0ec0190ca7b2d193906cb8b7edf6e7f4afa43ddeccd6452710bffb5
+    image: node:26-alpine@sha256:0b8e30cad39525bc7475b098af04fae90f37a981945a51bc129288087ec9129f
     command: [node, /engine/fake-engine.mjs]
     read_only: true
     user: node

@@ -15,6 +15,7 @@ import { FormDialog } from '@/components/FormDialog';
 import { Field } from '@/components/form/Field';
 import { InfoTip } from '@/components/InfoTip';
 import { ModalDialog } from '@/components/ModalDialog';
+import { DetailTabs, useDetailTab } from '@/components/page/DetailTabs';
 import { RowMenu } from '@/components/page/RowMenu';
 import { Section } from '@/components/page/Section';
 import { SortableTable } from '@/components/page/SortableTable';
@@ -43,26 +44,32 @@ const failure = (t: TFunction, error: unknown) => {
   return problem.detail ?? t(`problem.${problem.kind}`);
 };
 
+const TABS = ['uses', 'cloud', 'workers', 'settings'] as const;
+
 /**
- * Administration › IA (#476, #585, docs/ai/README.md §12): the system's AI configuration, for admins. The workers (adding,
- * pairing, « sûr », managing), whether remote workers see the household's data, the mode and model of each use, the cloud,
- * the budget, the retention and Nid's key. Each adult only turns the assistant on for themselves (Réglages › IA).
+ * Administration › IA (#476, #585, docs/ai/README.md §12): the system's AI configuration, for admins, in four tabs. « Usages »:
+ * the mode and model of each use. « Fournisseurs cloud »: the providers, the budget and what may leave. « Workers »: adding,
+ * pairing, « sûr », managing. « Réglages »: whether remote workers see the household's data, the retention and Nid's key. Each
+ * adult only turns the assistant on for themselves (Réglages › IA).
  */
 export function AiAdminPage() {
   const { t } = useTranslation();
+  const [tab, setTab] = useDetailTab(TABS);
   const [adding, setAdding] = useState<{ pending?: Worker } | null>(null);
   const workersHeading = useRef<HTMLHeadingElement>(null);
   const announce = (message: string) => { setAdding(null); toast.success(message); workersHeading.current?.focus(); };
 
   return (
-    <AdminFrame title={t('ai.title')} actions={<Button type="button" onClick={() => setAdding({})}>{t('ai.workers.add')}</Button>}>
-      <DataSection />
-      <WorkersSection headingRef={workersHeading} onPair={(worker) => setAdding({ pending: worker })} onAdd={() => setAdding({})} />
-      <ModelsSection />
-      <CloudSection />
-      <AllowedKindsSection />
-      <BudgetSection />
-      <NidKeySection />
+    <AdminFrame title={t('ai.title')}>
+      <DetailTabs value={tab} onChange={setTab} tabs={[
+        { id: 'uses', label: t('ai.tabs.uses'), content: <ModelsSection /> },
+        { id: 'cloud', label: t('ai.tabs.cloud'), content: <><CloudSection /><BudgetSection /><AllowedKindsSection /></> },
+        {
+          id: 'workers', label: t('ai.tabs.workers'), action: <Button type="button" onClick={() => setAdding({})}>{t('ai.workers.add')}</Button>,
+          content: <WorkersSection headingRef={workersHeading} onPair={(worker) => setAdding({ pending: worker })} onAdd={() => setAdding({})} />,
+        },
+        { id: 'settings', label: t('ai.tabs.settings'), content: <><DataSection /><NidKeySection /></> },
+      ]} />
       {adding ? <RegisterWorkerDialog pending={adding.pending} onClose={() => setAdding(null)} onDone={announce} /> : null}
     </AdminFrame>
   );

@@ -1,4 +1,5 @@
 using System.Globalization;
+using Nid.Assets.Contracts;
 using Nid.Assets.Domain;
 using Nid.Core.Contracts;
 using Nid.RealEstate.Contracts;
@@ -22,10 +23,18 @@ public sealed record MileageReadingView(LocalDate On, int Km);
 
 public sealed record LinkedLoanView(ItemId Id, string Name, MoneyView? Balance);
 
+/// <summary>
+/// #651: a vehicle's next technical inspection: the household's date, or the one suggested from its registration or its last recorded inspection
+/// (<paramref name="Basis"/>, <see cref="VehicleInspection"/>'s); <paramref name="Overdue"/> when it is before today; <paramref name="SuggestedOn"/> what
+/// clearing the household's date gives back.
+/// </summary>
+public sealed record NextInspectionView(LocalDate On, string Basis, bool Overdue, LocalDate? SuggestedOn);
+
 /// <param name="Loans">#188: the readable loans financing it; <paramref name="NetValue"/> is the value less their balances, null without a loan or without a value.</param>
 /// <param name="HasCosts">An asset that is not a vehicle still holds running costs (it was one, or a file named them): its costs stay readable and removable. Always false for a vehicle, whose tab is there anyway.</param>
 /// <param name="ValueFromPurchase">The value is the purchase price: no valuation is dated yet.</param>
 /// <param name="ValueStale">#778: the value is only a purchase price older than its kind's threshold (<see cref="AssetMath.StaleAfter"/>).</param>
+/// <param name="NextInspection">#651: a vehicle's next technical inspection, null when nothing dates it; <paramref name="NextServiceOn"/> its next service, as the household typed it.</param>
 /// <param name="MileageReadings">#650: a vehicle's mileage readings, oldest first; empty for another asset.</param>
 /// <param name="ValueEstimated">The value is worn down by the depreciation rule from <paramref name="ValueBase"/>, dated <paramref name="ValueOn"/> (a valuation, or the purchase when <paramref name="ValueFromPurchase"/>).</param>
 public sealed record AssetView(
@@ -35,7 +44,7 @@ public sealed record AssetView(
     string Visibility, IReadOnlyList<ItemOwnerView> Owners, bool Archived, uint Version, bool CanWrite, string ShareLevel,
     IReadOnlyList<LinkedSubscriptionView> Subscriptions, bool HasCosts = false, decimal? DepreciationRate = null,
     bool ValueEstimated = false, MoneyView? ValueBase = null, IReadOnlyList<LinkedLoanView>? Loans = null, MoneyView? NetValue = null, bool FxMissing = false, bool ValueStale = false,
-    IReadOnlyList<MileageReadingView>? MileageReadings = null) : IExposesItems
+    IReadOnlyList<MileageReadingView>? MileageReadings = null, NextInspectionView? NextInspection = null, LocalDate? NextServiceOn = null) : IExposesItems
 {
     public IEnumerable<ItemId> ExposedItems() => [Id, ..Subscriptions.Select(s => s.Id), ..(Loans ?? []).Select(l => l.Id)];
 }
@@ -63,6 +72,10 @@ internal static class AssetViews
 
     private static string Wire(Visibility v) => v == Visibility.Shared ? "shared" : "private";
 
+    /// <summary>#651: the date of the latest technical inspection among a vehicle's costs.</summary>
+    public static LocalDate? LastInspection(IEnumerable<Flow> costs)
+        => costs.Where(f => f.Category == AssetCostCategories.Inspection).Select(f => (LocalDate?)f.OccurredOn).Max();
+
     private static IReadOnlyList<(LocalDate On, decimal Amount)> Points(IReadOnlyList<Valuation> valuations)
         => valuations.Select(v => (v.AsOf, v.Value.Amount)).ToList();
 
@@ -75,7 +88,7 @@ internal static class AssetViews
             value?.Estimated ?? false, value?.BaseAmount is { } b ? new MoneyView(Amount(b), currency) : null);
     }
 
-    public static AssetView Detail(ItemAccess item, AssetRecord record, IReadOnlyList<Valuation> valuations, LocalDate today, bool canWrite, IReadOnlyList<LinkedSubscription> subscriptions, bool hasCosts, IReadOnlyList<ItemLoanBalance> loans, IReadOnlyList<MileageReading> readings)
+    public static AssetView Detail(ItemAccess item, AssetRecord record, IReadOnlyList<Valuation> valuations, LocalDate today, bool canWrite, IReadOnlyList<LinkedSubscription> subscriptions, bool hasCosts, IReadOnlyList<ItemLoanBalance> loans, IReadOnlyList<MileageReading> readings, LocalDate? lastInspection)
     {
         var row = Row(item, record, valuations, today);
         var d = record.Details;
@@ -94,6 +107,10 @@ internal static class AssetViews
                 s.Id, s.Name, s.Price is { } p ? new MoneyView(p.AmountText, p.Currency.Code) : null, s.Every is { } e ? new EveryView(e.Count, e.Unit.ToString().ToLowerInvariant()) : null, s.NextDeadline)).ToList(), hasCosts, d.DepreciationRate, row.ValueEstimated, row.ValueBase,
             loans.Select(l => new LinkedLoanView(l.Loan, l.Name, l.Balance is { } b ? new MoneyView(Amount(b.Amount), b.Currency.Code) : null)).ToList(), net,
             loans.Any(l => l.Balance is null), AssetMath.IsStale(d.Kind, value, today),
-            readings.Select(r => new MileageReadingView(r.On, r.Km)).ToList());
+            readings.Select(r => new MileageReadingView(r.On, r.Km)).ToList(),
+            VehicleInspection.Next(d.NextInspectionOn, d.RegisteredOn, lastInspection) is { } next
+                ? new NextInspectionView(next.On, next.Basis, next.On < today, VehicleInspection.Suggest(d.RegisteredOn, lastInspection)?.On)
+                : null,
+            d.NextServiceOn);
     }
 }

@@ -155,7 +155,7 @@ public sealed partial class BankReconciliation(
                 }
             });
 
-        // Step 2b (#416): a checking debit that echoes one line of an attached card: the card line is the spending, the echo internal. A
+        // Step 2b (#416): a checking line that echoes one line of an attached card: the card line is the spending, the echo internal. A
         // deferred card never echoes; one whose debit the bank does not say echoes until it has a settlement. A pair of two older lines is not
         // this pass's.
         var passIds = lines.Select(l => l.Id).Where(id => !failed.Contains(id)).ToHashSet();
@@ -166,7 +166,7 @@ public sealed partial class BankReconciliation(
         // The cards of one account pair together: the same purchase on two of them is a tie.
         foreach (var group in echoCards.GroupBy(c => c.CardOf!.Value))
         {
-            var echoes = unlinked.Where(l => l.Account == group.Key && l.Amount < 0 && !failed.Contains(l.Id) && l.CategorySource != CategorySource.Split).ToList();
+            var echoes = unlinked.Where(l => l.Account == group.Key && l.Amount != 0 && !failed.Contains(l.Id) && l.CategorySource != CategorySource.Split).ToList();
             if (echoes.Count == 0)
                 continue;
             var cardIds = group.Select(c => c.Id).ToHashSet();
@@ -247,10 +247,17 @@ public sealed partial class BankReconciliation(
                 List<BankRule> applicable = matching.Any(r => r.LabelStem != stem) ? [.. matching.Where(r => r.LabelStem != stem)] : matching;
                 if (applicable.Count > 0)
                 {
-                    // Two targets, or no charge within tolerance: the line stays unlinked, without a guess.
-                    if (applicable.Select(r => r.TargetItem).Distinct().Count() == 1 && await linker.ApplyRuleAsync(line, applicable[0], today, ct))
+                    // Two targets or two charges of one, or no charge the rule may take: the line stays unlinked, without a guess. #885: but a
+                    // payment intermediary's line, whose label names no target, is then a candidate for the charge of its amount.
+                    if (applicable.Select(r => r.TargetItem).Distinct().Count() == 1
+                        && applicable.Where(r => r.TargetCharge is not null).Select(r => r.TargetCharge).Distinct().Count() <= 1
+                        && await linker.ApplyRuleAsync(line, applicable.Find(r => r.TargetCharge is not null) ?? applicable[0], today, ct))
+                    {
                         linked++;
-                    return;
+                        return;
+                    }
+                    if (line.RuleDeclined || !TransactionLabel.IsIntermediary(line.NormalizedLabel))
+                        return;
                 }
                 if (line.BookedOn < today.PlusDays(-TransactionLinker.AskDays))
                     return;

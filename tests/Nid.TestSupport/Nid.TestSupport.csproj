@@ -28,5 +28,6 @@
     <None Include="..\fixtures\**\*" LinkBase="fixtures" CopyToOutputDirectory="PreserveNewest" />
     <None Include="..\vectors\prices\*" LinkBase="vectors\prices" CopyToOutputDirectory="PreserveNewest" />
     <None Include="..\vectors\irl\*" LinkBase="vectors\irl" CopyToOutputDirectory="PreserveNewest" />
+    <None Include="..\vectors\dvf\*" LinkBase="vectors\dvf" CopyToOutputDirectory="PreserveNewest" />
   </ItemGroup>
 </Project>

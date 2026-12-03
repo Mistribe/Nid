@@ -61,9 +61,9 @@ public partial class AuditCompletenessTests(PostgresFixture fixture) : IClassFix
         ["src/Ai/Nid.Ai.Infrastructure/Persistence/JobStore.cs"] = 3, // job: excluded (operational state, AiAuditMap), the purge of finished jobs (#483), a queued or running job re-classed (#599, #623), a deleted file's jobs (#600)
         ["src/Assets/Nid.Assets.Infrastructure/Persistence/AssetRecordStore.cs"] = 1, // the asset's row lock: writes nothing
         ["src/Banking/Nid.Banking.Infrastructure/Persistence/AccountReadLog.cs"] = 1, // account_read: excluded (fetched data), the week's purge
-        ["src/Banking/Nid.Banking.Infrastructure/Persistence/AccountStore.cs"] = 1,  // last_valued_on, balance_conflict_on: the sync's bookkeeping, not a decision (as last_used_at)
+        ["src/Banking/Nid.Banking.Infrastructure/Persistence/AccountStore.cs"] = 4,  // last_valued_on, balance_conflict_on: the sync's bookkeeping, not a decision (as last_used_at); #873's merge: transaction and recurring_group, excluded (its lines dropped or moved, the job's memory moved)
         ["src/Banking/Nid.Banking.Infrastructure/Persistence/ConnectionStore.cs"] = 1, // a person's file-import advisory lock: no row written
-        ["src/Banking/Nid.Banking.Infrastructure/Persistence/CategoryStore.cs"] = 5, // transaction, transaction_part: excluded (a line's category, its categorised_by is its record)
+        ["src/Banking/Nid.Banking.Infrastructure/Persistence/CategoryStore.cs"] = 6, // transaction, transaction_part: excluded (a line's category, its categorised_by is its record; from its stored link, many lines at once)
         ["src/Banking/Nid.Banking.Infrastructure/Persistence/CategoryRuleStore.cs"] = 1, // last_used_at (not audited, as the link rules')
         ["src/Banking/Nid.Banking.Infrastructure/Persistence/CategorySuggestionStore.cs"] = 1, // #450: category_guess, excluded (a model's answers): « Suggérer à nouveau »
         ["src/Banking/Nid.Banking.Infrastructure/Persistence/BankingDeletionPart.cs"] = 1, // transaction: excluded (its lines unlinked, left to the next pass)
@@ -76,7 +76,7 @@ public partial class AuditCompletenessTests(PostgresFixture fixture) : IClassFix
         ["src/Core/Nid.Core.Infrastructure/Persistence/HouseholdSettings.cs"] = 2, // advisory locks: provisioning, projection assumptions (#155)
         ["src/Core/Nid.Core.Infrastructure/Persistence/LocalAccountStore.cs"] = 15, // issue 215: local_credential, credential_link, recovery_code: excluded (secrets); the provisioning lock (3) and the person's row lock for a link
         ["src/Core/Nid.Core.Infrastructure/Persistence/PersonalAccessTokenStore.cs"] = 4, // lock; revoked_at (token_revoked, and a calendar feed regenerated: token_created) and last_used_at (not audited)
-        ["src/Core/Nid.Core.Infrastructure/Persistence/ProposalStore.cs"] = 3, // the target's (or, without one, the submitter's) row lock; warnings append (not a decision, not in the write log)
+        ["src/Core/Nid.Core.Infrastructure/Persistence/ProposalStore.cs"] = 4, // the target's (or, without one, the submitter's) row lock; a resource's advisory lock for its approvals (#855): no row written; warnings append (not a decision, not in the write log)
         ["src/Core/Nid.Core.Infrastructure/Persistence/PersonRegistry.cs"] = 3,    // advisory lock; the person's row lock for preferences (writes nothing); session_epoch (session_revoked)
         ["src/Subscriptions/Nid.Subscriptions.Infrastructure/Persistence/CatalogRunLog.cs"] = 3, // catalog_sync_run: excluded
         ["src/Subscriptions/Nid.Subscriptions.Infrastructure/Persistence/ProviderStore.cs"] = 3, // lock; archived_at and icons (catalog run)
@@ -92,6 +92,8 @@ public partial class AuditCompletenessTests(PostgresFixture fixture) : IClassFix
         ["src/Platform/Nid.Platform.Infrastructure/Persistence/ImportStagingStore.cs"] = 4, // import staging: excluded
         ["src/Core/Nid.Core.Infrastructure/Persistence/CpiRunLog.cs"] = 3, // cpi_run: excluded
         ["src/Core/Nid.Core.Infrastructure/Persistence/CpiStore.cs"] = 1, // cpi: excluded (reference data, like fx_rate)
+        ["src/RealEstate/Nid.RealEstate.Infrastructure/Persistence/DvfRunLog.cs"] = 3, // dvf_run: excluded
+        ["src/RealEstate/Nid.RealEstate.Infrastructure/Persistence/DvfSaleStore.cs"] = 5, // dvf_sale, dvf_load: excluded (reference data, like irl): a département-year's replacement, the purges
         ["src/RealEstate/Nid.RealEstate.Infrastructure/Persistence/IrlRunLog.cs"] = 3, // irl_run: excluded
         ["src/RealEstate/Nid.RealEstate.Infrastructure/Persistence/IrlStore.cs"] = 1, // irl: excluded (reference data, like fx_rate)
         ["src/RealEstate/Nid.RealEstate.Infrastructure/Persistence/LoanStore.cs"] = 1, // the loan's row lock (3A2 precision 5): writes nothing

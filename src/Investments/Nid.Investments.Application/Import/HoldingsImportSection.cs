@@ -278,24 +278,21 @@ public sealed partial class HoldingsImportSection(
         // A created envelope's real id replaced the planned one in the context when the section envelopes applied.
         ItemId Real(EnvelopePlan envelope) => context.Items[(EnvelopesImportSection.Section, envelope.FileId)];
 
-        foreach (var plan in holdingPlans.Where(p => p.Writes))
-        {
-            var holding = plan.Value with { Envelope = Real(plan.Envelope) };
-            if (plan.Mode == Mode.Created)
-                await store.AddAsync(holding, ct);
-            else
-                await store.ReplaceAsync(holding, null, ct);
-            await store.MarkAsync(HoldingTable.Holding, holding.Id, plan.Mark, ct);
-        }
+        // In place first, for every table: a row replaced may free what a new one takes (a snapshot's date). The new rows of a table
+        // are one save, and so are its marks, which stay a save of their own: the audit logs the row, then its mark.
+        foreach (var plan in holdingPlans.Where(p => p.Mode == Mode.Replaced))
+            await store.ReplaceAsync(plan.Value with { Envelope = Real(plan.Envelope) }, null, ct);
+        await store.AddManyAsync(holdingPlans.Where(p => p.Mode == Mode.Created).Select(p => p.Value with { Envelope = Real(p.Envelope) }).ToList(), ct);
+        await store.MarkManyAsync(HoldingTable.Holding, Marks(holdingPlans, h => h.Id), ct);
 
-        // In place first: a snapshot replaced may free the date a new one takes.
-        foreach (var plan in snapshotPlans.Where(p => p.Mode == Mode.Replaced).Concat(snapshotPlans.Where(p => p.Mode == Mode.Created)))
-        {
+        foreach (var plan in snapshotPlans.Where(p => p.Mode == Mode.Replaced))
             await store.SaveSnapshotAsync(plan.Value with { Envelope = Real(plan.Envelope) }, ct);
-            await store.MarkAsync(HoldingTable.Snapshot, plan.Value.Id, plan.Mark, ct);
-        }
+        await store.SaveSnapshotsAsync(
+            snapshotPlans.Where(p => p.Mode == Mode.Created).Select(p => p.Value with { Envelope = Real(p.Envelope) }).ToList(), ct);
+        await store.MarkManyAsync(HoldingTable.Snapshot, Marks(snapshotPlans, s => s.Id), ct);
 
         var flows = new Dictionary<ItemId, IReadOnlyList<StoredFlow>>();
+        var newMovements = new List<HoldingMovement>();
         foreach (var plan in movementPlans.Where(p => p.Writes))
         {
             var envelope = Real(plan.Envelope);
@@ -312,13 +309,23 @@ public sealed partial class HoldingsImportSection(
             }
             var movement = plan.Value.Movement with { Envelope = envelope, EnvelopeFlowId = flowId };
             if (plan.Mode == Mode.Created)
-                await store.AddMovementsAsync([movement], ct);
+                newMovements.Add(movement);
             else
                 await store.ReplaceMovementAsync(movement, ct);
-            await store.MarkAsync(HoldingTable.Movement, movement.Id, plan.Mark, ct);
         }
+        await store.AddMovementsAsync(newMovements, ct);
+        await store.MarkManyAsync(HoldingTable.Movement, Marks(movementPlans, m => m.Movement.Id), ct);
 
         return Result.Success<IReadOnlyDictionary<string, SectionCounts>>(tally);
+    }
+
+    /// <summary>The mark of each row written; of two records on one row (a snapshot replaced by its date, then by its id), the last holds.</summary>
+    private static Dictionary<Guid, ImportMark> Marks<T>(IEnumerable<RowPlan<T>> plans, Func<T, Guid> id)
+    {
+        var marks = new Dictionary<Guid, ImportMark>();
+        foreach (var plan in plans.Where(p => p.Writes))
+            marks[id(plan.Value)] = plan.Mark;
+        return marks;
     }
 
     /// <summary>

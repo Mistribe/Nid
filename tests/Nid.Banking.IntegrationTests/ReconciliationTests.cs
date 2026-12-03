@@ -64,12 +64,12 @@ public class ReconciliationTests(PostgresFixture fixture) : IClassFixture<Postgr
     }
 
     /// <summary>
-    /// A monthly subscription of <paramref name="price"/> (12.99) charged on the day of <paramref name="startsOn"/> (the 5th); private, so
+    /// A monthly (<paramref name="unit"/>) subscription of <paramref name="price"/> (12.99) charged on the day of <paramref name="startsOn"/> (the 5th); private, so
     /// that its readers read « Courant A » (§0 n°1).
     /// </summary>
     private static async Task<ItemId> MonthlyAsync(
         NidApp app, string name = "Netflix", Visibility visibility = Visibility.Private, string startsOn = "2026-01-05", PersonId? owner = null,
-        string price = "12.99")
+        string price = "12.99", string unit = "month")
     {
         var by = owner ?? app.AdultA;
         var id = await app.NewSubscriptionAsync(name, by, visibility);
@@ -77,7 +77,7 @@ public class ReconciliationTests(PostgresFixture fixture) : IClassFixture<Postgr
         {
             startsOn,
             price = new { amount = price, currency = "EUR" },
-            every = new { count = 1, unit = "month" },
+            every = new { count = 1, unit },
             payer = new { type = "household" },
         })).EnsureSuccessStatusCode();
         return id;
@@ -204,18 +204,49 @@ public class ReconciliationTests(PostgresFixture fixture) : IClassFixture<Postgr
         Assert.Equal(TransactionLinkState.Unlinked, (await LineAsync(app, purchase)).LinkState);
     }
 
+    /// <summary>#831: a refund on the card and its credit on the account a few days later: the account's credit is internal, the refund counts once.</summary>
     [Fact]
-    public async Task Two_identical_purchases_the_same_day_link_no_echo()
+    public async Task An_immediate_card_refund_echo_is_internal()
+    {
+        await using var app = await StartAsync(fixture);
+        var (courant, card) = await CardOfCourantAsync(app, CardDebit.Immediate);
+        var refund = await AddAsync(app, card, "c1", D(10, 12), 20m, "AVOIR 12/10/26 SHOP");
+        var echo = await AddAsync(app, courant, "e1", D(10, 15), 20m, "AVOIR 12/10/26 SHOP CB*0000");
+
+        Assert.Equal(1, (await PassAsync(app)).Internal);
+
+        var link = (await LinkOfAsync(app, echo))!;
+        Assert.Equal((LinkOutcome.CardSettlement, card, $"line:{refund:N}"), (link.Outcome, link.CounterpartAccount, link.TargetKey));
+        var echoed = await LineAsync(app, echo);
+        Assert.Equal((TransactionLinkState.Internal, CategorySeed.Find("internal.card")!.Id), (echoed.LinkState, echoed.Category));
+        Assert.Equal(TransactionLinkState.Unlinked, (await LineAsync(app, refund)).LinkState);
+    }
+
+    [Fact]
+    public async Task Two_identical_purchases_the_same_day_each_take_one_echo()
+    {
+        await using var app = await StartAsync(fixture);
+        var (courant, card) = await CardOfCourantAsync(app, CardDebit.Immediate);
+        var purchases = new[] { await AddAsync(app, card, "c1", D(10, 12), -42m, "CARTE SHOP"), await AddAsync(app, card, "c2", D(10, 12), -42m, "CARTE SHOP") };
+        var first = await AddAsync(app, courant, "e1", D(10, 13), -42m, "CARTE SHOP CB*0000");
+        var second = await AddAsync(app, courant, "e2", D(10, 13), -42m, "CARTE SHOP CB*0000");
+
+        Assert.Equal(2, (await PassAsync(app)).Internal);
+        Assert.Equal((TransactionLinkState.Internal, TransactionLinkState.Internal), ((await LineAsync(app, first)).LinkState, (await LineAsync(app, second)).LinkState));
+        Assert.Equal(purchases.Select(p => $"line:{p:N}").Order(), new[] { (await LinkOfAsync(app, first))!.TargetKey, (await LinkOfAsync(app, second))!.TargetKey }.Order());
+    }
+
+    [Fact]
+    public async Task Two_identical_purchases_the_same_day_and_one_echo_link_none()
     {
         await using var app = await StartAsync(fixture);
         var (courant, card) = await CardOfCourantAsync(app, CardDebit.Immediate);
         await AddAsync(app, card, "c1", D(10, 12), -42m, "CARTE SHOP");
         await AddAsync(app, card, "c2", D(10, 12), -42m, "CARTE SHOP");
-        var first = await AddAsync(app, courant, "e1", D(10, 13), -42m, "CARTE SHOP CB*0000");
-        var second = await AddAsync(app, courant, "e2", D(10, 13), -42m, "CARTE SHOP CB*0000");
+        var echo = await AddAsync(app, courant, "e1", D(10, 13), -42m, "CARTE SHOP CB*0000");
 
         Assert.Equal(0, (await PassAsync(app)).Internal);
-        Assert.Equal((TransactionLinkState.Unlinked, TransactionLinkState.Unlinked), ((await LineAsync(app, first)).LinkState, (await LineAsync(app, second)).LinkState));
+        Assert.Equal(TransactionLinkState.Unlinked, (await LineAsync(app, echo)).LinkState);
     }
 
     [Fact]
@@ -289,6 +320,204 @@ public class ReconciliationTests(PostgresFixture fixture) : IClassFixture<Postgr
         Assert.Equal((LinkOutcome.AsExpected, "2026-10-05", $"rule:{rule.Id:D}"), (link.Outcome, link.TargetKey, link.DecidedBy));
         Assert.Equal((1, 0), (counts.Linked, counts.Proposed));
         Assert.Empty(await PendingAsync(app, app.AdultA));
+    }
+
+    [Fact]
+    public async Task A_rule_links_a_changed_price_and_proposes_it()
+    {
+        await using var app = await StartAsync(fixture);
+        var courant = await CourantAsync(app);
+        var netflix = await MonthlyAsync(app);
+        await RuleAsync(app, courant, "NETFLIX", "subscriptions", netflix, app.AdultA);
+        await AddAsync(app, courant, "a", D(9, 5), -12.99m);
+        var line = await AddAsync(app, courant, "b", D(10, 5), -13.99m);
+
+        Assert.Equal(2, (await PassAsync(app)).Linked);
+
+        Assert.Equal(LinkOutcome.PriceDiffers, (await LinkOfAsync(app, line))!.Outcome);
+        Assert.Single(await PendingAsync(app, app.AdultA, "subscriptions.change_price"));
+    }
+
+    [Fact]
+    public async Task A_rule_follows_the_day_the_bank_usually_takes_the_charge()
+    {
+        await using var app = await StartAsync(fixture);
+        var courant = await CourantAsync(app);
+        var netflix = await MonthlyAsync(app); // due the 5th, taken the 18th
+        var first = await AddAsync(app, courant, "a", D(7, 18), -12.99m);
+        var second = await AddAsync(app, courant, "b", D(8, 20), -12.99m);
+        var far = await AddAsync(app, courant, "c", D(9, 28), -12.99m);
+
+        // A person's link that names no charge takes the nearest of its amount; its rule then follows its delay.
+        Assert.Equal(HttpStatusCode.OK, (await app.RawAsync(app.AdultA, HttpMethod.Post, $"{BankingApi.Root}/transactions/{first}/link",
+            new { module = "subscriptions", itemId = netflix.Value })).StatusCode);
+
+        Assert.Equal("2026-07-05", (await LinkOfAsync(app, first))!.TargetKey);
+        Assert.Equal(("2026-08-05", LinkOutcome.AsExpected), ((await LinkOfAsync(app, second))!.TargetKey, (await LinkOfAsync(app, second))!.Outcome));
+        Assert.Null(await LinkOfAsync(app, far));
+    }
+
+    [Fact]
+    public async Task A_link_naming_no_charge_takes_none_far_from_its_date_of_another_amount_or_already_paid()
+    {
+        await using var app = await StartAsync(fixture);
+        var courant = await CourantAsync(app);
+        var netflix = await MonthlyAsync(app);
+        async Task<string?> KeyAsync(string reference, LocalDate on, decimal amount, string label)
+        {
+            var line = await AddAsync(app, courant, reference, on, amount, label);
+            Assert.Equal(HttpStatusCode.OK, (await app.RawAsync(app.AdultA, HttpMethod.Post, $"{BankingApi.Root}/transactions/{line}/link",
+                new { module = "subscriptions", itemId = netflix.Value })).StatusCode);
+            return (await LinkOfAsync(app, line))!.TargetKey;
+        }
+
+        Assert.Null(await KeyAsync("a", D(7, 15), -20m, "PRLV SEPA ACME ONE"));
+        Assert.Equal("2026-07-05", await KeyAsync("b", D(7, 5), -12.99m, "PRLV SEPA ACME TWO"));
+        Assert.Null(await KeyAsync("c", D(7, 15), -12.99m, "PRLV SEPA ACME THREE"));
+    }
+
+    [Fact]
+    public async Task A_rule_skips_a_charge_another_line_already_pays()
+    {
+        await using var app = await StartAsync(fixture);
+        var courant = await CourantAsync(app);
+        var weekly = await MonthlyAsync(app, startsOn: "2026-10-05", unit: "week"); // due the 5th and the 12th
+        await RuleAsync(app, courant, "NETFLIX", "subscriptions", weekly, app.AdultA);
+        var first = await AddAsync(app, courant, "a", D(10, 5), -12.99m);
+        Assert.Equal(1, (await PassAsync(app)).Linked);
+        var second = await AddAsync(app, courant, "b", D(10, 8), -12.99m); // nearer the 5th
+        Assert.Equal(1, (await PassAsync(app)).Linked);
+
+        Assert.Equal("2026-10-05", (await LinkOfAsync(app, first))!.TargetKey);
+        Assert.Equal("2026-10-12", (await LinkOfAsync(app, second))!.TargetKey);
+    }
+
+    [Fact]
+    public async Task A_link_naming_no_charge_takes_the_near_one_of_its_amount()
+    {
+        await using var app = await StartAsync(fixture);
+        var courant = await CourantAsync(app);
+        var home = await PropertyApi.NewPropertyAsync(app, PropertyApi.Home(app));
+        foreach (var (category, amount, startsOn) in new[] { ("insurance", "30", "2026-01-01"), ("energy", "200", "2026-01-05") })
+            await LoanApi.CreatedAsync(await app.RawAsync(app.AdultA, HttpMethod.Post, $"{PropertyApi.Properties}/{home}/recurring-costs",
+                new { category, amount, every = new { count = 1, unit = "month" }, startsOn }));
+        var line = await AddAsync(app, courant, "a", D(10, 2), -200m, "PRLV SEPA ACME");
+
+        Assert.Equal(HttpStatusCode.OK, (await app.RawAsync(app.AdultA, HttpMethod.Post, $"{BankingApi.Root}/transactions/{line}/link",
+            new { module = "realestate", itemId = home })).StatusCode);
+
+        Assert.EndsWith(":2026-10-05", (await LinkOfAsync(app, line))!.TargetKey);
+    }
+
+    [Fact]
+    public async Task A_rule_leaves_an_intermediary_s_purchase_unlinked()
+    {
+        // #863: the label has carried two amounts within the tolerance of one charge.
+        await using var app = await StartAsync(fixture);
+        var courant = await CourantAsync(app);
+        var netflix = await MonthlyAsync(app);
+        await RuleAsync(app, courant, "ACME PAY", "subscriptions", netflix, app.AdultA);
+        var purchase = await AddAsync(app, courant, "a", D(10, 3), -45m, "PRLV SEPA ACME PAY");
+        var line = await AddAsync(app, courant, "b", D(10, 5), -12.99m, "PRLV SEPA ACME PAY");
+
+        Assert.Equal(1, (await PassAsync(app)).Linked);
+
+        Assert.Null(await LinkOfAsync(app, purchase));
+        Assert.Equal(LinkOutcome.AsExpected, (await LinkOfAsync(app, line))!.Outcome);
+        Assert.Empty(await PendingAsync(app, app.AdultA, "subscriptions.change_price"));
+    }
+
+    [Fact]
+    public async Task A_rule_takes_a_charge_already_paid_only_for_its_amount()
+    {
+        await using var app = await StartAsync(fixture);
+        var courant = await CourantAsync(app, BankingApi.Account("uid-2", "hash-2", null, "Courant B"));
+        var netflix = await MonthlyAsync(app);
+        var paid = await AddAsync(app, await AccountAsync(app, app.AdultA, "Courant B"), "a", D(10, 5), -12.99m);
+        Assert.Equal(HttpStatusCode.OK, (await app.RawAsync(app.AdultA, HttpMethod.Post, $"{BankingApi.Root}/transactions/{paid}/link",
+            new { module = "subscriptions", itemId = netflix.Value })).StatusCode);
+        await RuleAsync(app, courant, "NETFLIX", "subscriptions", netflix, app.AdultA);
+
+        var purchase = await AddAsync(app, courant, "b", D(10, 6), -40m);
+        Assert.Equal(0, (await PassAsync(app)).Linked);
+        Assert.Null(await LinkOfAsync(app, purchase));
+        Assert.Empty(await PendingAsync(app, app.AdultA, "subscriptions.change_price"));
+
+        var same = await AddAsync(app, courant, "c", D(10, 7), -12.99m);
+        Assert.Equal(1, (await PassAsync(app)).Linked);
+        Assert.Equal("2026-10-05", (await LinkOfAsync(app, same))!.TargetKey);
+    }
+
+    [Fact]
+    public async Task An_intermediary_s_rule_takes_its_own_amount_and_another_charge_is_proposed()
+    {
+        await using var app = await StartAsync(fixture);
+        var courant = await CourantAsync(app);
+        var netflix = await MonthlyAsync(app);
+        var gym = await MonthlyAsync(app, "Gym", price: "45");
+        await RuleAsync(app, courant, "PAYPAL EUROPE", "subscriptions", netflix, app.AdultA);
+
+        // No other line yet tells the label pays several things.
+        var other = await AddAsync(app, courant, "a", D(10, 5), -45m, "PRLV SEPA PAYPAL EUROPE 123");
+        var counts = await PassAsync(app);
+        Assert.Equal((0, 1), (counts.Linked, counts.Proposed));
+        Assert.Null(await LinkOfAsync(app, other));
+        Assert.Equal(gym.Value, Assert.Single(await PendingAsync(app, app.AdultA)).GetProperty("payload").GetProperty("itemId").GetGuid());
+        Assert.Empty(await PendingAsync(app, app.AdultA, "subscriptions.change_price"));
+
+        var line = await AddAsync(app, courant, "b", D(10, 6), -12.99m, "PRLV SEPA PAYPAL EUROPE 124");
+        Assert.Equal(1, (await PassAsync(app)).Linked);
+        Assert.Equal(LinkOutcome.AsExpected, (await LinkOfAsync(app, line))!.Outcome);
+    }
+
+    [Fact]
+    public async Task A_rule_leaves_a_same_label_line_of_another_amount_unlinked()
+    {
+        // #836: whatever the module, two amounts within one charge's tolerance tell a label paid for several things.
+        await using var app = await StartAsync(fixture);
+        var courant = await CourantAsync(app);
+        var home = await PropertyApi.NewPropertyAsync(app, PropertyApi.Home(app));
+        await LoanApi.CreatedAsync(await app.RawAsync(app.AdultA, HttpMethod.Post, $"{PropertyApi.Properties}/{home}/recurring-costs",
+            new { category = "property_tax", amount = "600", every = new { count = 1, unit = "year" }, startsOn = "2025-10-15" }));
+        await RuleAsync(app, courant, "DGFIP IMPOT FONCIER", "realestate", new ItemId(home), app.AdultA);
+        var line = await AddAsync(app, courant, "a", D(10, 15), -600m, "PRLV SEPA DGFIP IMPOT FONCIER");
+        var other = await AddAsync(app, courant, "b", D(10, 17), -900m, "PRLV SEPA DGFIP IMPOT FONCIER");
+
+        Assert.Equal(1, (await PassAsync(app)).Linked);
+
+        Assert.Equal(LinkOutcome.AsExpected, (await LinkOfAsync(app, line))!.Outcome);
+        Assert.Null(await LinkOfAsync(app, other));
+    }
+
+    [Fact]
+    public async Task A_line_a_person_unlinked_stays_unlinked_until_a_person_links_it()
+    {
+        // #837: the rule stays; it skips the line.
+        await using var app = await StartAsync(fixture);
+        var courant = await CourantAsync(app);
+        var netflix = await MonthlyAsync(app);
+        await RuleAsync(app, courant, "NETFLIX", "subscriptions", netflix, app.AdultA);
+        var line = await AddAsync(app, courant, "a", D(9, 5), -12.99m);
+        Assert.Equal(1, (await PassAsync(app)).Linked);
+
+        Assert.Equal(HttpStatusCode.OK, (await app.RawAsync(app.AdultA, HttpMethod.Post, $"{BankingApi.Root}/transactions/{line}/unlink")).StatusCode);
+        Assert.True((await LineAsync(app, line)).RuleDeclined);
+        await using (var scope = app.Services.CreateAsyncScope())
+            await scope.ServiceProvider.GetRequiredService<ITransactionStore>().RequeueAsync(courant, TestContext.Current.CancellationToken);
+        Assert.Equal(0, (await PassAsync(app)).Linked);
+        Assert.Null(await LinkOfAsync(app, line));
+
+        // A person's link of another line of the label applies the rule to the label's unlinked lines: not to this one.
+        var next = await AddAsync(app, courant, "b", D(10, 5), -12.99m);
+        Assert.Equal(HttpStatusCode.OK, (await app.RawAsync(app.AdultA, HttpMethod.Post, $"{BankingApi.Root}/transactions/{next}/link",
+            new { module = "subscriptions", itemId = netflix.Value })).StatusCode);
+        Assert.Null(await LinkOfAsync(app, line));
+
+        // A person's own link still takes it, and lifts the mark.
+        Assert.Equal(HttpStatusCode.OK, (await app.RawAsync(app.AdultA, HttpMethod.Post, $"{BankingApi.Root}/transactions/{line}/link",
+            new { module = "subscriptions", itemId = netflix.Value })).StatusCode);
+        Assert.Equal($"person:{app.AdultA.Value:D}", (await LinkOfAsync(app, line))!.DecidedBy);
+        Assert.False((await LineAsync(app, line)).RuleDeclined);
     }
 
     [Fact]
@@ -458,6 +687,48 @@ public class ReconciliationTests(PostgresFixture fixture) : IClassFixture<Postgr
         var b = (await LinkOfAsync(app, ofSecond))!;
         Assert.Equal(((ItemId?)first, $"rule:{plain.Id:D}"), (a.TargetItem, a.DecidedBy));
         Assert.Equal(((ItemId?)second, $"rule:{named.Id:D}"), (b.TargetItem, b.DecidedBy));
+    }
+
+    [Fact]
+    public async Task A_rule_without_its_charge_does_not_guess_between_two_costs()
+    {
+        // #851: a rule made before rules kept their charge.
+        await using var app = await StartAsync(fixture);
+        var courant = await CourantAsync(app);
+        var home = await PropertyApi.NewPropertyAsync(app, PropertyApi.Home(app));
+        foreach (var (category, amount, startsOn) in new[] { ("insurance", "30", "2026-01-01"), ("energy", "200", "2026-01-05") })
+            await LoanApi.CreatedAsync(await app.RawAsync(app.AdultA, HttpMethod.Post, $"{PropertyApi.Properties}/{home}/recurring-costs",
+                new { category, amount, every = new { count = 1, unit = "month" }, startsOn }));
+        await RuleAsync(app, courant, "ASSUREUR", "realestate", new ItemId(home), app.AdultA);
+        var line = await AddAsync(app, courant, "a", D(10, 5), -30m, "PRLV SEPA ASSUREUR");
+
+        Assert.Equal(0, (await PassAsync(app)).Linked);
+        Assert.Null(await LinkOfAsync(app, line));
+
+        // Nor once one of them is paid: what is left is no less a guess.
+        Assert.Equal(HttpStatusCode.OK, (await app.RawAsync(app.AdultA, HttpMethod.Post,
+            $"{BankingApi.Root}/transactions/{await AddAsync(app, courant, "b", D(10, 5), -200m, "PRLV SEPA ACME ENERGIE")}/link",
+            new { module = "realestate", itemId = home })).StatusCode);
+        await using (var scope = app.Services.CreateAsyncScope())
+            await scope.ServiceProvider.GetRequiredService<ITransactionStore>().RequeueAsync(courant, TestContext.Current.CancellationToken);
+        Assert.Equal(0, (await PassAsync(app)).Linked);
+    }
+
+    [Fact]
+    public async Task A_rule_without_its_charge_links_a_loan_s_instalment()
+    {
+        await using var app = await StartAsync(fixture);
+        var courant = await CourantAsync(app);
+        var body = LoanApi.Short(app);
+        (body["principal"], body["totalPayments"]) = ("24000", 24);
+        body["insurances"] = new[] { new { mode = "fixed_monthly", monthlyAmount = "30", startsOn = "2025-01-15", paidApart = true } };
+        var loan = await LoanApi.NewAsync(app, body);
+        await RuleAsync(app, courant, "ECH PRET", "realestate", new ItemId(loan), app.AdultA);
+        var line = await AddAsync(app, courant, "a", D(10, 15), -1000m, "ECH PRET 111111A");
+
+        Assert.Equal(1, (await PassAsync(app)).Linked);
+        var link = (await LinkOfAsync(app, line))!;
+        Assert.Equal(("2026-10-15", LinkOutcome.AsExpected), (link.TargetKey, link.Outcome));
     }
 
     [Fact]
@@ -706,6 +977,8 @@ public class ReconciliationTests(PostgresFixture fixture) : IClassFixture<Postgr
 
         public Task SetAsync(BankLink link, TransactionLinkState state, CancellationToken ct, string? categoryKey = null)
             => inner.SetAsync(link, state, ct, categoryKey);
+
+        public Task SetManyAsync(IReadOnlyList<LinkWrite> writes, CancellationToken ct) => inner.SetManyAsync(writes, ct);
 
         public Task ClearAsync(Guid transaction, TransactionLinkState state, CancellationToken ct) => inner.ClearAsync(transaction, state, ct);
 
