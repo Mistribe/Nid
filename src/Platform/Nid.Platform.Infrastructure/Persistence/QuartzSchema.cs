@@ -2,7 +2,7 @@ namespace Nid.Platform.Infrastructure.Persistence;
 
 /// <summary>
 /// The tables of Quartz.NET 4.1.1 (<c>database/tables/tables_postgres.sql</c> at tag v4.1.1), in the platform
-/// schema, brought to 4.6.2 by <see cref="Upgrade46"/> and to 4.7.2 by <see cref="Upgrade47"/>. Created by migrations so the schema has one owner (EF);
+/// schema, brought to 4.6.2 by <see cref="Upgrade46"/>, to 4.7.2 by <see cref="Upgrade47"/> and to 4.9.2 by <see cref="Upgrade49"/>. Created by migrations so the schema has one owner (EF);
 /// Quartz only validates it at startup. A Quartz upgrade that changes the schema needs a new migration with the
 /// upstream migration scripts.
 /// </summary>
@@ -129,6 +129,15 @@ public static class QuartzSchema
     public const string Upgrade47 = "ALTER TABLE platform.qrtz_triggers ADD COLUMN fixed_delay BOOL NULL;";
 
     public const string Downgrade47 = "ALTER TABLE platform.qrtz_triggers DROP COLUMN fixed_delay;";
+
+    /// <summary>
+    /// Quartz.NET 4.9: <c>database/migrations/4.9/add_fired_trigger_occurrence_postgres.sql</c> at tag v4.9.2. Its other
+    /// script, <c>add_execution_due_delay_origin</c>, only alters <c>qrtz_execution_history</c>, which this schema does not have.
+    /// </summary>
+    public const string Upgrade49 =
+        "ALTER TABLE platform.qrtz_fired_triggers ADD COLUMN occurrence_time BIGINT NULL, ADD COLUMN retry_attempt INTEGER NULL;";
+
+    public const string Downgrade49 = "ALTER TABLE platform.qrtz_fired_triggers DROP COLUMN occurrence_time, DROP COLUMN retry_attempt;";
 
     public const string Drop = """
         DROP TABLE IF EXISTS platform.qrtz_fired_triggers, platform.qrtz_paused_trigger_grps, platform.qrtz_paused_job_grps,
