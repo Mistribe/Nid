@@ -83,17 +83,19 @@ describe('« Dépenses »', () => {
       expect(figure('Engagements')).toHaveTextContent(/18\s000,00\s€/);
       expect(figure('Dépenses courantes')).toHaveTextContent(/10\s950,00\s€/);
       expect(figure('Taux d’épargne')).toHaveTextContent(/22,2\s%/);
+      expect(figure('Reste par mois')).toHaveTextContent(/750,00\s€/);
       expect(within(figure('Taux d’épargne')).getByRole('button', { name: /Taux d’épargne/ })).toBeInTheDocument();
       expect(screen.queryByText(/Si le mois finit/)).toBeNull();
       await expectNoAxeViolations(container);
     });
 
     it('reads the savings rate « inconnu » over 12 months without a declared income', async () => {
-      spendingServer({ ...year, income: null, left: null, savingsRate: null, months: year.months.map((m) => ({ ...m, income: null, left: null })) });
+      spendingServer({ ...year, income: null, left: null, savingsRate: null, leftMonthly: null, months: year.months.map((m) => ({ ...m, income: null, left: null })) });
       await renderApp('/spending?period=12m');
       await screen.findByText('Reste sur la période', { selector: 'dt' });
       expect(figure('Taux d’épargne')).toHaveTextContent('inconnu');
       expect(figure('Revenus')).toHaveTextContent('inconnu');
+      expect(figure('Reste par mois')).toHaveTextContent('inconnu');
       expect(within(figure('Reste sur la période')).getByRole('link', { name: 'Déclarer un revenu' })).toHaveAttribute('href', '/income');
     });
 
@@ -102,6 +104,7 @@ describe('« Dépenses »', () => {
       await renderApp('/spending');
       await screen.findByText('Reste ce mois-ci', { selector: 'dt' });
       expect(screen.queryByText('Taux d’épargne')).toBeNull();
+      expect(screen.queryByText('Reste par mois')).toBeNull();
     });
   });
 

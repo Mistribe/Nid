@@ -72873,6 +72873,12 @@
             ],
             "format": "double"
           },
+          "leftMonthly": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
           "accounts": {
             "type": "array",
             "items": {
