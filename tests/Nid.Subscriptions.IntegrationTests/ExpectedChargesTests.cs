@@ -75,7 +75,7 @@ public class ExpectedChargesTests(PostgresFixture fixture) : IClassFixture<Postg
         Assert.Empty(await ChargesAsync(app, app.AdultA, from, to));
         await using var scope = app.Services.CreateAsyncScope();
         scope.ServiceProvider.GetRequiredService<IActorAccessor>().Current = Actor.Browser(app.AdultA);
-        var recorded = await Assert.Single(scope.ServiceProvider.GetServices<IRecordedCharges>()).ChargesAsync(app.AdultA, VisibilityScope.Me, from, to, TestContext.Current.CancellationToken);
+        var recorded = await scope.ServiceProvider.GetServices<IRecordedCharges>().OfType<Nid.Subscriptions.Application.SubscriptionPurchaseCharges>().Single().ChargesAsync(app.AdultA, VisibilityScope.Me, from, to, TestContext.Current.CancellationToken);
         var charge = Assert.Single(recorded.TryGetValue(out var found) ? found : throw new InvalidOperationException());
         Assert.Equal((id, ChargeKinds.Purchase, new LocalDate(2026, 3, 10), 60.00m, false), (charge.Item, charge.Kind.Name, charge.DueOn, charge.Amount.Amount, charge.Credit));
         Assert.StartsWith("purchase:", charge.Key, StringComparison.Ordinal);

@@ -304,6 +304,7 @@ public static class NidServiceCollectionExtensions
         services.AddScoped<Nid.Platform.Contracts.INotificationSource, Nid.Income.Application.IncomeNotificationSource>();
         services.AddScoped<IExpectedIncome, Nid.Income.Application.IncomeSourcesNext>();
         services.AddScoped<IProjectedCharges, Nid.Income.Application.IncomeSourcesPayments>();
+        services.AddScoped<IRecordedCharges, Nid.Income.Application.IncomeSourcesPayments>();
         services.AddScoped<ITaxContribution, Nid.Income.Application.IncomeSourcesTax>();
         services.AddScoped<IProposalHandler, Nid.Income.Application.PayslipProposal>();
 
