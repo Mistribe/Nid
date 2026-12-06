@@ -249,6 +249,33 @@ public class LinkRouteTests(PostgresFixture fixture) : IClassFixture<PostgresFix
     }
 
     [Fact]
+    public async Task A_credit_line_links_to_an_income_payment_and_its_rule_links_the_others()
+    {
+        await using var s = await StartAsync(fixture);
+        var app = s.App;
+        var created = await app.RawAsync(app.AdultA, HttpMethod.Post, "/api/v1/income/sources", new
+        {
+            displayName = "Salaire Alice", kind = "salary", currency = "EUR", visibility = "shared",
+            owners = new[] { new { personId = app.AdultA.Value, shareBp = 10_000 } },
+            phases = new[] { new { label = "CDI", startsOn = "2026-01-27", endsOn = (string?)null, netAmount = new { amount = "2000", currency = "EUR" }, every = new { count = 1, unit = "month" } } },
+        });
+        created.EnsureSuccessStatusCode();
+        var source = (await BankingApi.JsonAsync(created)).GetProperty("id").GetGuid();
+        var earlier = await AddAsync(app, s.Joint, "a", new LocalDate(2026, 9, 28), 2000m, "VIR SEPA ACME SALAIRE 092026");
+        var line = await AddAsync(app, s.Joint, "b", new LocalDate(2026, 10, 28), 2000m, "VIR SEPA ACME SALAIRE 102026");
+
+        var candidates = (await BankingApi.JsonAsync(await app.RawAsync(app.AdultA, HttpMethod.Get, $"{BankingApi.Root}/transactions/{line}/candidates"))).EnumerateArray();
+        var pay = candidates.First(c => c.GetProperty("itemId").GetGuid() == source);
+        Assert.Equal(("income", "income", "2026-10-27", "0.00"),
+            (pay.GetProperty("module").GetString(), pay.GetProperty("kind").GetString(), pay.GetProperty("dueOn").GetString(), pay.GetProperty("gap").GetString()));
+
+        var response = await PostAsync(app, app.AdultA, line, "link", new { module = "income", itemId = source, key = pay.GetProperty("key").GetString() });
+        Assert.True(response.StatusCode == HttpStatusCode.OK, await response.Content.ReadAsStringAsync(TestContext.Current.CancellationToken));
+        Assert.Equal("income", (await LineAsync(app, app.AdultA, line)).GetProperty("link").GetProperty("outcome").GetString());
+        Assert.Equal("linked", State(await LineAsync(app, app.AdultA, earlier)));
+    }
+
+    [Fact]
     public async Task Expected_charges_window_is_capped()
     {
         await using var s = await StartAsync(fixture);

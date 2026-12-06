@@ -32,7 +32,7 @@ public sealed class TransactionLinker(
     public const string Assets = "assets";
 
     /// <summary>The modules whose items a line may pay.</summary>
-    public static bool Linkable(string? module) => module is "subscriptions" or "realestate" or "childcare" or Assets;
+    public static bool Linkable(string? module) => module is "subscriptions" or "realestate" or "childcare" or "income" or Assets;
 
     /// <summary>
     /// The line, when the actor may link it to <paramref name="item"/> (<see cref="LineAsync"/>) and it is unlinked
@@ -58,7 +58,7 @@ public sealed class TransactionLinker(
         if ((await access.AccountAsync(line.Account, AccessKind.Write, ct)).TryGetFailure(out var denied))
             return Result.Failure<BankTransaction>(denied is UnauthorizedFailure ? denied : new NotFoundFailure("bank transaction", transaction.ToString()));
         if (!Linkable(module))
-            return BankingAccess.Fail<BankTransaction>(BankingCodes.LinkTarget, "A line pays a subscription, a loan, a property, a childminder or a vehicle's running cost.");
+            return BankingAccess.Fail<BankTransaction>(BankingCodes.LinkTarget, "A line pays a subscription, a loan, a property, a childminder or a vehicle's running cost, or is an income's payment.");
         // Write first: an item the actor cannot read is not found, whatever its module.
         var write = await policy.CheckAsync(access.Person, item, AccessKind.Write, ct);
         if (!write.IsSuccess)
@@ -258,6 +258,11 @@ public sealed class TransactionLinker(
                         ["note"] = BankSyncCollector.SourceLabel, ["externalRef"] = $"bank:{line.Id:D}",
                     },
                 }));
+        }
+        else if (charge.Kind.Name == ChargeKinds.Income)
+        {
+            // A pay slip varies: the source's amount is a reference, not a price to correct.
+            outcome = LinkOutcome.Income;
         }
         else
         {

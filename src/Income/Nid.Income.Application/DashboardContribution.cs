@@ -127,9 +127,11 @@ public sealed class IncomeSourcesUpcoming(IVisibleItems visible, IItemRegistry i
 
 /// <summary>
 /// #714: each payment of the reader's open income sources in the window, on the day Revenus gives as « Prochain versement », as the
-/// calendar's money in (the rents are RealEstate's). Never linked by the bank reconciliation (<see cref="IProjectedCharges"/>).
+/// calendar's money in (the rents are RealEstate's). Never matched by the bank reconciliation (<see cref="IProjectedCharges"/>), but a
+/// credit line may be linked to one by hand, then by the rule that link makes (<see cref="IRecordedCharges"/>).
 /// </summary>
-public sealed class IncomeSourcesPayments(IVisibleItems visible, IItemRegistry items, ISourceStore sources, IPhaseStore phases) : IProjectedCharges
+public sealed class IncomeSourcesPayments(IVisibleItems visible, IItemRegistry items, ISourceStore sources, IPhaseStore phases)
+    : IProjectedCharges, IRecordedCharges
 {
     public static readonly ChargeKind Income = new(ChargeKinds.Income, CalendarModules.Income);
 
@@ -144,7 +146,7 @@ public sealed class IncomeSourcesPayments(IVisibleItems visible, IItemRegistry i
             if (!accesses.TryGetValue(source.ItemId, out var item) || item.ArchivedAt is not null)
                 continue;
             charges.AddRange(bySource[source.ItemId].SelectMany(p => IncomeMath.Occurrences(p, from, to.PlusDays(1))).Select(o => new ExpectedCharge(
-                "income", source.ItemId, item.DisplayName, Income, $"payment:{o.PhaseId}:{o.On:yyyy-MM-dd}", o.On, o.Amount, true, 0, [])));
+                "income", source.ItemId, item.DisplayName, Income, $"payment:{o.PhaseId}:{o.On:yyyy-MM-dd}", o.On, o.Amount, true, 10, [item.DisplayName])));
         }
         return Result.Success<IReadOnlyList<ExpectedCharge>>(charges);
     }
