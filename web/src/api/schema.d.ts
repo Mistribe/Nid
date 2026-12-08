@@ -43890,6 +43890,7 @@ export interface components {
             amount?: null | components["schemas"]["MoneyBody"];
             note?: null | string;
             taxableAmount?: null | components["schemas"]["MoneyBody"];
+            externalRef?: null | string;
         };
         IncomeOneOffView: {
             /** Format: uuid */

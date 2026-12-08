@@ -6,6 +6,7 @@ using Nid.Banking.Application.Sync;
 using Nid.Banking.Contracts;
 using Nid.Banking.Domain;
 using Nid.Core.Contracts;
+using Nid.Income.Contracts;
 using Nid.Platform.Contracts;
 using NodaTime;
 using UnambitiousFx.Functional;
@@ -112,12 +113,16 @@ public sealed class TransactionLinker(
     private async Task<ExpectedCharge?> RuleChargeAsync(BankTransaction line, BankRule rule, CancellationToken ct)
     {
         var paid = await OtherLinksAsync(line, rule.TargetItem, ct);
-        var near = Near(line, await OwnAsync(line, rule.TargetItem, rule.CreatedBy, ct), paid);
+        var own = await OwnAsync(line, rule.TargetItem, rule.CreatedBy, ct);
+        var near = Near(line, own, paid);
         var family = rule.TargetCharge
             ?? (near.Select(c => ChargeFamily.Of(c.Key)).Distinct().ToList() is [var only] ? only : "");
         near = Unpaid(near.Where(c => ChargeFamily.Of(c.Key) == family).ToList(), paid);
         if (await AgreeingAsync(line, near, ct) is { } agreeing)
             return agreeing;
+        // A credit of an income's label far from any of its pays, the source paying around it: a bonus paid on its own.
+        if (near.Count == 0 && rule.TargetModule == "income" && line.Amount > 0 && own.Count > 0)
+            return await UnrecordedAsync(line, rule.TargetItem, ct);
         if (TransactionLabel.IsIntermediary(line.NormalizedLabel) || near.FirstOrDefault() is not { } charge || Paid(charge, paid))
             return null;
         // The account's lines of the label in the last year, of the line's direction.
@@ -178,6 +183,8 @@ public sealed class TransactionLinker(
         BankTransaction line, string module, ItemId item, string? key, PersonId by, LocalDate today, CancellationToken ct, string? category = null)
     {
         var charge = await ChargeAsync(line, item, key, by, ct);
+        if (charge is null && key is null && module == "income" && line.Amount > 0)
+            charge = await UnrecordedAsync(line, item, ct);
         // #649: the person picked the vehicle and the category: the cost is recorded now, so a line is never linked without its cost.
         string? recorded = null;
         if (module == Assets)
@@ -261,8 +268,23 @@ public sealed class TransactionLinker(
         }
         else if (charge.Kind.Name == ChargeKinds.Income)
         {
-            // A pay slip varies: the source's amount is a reference, not a price to correct.
+            // A pay slip varies: the source's amount is a reference, not a price to correct. A line above it beyond the spread carries a
+            // bonus (all of it for an unrecorded one): unless it is recorded already, it is proposed as a one-off on the pay's day, which
+            // then adds up to the line.
             outcome = LinkOutcome.Income;
+            var bonus = paid - charge.Amount.Amount;
+            if (ask && charge.Amount.Currency == line.Currency && bonus > Math.Round(charge.Amount.Amount * IncomeSpread, 2)
+                && !await RecordedOneOffAsync(line, item, charge.DueOn, bonus, ct))
+                (followUpKind, followUp) = ("income.add_one_off_income", Element(new JsonObject
+                {
+                    ["id"] = item.Value.ToString(),
+                    ["body"] = new JsonObject
+                    {
+                        ["occurredOn"] = Day(charge.DueOn),
+                        ["amount"] = new JsonObject { ["amount"] = Amount(bonus), ["currency"] = line.Currency.Code },
+                        ["note"] = BankSyncCollector.SourceLabel, ["externalRef"] = $"bank:{line.Id:D}",
+                    },
+                }));
         }
         else
         {
@@ -277,7 +299,8 @@ public sealed class TransactionLinker(
                 }));
         }
 
-        var link = new BankLink(line.Id, module, item, key, null, outcome, charge?.Amount, decidedBy, clock.GetCurrentInstant());
+        // An unrecorded bonus expects nothing.
+        var link = new BankLink(line.Id, module, item, key, null, outcome, charge?.Amount is { Amount: > 0 } expected ? expected : null, decidedBy, clock.GetCurrentInstant());
         await links.SetAsync(link, TransactionLinkState.Linked, ct, await categories.KeyAsync(link, charge?.Kind.Name, line.Amount > 0, ct));
         // A refused follow-up (a price change the subscription's phases refuse) leaves the link as it is. §0 n°1: a follow-up carries the
         // line's amount to every reader of the item, so only when they all read its account; else the account-filtered findings speak.
@@ -299,6 +322,29 @@ public sealed class TransactionLinker(
                 && Math.Round(flow.Amount.Amount, 2) == Math.Round(line.Amount, 2) && !await links.FlowTakenAsync(flow.Id, ct))
                 return flow.Id;
         return null;
+    }
+
+    /// <summary>
+    /// A bonus no one recorded, paid on its own: an income's charge of the line's day that expects nothing (<c>payment:{day}</c>, the key
+    /// the one-off it is recorded as gets), so all of the line is the bonus.
+    /// </summary>
+    private async Task<ExpectedCharge?> UnrecordedAsync(BankTransaction line, ItemId item, CancellationToken ct)
+        => Money.Create(0m, line.Currency).TryGetValue(out var nothing)
+            ? new ExpectedCharge("income", item, (await items.FindAsync(item, ct))?.DisplayName ?? "", new ChargeKind(ChargeKinds.Income, CalendarModules.Income),
+                $"payment:{Day(line.BookedOn)}", line.BookedOn, nothing, true, 10, [])
+            : null;
+
+    /// <summary>
+    /// As <see cref="RecordedRentAsync"/>: whether the source has a one-off of <paramref name="amount"/> within 10 days of
+    /// <paramref name="on"/>, typed by hand or recorded from this line, so the line's bonus is not proposed again.
+    /// </summary>
+    private async Task<bool> RecordedOneOffAsync(BankTransaction line, ItemId source, LocalDate on, decimal amount, CancellationToken ct)
+    {
+        var range = DateRange.Create(on.PlusDays(-10), on.PlusDays(11));
+        return range.TryGetValue(out var days) && (await flows.ListAsync(source, days, new HashSet<FlowKind> { FlowKind.Income }, ct)).TryGetValue(out var found)
+            && found!.Any(f => f.Category == IncomeWire.OneOffCategory && f.Amount.Currency == line.Currency
+                && (f.ExternalRef?.StartsWith("bank:", StringComparison.Ordinal) != true || f.ExternalRef == $"bank:{line.Id:D}")
+                && Math.Round(f.Amount.Amount, 2) == Math.Round(amount, 2));
     }
 
     /// <summary>
@@ -333,6 +379,11 @@ public sealed class TransactionLinker(
         => new(line.Id, line.Account, line.BookedOn, line.Amount, line.Currency.Code, TransactionLabel.Stem(line.NormalizedLabel));
 
     internal static Due DueOf(ExpectedCharge charge, int index) => DueOf(charge, index, 0);
+
+    /// <summary>Whether the line's label carries one of an income charge's hints (the source's name, its payer).</summary>
+    internal static bool NamesIncome(BankTransaction line, ExpectedCharge charge)
+        => charge.Kind.Name == ChargeKinds.Income && TransactionLabel.Stem(line.NormalizedLabel) is var stem
+            && charge.LabelHints.Any(h => TransactionLabel.Normalize(h) is { Length: > 0 } hint && stem.Contains(hint, StringComparison.Ordinal));
 
     /// <summary>The share an income's payment may differ by and still agree: a pay slip varies a little from one month to the next.</summary>
     public const decimal IncomeSpread = 0.10m;

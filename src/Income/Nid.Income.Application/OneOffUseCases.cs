@@ -9,7 +9,8 @@ using UnambitiousFx.Synapse.Abstractions;
 
 namespace Nid.Income.Application;
 
-public sealed record RecordIncomeOneOffCommand(ItemId ItemId, LocalDate OccurredOn, Money Amount, string? Note, Money? TaxableAmount = null) : ICommand<Guid>, IItemScoped, ITransactional
+/// <param name="ExternalRef">Where it comes from (<c>bank:{lineId}</c>, a bank line's bonus): unique among the source's flows, so it is never recorded twice.</param>
+public sealed record RecordIncomeOneOffCommand(ItemId ItemId, LocalDate OccurredOn, Money Amount, string? Note, Money? TaxableAmount = null, string? ExternalRef = null) : ICommand<Guid>, IItemScoped, ITransactional
 {
     public AccessKind Access => AccessKind.Write;
 }
@@ -78,8 +79,8 @@ internal static class OneOffCheck
 
     public static DocumentTarget Target(Guid flow) => new(IncomeDocumentTargets.OneOffKind, flow);
 
-    public static NewFlow Flow(ItemId source, LocalDate on, Money amount, string? note)
-        => new(source, on, FlowKind.Income, amount, IncomeWire.OneOffCategory, null, note);
+    public static NewFlow Flow(ItemId source, LocalDate on, Money amount, string? note, string? externalRef = null)
+        => new(source, on, FlowKind.Income, amount, IncomeWire.OneOffCategory, externalRef, note);
 }
 
 [RequestHandler<RecordIncomeOneOffCommand, Guid>]
@@ -93,7 +94,7 @@ public sealed class RecordIncomeOneOffHandler(
             return Result.Failure<Guid>(failure!);
         if (OneOffCheck.Taxable(command.Amount, command.TaxableAmount).TryGetFailure(out failure))
             return Result.Failure<Guid>(failure!);
-        var recorded = await flows.RecordAsync(OneOffCheck.Flow(command.ItemId, command.OccurredOn, command.Amount, command.Note), ct);
+        var recorded = await flows.RecordAsync(OneOffCheck.Flow(command.ItemId, command.OccurredOn, command.Amount, command.Note, command.ExternalRef), ct);
         if (!recorded.TryGetValue(out var saved))
             return Result.Failure<Guid>(recorded.TryGetFailure(out failure) ? failure! : throw new InvalidOperationException());
         await taxables.SetAsync(saved!.Id, command.ItemId, command.TaxableAmount?.Amount, ct);

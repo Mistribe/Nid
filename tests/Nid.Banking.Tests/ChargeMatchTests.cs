@@ -29,6 +29,17 @@ public class ChargeMatchTests
     public void An_income_payment_agrees_within_its_spread(decimal amount, bool agrees)
         => Assert.Equal(agrees, ChargeMatch.Agrees(L(D(3, 28), amount), C(0, D(3, 27), 2000m, credit: true) with { Spread = 0.10m }, null));
 
+    [Theory]
+    [InlineData(1800.00, true)]
+    [InlineData(3500.00, true)] // a bonus paid with the pay
+    [InlineData(1799.99, false)]
+    public void An_income_payment_open_above_agrees_with_a_bonus_on_top(decimal amount, bool agrees)
+        => Assert.Equal(agrees, ChargeMatch.Agrees(L(D(3, 28), amount), C(0, D(3, 27), 2000m, credit: true) with { Spread = 0.10m, Above = true }, null));
+
+    [Fact]
+    public void A_foreign_income_payment_open_above_agrees_with_a_bonus_on_top()
+        => Assert.True(ChargeMatch.Agrees(L(D(3, 28), 3500m), C(0, D(3, 27), 2000m, credit: true, currency: "USD") with { Spread = 0.10m, Above = true }, 1900m));
+
     [Fact]
     public void An_income_paid_a_little_less_is_paid()
         => Assert.True(ChargeMatch.Paid(C(0, D(3, 27), 2000m, credit: true) with { Spread = 0.10m }, [L(D(3, 28), 1950m)]));

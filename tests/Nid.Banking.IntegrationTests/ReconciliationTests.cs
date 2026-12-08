@@ -581,6 +581,24 @@ public class ReconciliationTests(PostgresFixture fixture) : IClassFixture<Postgr
     }
 
     [Fact]
+    public async Task A_pay_with_a_bonus_is_proposed_when_its_label_names_the_payer()
+    {
+        await using var app = await StartAsync(fixture);
+        var courant = await CourantAsync(app);
+        var created = await app.RawAsync(app.AdultA, HttpMethod.Post, "/api/v1/income/sources", new
+        {
+            displayName = "Salaire Alice", kind = "salary", currency = "EUR", visibility = "private", payerLabel = "ACME",
+            owners = new[] { new { personId = app.AdultA.Value, shareBp = 10_000 } }, phases = new[] { Phase("CDI", "2026-01-27", "2000") },
+        });
+        created.EnsureSuccessStatusCode();
+        var line = await AddAsync(app, courant, "a", D(10, 28), 3500.00m, "VIR SEPA ACME SALAIRE 102026");
+
+        Assert.Equal(1, (await PassAsync(app)).Proposed);
+        var payload = Assert.Single(await PendingAsync(app, app.AdultA)).GetProperty("payload");
+        Assert.Equal((line, "payment:2026-10-27"), (payload.GetProperty("transactionId").GetGuid(), payload.GetProperty("key").GetString()));
+    }
+
+    [Fact]
     public async Task A_credit_far_from_the_pay_or_between_two_pays_is_not_proposed()
     {
         await using var app = await StartAsync(fixture);

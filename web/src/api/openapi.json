@@ -56658,6 +56658,12 @@
                 "$ref": "#/components/schemas/MoneyBody"
               }
             ]
+          },
+          "externalRef": {
+            "type": [
+              "null",
+              "string"
+            ]
           }
         }
       },

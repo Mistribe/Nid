@@ -9,9 +9,10 @@ public sealed record Line(Guid Id, Guid Account, LocalDate BookedOn, decimal Amo
 /// <summary>
 /// An expected charge: <see cref="Amount"/> positive, <see cref="Credit"/> gives the direction, <see cref="Delay"/> the days the bank
 /// usually takes it after its date (<see cref="ChargeDelay"/>). <see cref="Spread"/>: the share of <see cref="Amount"/> a line may differ by
-/// and still agree (an income's pay, which varies); 0 for an exact amount.
+/// and still agree (an income's pay, which varies); 0 for an exact amount. <see cref="Above"/>: any amount above it agrees too (an
+/// income's pay whose line names its source, a bonus paid with it).
 /// </summary>
-public sealed record Due(int Index, LocalDate DueOn, decimal Amount, bool Credit, string Currency, int ToleranceDays, int Delay = 0, decimal Spread = 0m);
+public sealed record Due(int Index, LocalDate DueOn, decimal Amount, bool Credit, string Currency, int ToleranceDays, int Delay = 0, decimal Spread = 0m, bool Above = false);
 
 /// <summary>Spec §6.3: which expected charges a line may be.</summary>
 public static class ChargeMatch
@@ -34,9 +35,12 @@ public static class ChargeMatch
     {
         var amount = Math.Abs(line.Amount);
         if (string.Equals(line.Currency, charge.Currency, StringComparison.Ordinal))
-            return Math.Abs(Math.Round(amount, 2) - Math.Round(charge.Amount, 2)) <= Math.Round(charge.Amount * charge.Spread, 2);
+        {
+            var gap = Math.Round(amount, 2) - Math.Round(charge.Amount, 2);
+            return Math.Abs(gap) <= Math.Round(charge.Amount * charge.Spread, 2) || charge.Above && gap >= 0;
+        }
         return convertedToLineCurrency is { } converted
-            ? Math.Abs(amount - converted) <= converted * Math.Max(ForeignTolerance, charge.Spread)
+            ? Math.Abs(amount - converted) <= converted * Math.Max(ForeignTolerance, charge.Spread) || charge.Above && amount >= converted
             : null;
     }
 

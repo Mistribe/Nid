@@ -262,7 +262,8 @@ public sealed partial class BankReconciliation(
                 if (line.BookedOn < today.PlusDays(-TransactionLinker.AskDays))
                     return;
                 var offered = offeredOf[line.Account];
-                var dues = offered.Select((o, i) => TransactionLinker.DueOf(o.Charge, i)).ToList();
+                // An income's pay whose line names its source (its name, its payer) may carry a bonus: a line above it agrees too.
+                var dues = offered.Select((o, i) => TransactionLinker.DueOf(o.Charge, i) with { Above = TransactionLinker.NamesIncome(line, o.Charge) }).ToList();
                 if (ChargeMatch.SingleCandidate(TransactionLinker.LineOf(line), dues, d => convert(offered[d.Index].Charge, line.BookedOn, line.Currency.Code)) is { } index)
                     candidates.Add((line, offered[index].Charge, offered[index].Depositor));
             });

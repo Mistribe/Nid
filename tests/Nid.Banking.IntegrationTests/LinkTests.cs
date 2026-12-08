@@ -534,4 +534,78 @@ public class LinkTests(PostgresFixture fixture) : IClassFixture<PostgresFixture>
         await BankingApi.AssertRefusedAsync(approved, HttpStatusCode.UnprocessableEntity, BankingCodes.ProposalNotEditable);
         Assert.Null(await LinkOfAsync(app, line));
     }
+
+    /// <summary>A's private salary, 2 000 a month on the 27th since 2026-01-27, paid by ACME.</summary>
+    private static async Task<Guid> SalaryAsync(NidApp app)
+        => (await JsonOf(await app.RawAsync(app.AdultA, HttpMethod.Post, "/api/v1/income/sources", new
+        {
+            displayName = "Salaire Alice", kind = "salary", currency = "EUR", visibility = "private", payerLabel = "ACME",
+            owners = new[] { new { personId = app.AdultA.Value, shareBp = 10_000 } },
+            phases = new[] { new { label = "CDI", startsOn = "2026-01-27", endsOn = (string?)null, netAmount = new { amount = "2000", currency = "EUR" }, every = new { count = 1, unit = "month" } } },
+        }))).GetProperty("id").GetGuid();
+
+    private static Task<HttpResponseMessage> OneOffAsync(NidApp app, Guid source, string on, string amount, string? externalRef = null)
+        => app.RawAsync(app.AdultA, HttpMethod.Post, $"/api/v1/income/sources/{source}/one-offs",
+            new { occurredOn = on, amount = new { amount, currency = "EUR" }, note = "Prime", externalRef });
+
+    [Fact]
+    public async Task A_pay_with_a_bonus_proposes_the_bonus_as_a_one_off_once()
+    {
+        var (app, account) = await StartAsync(fixture);
+        await using var _ = app;
+        var salary = await SalaryAsync(app);
+        var line = await AddAsync(app, account, "a", D(10, 28), 3500m, "VIR SEPA ACME SALAIRE 102026");
+
+        await LinkAsync(app, line, "income", salary);
+
+        var link = (await LinkOfAsync(app, line))!;
+        Assert.Equal((LinkOutcome.Income, "payment:2026-10-27", 2000m), (link.Outcome, link.TargetKey, link.Expected!.Value.Amount));
+        var bonus = Assert.Single(await PendingAsync(app));
+        Assert.Equal(("income.add_one_off_income", salary), (bonus.GetProperty("kind").GetString(), bonus.GetProperty("targetItemId").GetGuid()));
+        var body = bonus.GetProperty("payload").GetProperty("body");
+        Assert.Equal(($"bank:{line:D}", "2026-10-27", "1500.00"), (body.GetProperty("externalRef").GetString(),
+            body.GetProperty("occurredOn").GetString(), body.GetProperty("amount").GetProperty("amount").GetString()));
+
+        var approved = await ApproveAsync(app, bonus);
+        Assert.True(approved.StatusCode == HttpStatusCode.OK, await approved.Content.ReadAsStringAsync(TestContext.Current.CancellationToken));
+        // Recorded on the pay's day, the bonus makes it the line's amount; its bank reference is never recorded twice.
+        var candidates = (await JsonOf(await app.RawAsync(app.AdultA, HttpMethod.Get, $"{BankingApi.Root}/transactions/{line}/candidates"))).EnumerateArray();
+        Assert.Contains(candidates, c => c.GetProperty("key").GetString() == "payment:2026-10-27" && c.GetProperty("amount").GetString() == "3500.00");
+        await BankingApi.AssertRefusedAsync(await OneOffAsync(app, salary, "2026-10-27", "1500", $"bank:{line:D}"), HttpStatusCode.Conflict, CoreFactCodes.ExternalRefTaken);
+    }
+
+    [Fact]
+    public async Task A_bonus_already_recorded_is_not_proposed_again()
+    {
+        var (app, account) = await StartAsync(fixture);
+        await using var _ = app;
+        var salary = await SalaryAsync(app);
+        (await OneOffAsync(app, salary, "2026-10-20", "1500")).EnsureSuccessStatusCode();
+        var line = await AddAsync(app, account, "a", D(10, 28), 3500m, "VIR SEPA ACME SALAIRE 102026");
+
+        await LinkAsync(app, line, "income", salary);
+
+        Assert.Equal((LinkOutcome.Income, "payment:2026-10-27"), ((await LinkOfAsync(app, line))!.Outcome, (await LinkOfAsync(app, line))!.TargetKey));
+        Assert.Empty(await PendingAsync(app));
+    }
+
+    [Fact]
+    public async Task A_bonus_paid_on_its_own_is_linked_by_the_rule_and_proposed_whole()
+    {
+        var (app, account) = await StartAsync(fixture);
+        await using var _ = app;
+        var salary = await SalaryAsync(app);
+        var bonus = await AddAsync(app, account, "b", D(10, 15), 1500m, "VIR SEPA ACME");
+        var pay = await AddAsync(app, account, "a", D(9, 28), 2000m, "VIR SEPA ACME");
+
+        await LinkAsync(app, pay, "income", salary);
+
+        var link = (await LinkOfAsync(app, bonus))!;
+        Assert.Equal((LinkOutcome.Income, "payment:2026-10-15", (Money?)null), (link.Outcome, link.TargetKey, link.Expected));
+        Assert.StartsWith("rule:", link.DecidedBy, StringComparison.Ordinal);
+        var proposed = Assert.Single(await PendingAsync(app));
+        var body = proposed.GetProperty("payload").GetProperty("body");
+        Assert.Equal(("income.add_one_off_income", $"bank:{bonus:D}", "2026-10-15", "1500.00"), (proposed.GetProperty("kind").GetString(),
+            body.GetProperty("externalRef").GetString(), body.GetProperty("occurredOn").GetString(), body.GetProperty("amount").GetProperty("amount").GetString()));
+    }
 }
