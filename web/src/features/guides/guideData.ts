@@ -23,7 +23,7 @@ export const GUIDES: readonly Guide[] = [
   guide('income', 3),
   guide('properties', 3, [], false, 2),
   guide('loans', 4, ['figures', 'simulation', 'schedule'], true, 3),
-  guide('routine', 3, ['due', 'save', 'estate']),
+  guide('routine', 3, ['due', 'save'], false, 2),
   guide('import', 3),
   guide('export', 3),
 ];

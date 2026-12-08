@@ -32,9 +32,6 @@
       "rate_value": "{{value}} %"
     },
     "loading": "Chargement des dépenses",
-    "month": "Mois",
-    "previous": "Mois précédent",
-    "next": "Mois suivant",
     "period": "Période",
     "period_month": "Mois",
     "period_12m": "12 derniers mois",

@@ -1,16 +1,10 @@
 import { useNavigate, useSearch } from '@tanstack/react-router';
-import { ChevronLeftIcon, ChevronRightIcon } from 'lucide-react';
-import { useTranslation } from 'react-i18next';
 import type { SpendingSearch } from '@/app/router';
-import { monthText } from '@/components/LocalDate';
-import { Button } from '@/components/ui/button';
+import { MonthStepper as Stepper } from '@/components/page/MonthStepper';
 import { daysIn, shiftMonth } from '@/features/calendar/calendarDates';
 import type { RootSearch } from '@/lib/search';
 import { todayIso } from '@/lib/today';
 import '@/locales/spending';
-
-/** An arrow at the end stays focusable (`aria-disabled`), as the year stepper's. */
-const END = 'aria-disabled:cursor-default aria-disabled:opacity-50 aria-disabled:hover:bg-transparent';
 
 /** The month shown (`?month=`, the current one when absent or not yet past) and the period (`?period=12m`), and how to change them. */
 export function useMonth() {
@@ -32,18 +26,6 @@ export function monthDays(month: string) {
 
 /** The month stepper of Dépenses' header: the overview's and the Opérations tab's. */
 export function MonthStepper() {
-  const { t } = useTranslation();
   const { current, month, go } = useMonth();
-  return (
-    <div role="group" aria-label={t('spending.month')} data-header-control className="inline-flex items-center rounded-full border border-input">
-      <Button type="button" variant="ghost" size="icon" aria-label={t('spending.previous')} onClick={() => go(-1)}>
-        <ChevronLeftIcon aria-hidden="true" />
-      </Button>
-      <span aria-live="polite" className="min-w-32 px-1 text-center tabular-nums first-letter:uppercase">{monthText(month)}</span>
-      <Button type="button" variant="ghost" size="icon" aria-label={t('spending.next')} aria-disabled={month === current || undefined} className={END}
-        onClick={() => { if (month !== current) go(1); }}>
-        <ChevronRightIcon aria-hidden="true" />
-      </Button>
-    </div>
-  );
+  return <Stepper month={month} last={month === current} onGo={go} />;
 }
