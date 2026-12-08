@@ -216,7 +216,7 @@ public sealed partial class BankReconciliation(
         await WritersAsync(lines.Where(l => open.Contains(l.Id)).Select(l => l.Account));
         var writable = new Dictionary<PersonId, IReadOnlyList<ExpectedCharge>>();
         foreach (var person in writersOf.Values.SelectMany(r => r).Distinct())
-            writable[person] = await charges.WritableAsync(person, min.PlusDays(-ChargeMarginDays), max.PlusDays(ChargeMarginDays), ct);
+            writable[person] = await charges.MatchableAsync(person, min.PlusDays(-ChargeMarginDays), max.PlusDays(ChargeMarginDays), ct);
         var convert = await charges.ConverterAsync([.. writable.Values.SelectMany(c => c)], min, max, ct);
         var rulesOf = new Dictionary<Guid, List<BankRule>>();
         var offeredOf = new Dictionary<Guid, List<(ExpectedCharge Charge, PersonId Depositor)>>();

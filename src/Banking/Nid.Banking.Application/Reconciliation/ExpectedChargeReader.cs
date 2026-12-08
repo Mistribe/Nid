@@ -33,16 +33,20 @@ public sealed partial class ExpectedChargeReader(
         return charges;
     }
 
-    /// <summary>The readable charges of the items the person writes: the ones they may link a line to.</summary>
-    public async Task<IReadOnlyList<ExpectedCharge>> WritableAsync(PersonId person, LocalDate from, LocalDate to, CancellationToken ct)
-        => await WritableOfAsync(person, await ReadableAsync(person, from, to, ct), ct);
-
     /// <summary>
-    /// What a person may link a line to: <see cref="WritableAsync"/> and the payments already recorded (<see cref="IRecordedCharges"/>, a
+    /// What a person may link a line to: the readable charges of the items they write, and the payments already recorded (<see cref="IRecordedCharges"/>, a
     /// prepaid pack), which the matching does not expect.
     /// </summary>
     public async Task<IReadOnlyList<ExpectedCharge>> LinkableAsync(PersonId person, LocalDate from, LocalDate to, CancellationToken ct)
         => await WritableOfAsync(person, [.. await ReadableAsync(person, from, to, ct), .. await FromAsync(recorded, person, VisibilityScope.Me, from, to, ct)], ct);
+
+    /// <summary>
+    /// What the reconciliation may propose a line for: the readable charges of the items the person writes, and the income sources' payments, which the other readers of
+    /// <see cref="IExpectedCharges"/> (the calendar, the spending, the missing-charge notices) do not count; never a recorded purchase.
+    /// </summary>
+    public async Task<IReadOnlyList<ExpectedCharge>> MatchableAsync(PersonId person, LocalDate from, LocalDate to, CancellationToken ct)
+        => await WritableOfAsync(person, [.. await ReadableAsync(person, from, to, ct),
+            .. (await FromAsync(recorded, person, VisibilityScope.Me, from, to, ct)).Where(c => c.Kind.Name == ChargeKinds.Income)], ct);
 
     private async Task<IReadOnlyList<ExpectedCharge>> WritableOfAsync(PersonId person, IReadOnlyList<ExpectedCharge> charges, CancellationToken ct)
     {

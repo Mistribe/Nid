@@ -276,6 +276,32 @@ public class LinkRouteTests(PostgresFixture fixture) : IClassFixture<PostgresFix
     }
 
     [Fact]
+    public async Task An_income_rule_still_links_after_a_raise()
+    {
+        await using var s = await StartAsync(fixture);
+        var app = s.App;
+        var created = await app.RawAsync(app.AdultA, HttpMethod.Post, "/api/v1/income/sources", new
+        {
+            displayName = "Salaire Alice", kind = "salary", currency = "EUR", visibility = "shared",
+            owners = new[] { new { personId = app.AdultA.Value, shareBp = 10_000 } },
+            phases = new[]
+            {
+                new { label = "CDI", startsOn = "2026-01-27", endsOn = (string?)"2026-10-27", netAmount = new { amount = "2000", currency = "EUR" }, every = new { count = 1, unit = "month" } },
+                new { label = "CDI", startsOn = "2026-10-27", endsOn = (string?)null, netAmount = new { amount = "2200", currency = "EUR" }, every = new { count = 1, unit = "month" } },
+            },
+        });
+        created.EnsureSuccessStatusCode();
+        var source = (await BankingApi.JsonAsync(created)).GetProperty("id").GetGuid();
+        var earlier = await AddAsync(app, s.Joint, "a", new LocalDate(2026, 9, 28), 2000m, "VIR SEPA ACME SALAIRE 092026");
+        var raised = await AddAsync(app, s.Joint, "b", new LocalDate(2026, 10, 28), 2200m, "VIR SEPA ACME SALAIRE 102026");
+
+        var response = await PostAsync(app, app.AdultA, earlier, "link", new { module = "income", itemId = source, key = "payment:2026-09-27" });
+        Assert.True(response.StatusCode == HttpStatusCode.OK, await response.Content.ReadAsStringAsync(TestContext.Current.CancellationToken));
+        var link = (await LineAsync(app, app.AdultA, raised)).GetProperty("link");
+        Assert.Equal(("linked", "2200.00"), (State(await LineAsync(app, app.AdultA, raised)), link.GetProperty("expectedAmount").GetString()));
+    }
+
+    [Fact]
     public async Task Expected_charges_window_is_capped()
     {
         await using var s = await StartAsync(fixture);

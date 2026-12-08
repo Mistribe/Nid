@@ -334,8 +334,12 @@ public sealed class TransactionLinker(
 
     internal static Due DueOf(ExpectedCharge charge, int index) => DueOf(charge, index, 0);
 
+    /// <summary>The share an income's payment may differ by and still agree: a pay slip varies a little from one month to the next.</summary>
+    public const decimal IncomeSpread = 0.10m;
+
     private static Due DueOf(ExpectedCharge charge, int index, int delay)
-        => new(index, charge.DueOn, charge.Amount.Amount, charge.Credit, charge.Amount.Currency.Code, charge.ToleranceDays, delay);
+        => new(index, charge.DueOn, charge.Amount.Amount, charge.Credit, charge.Amount.Currency.Code, charge.ToleranceDays, delay,
+            charge.Kind.Name == ChargeKinds.Income ? IncomeSpread : 0m);
 
     internal static string Amount(decimal amount) => amount.ToString("0.00##", CultureInfo.InvariantCulture);
 

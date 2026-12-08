@@ -8,9 +8,10 @@ public sealed record Line(Guid Id, Guid Account, LocalDate BookedOn, decimal Amo
 
 /// <summary>
 /// An expected charge: <see cref="Amount"/> positive, <see cref="Credit"/> gives the direction, <see cref="Delay"/> the days the bank
-/// usually takes it after its date (<see cref="ChargeDelay"/>).
+/// usually takes it after its date (<see cref="ChargeDelay"/>). <see cref="Spread"/>: the share of <see cref="Amount"/> a line may differ by
+/// and still agree (an income's pay, which varies); 0 for an exact amount.
 /// </summary>
-public sealed record Due(int Index, LocalDate DueOn, decimal Amount, bool Credit, string Currency, int ToleranceDays, int Delay = 0);
+public sealed record Due(int Index, LocalDate DueOn, decimal Amount, bool Credit, string Currency, int ToleranceDays, int Delay = 0, decimal Spread = 0m);
 
 /// <summary>Spec §6.3: which expected charges a line may be.</summary>
 public static class ChargeMatch
@@ -33,9 +34,9 @@ public static class ChargeMatch
     {
         var amount = Math.Abs(line.Amount);
         if (string.Equals(line.Currency, charge.Currency, StringComparison.Ordinal))
-            return Math.Round(amount, 2) == Math.Round(charge.Amount, 2);
+            return Math.Abs(Math.Round(amount, 2) - Math.Round(charge.Amount, 2)) <= Math.Round(charge.Amount * charge.Spread, 2);
         return convertedToLineCurrency is { } converted
-            ? Math.Abs(amount - converted) <= converted * ForeignTolerance
+            ? Math.Abs(amount - converted) <= converted * Math.Max(ForeignTolerance, charge.Spread)
             : null;
     }
 
@@ -68,7 +69,7 @@ public static class ChargeMatch
     {
         var own = linked.Where(l => l.Amount > 0 == charge.Credit).ToList();
         return own.Count > 0 && (own.Any(l => !string.Equals(l.Currency, charge.Currency, StringComparison.Ordinal))
-            || Math.Round(Math.Abs(own.Sum(l => l.Amount)), 2) >= Math.Round(charge.Amount, 2));
+            || Math.Round(Math.Abs(own.Sum(l => l.Amount)), 2) >= Math.Round(charge.Amount * (1 - charge.Spread), 2));
     }
 
     /// <summary>The single near charge that agrees, or null (none, or two or more).</summary>

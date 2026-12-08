@@ -228,7 +228,7 @@ public class ChildcareIntegrationTests(PostgresFixture fixture) : IClassFixture<
         var from = new LocalDate(2025, 10, 1);
         var to = new LocalDate(2025, 10, 31);
         if (writable)
-            return await scope.ServiceProvider.GetRequiredService<ExpectedChargeReader>().WritableAsync(reader, from, to, CancellationToken.None);
+            return await scope.ServiceProvider.GetRequiredService<ExpectedChargeReader>().MatchableAsync(reader, from, to, CancellationToken.None);
         var source = scope.ServiceProvider.GetServices<IExpectedCharges>().Single(s => s.GetType().Name == "ChildcareCharges");
         Assert.True((await source.ChargesAsync(reader, VisibilityScope.Me, from, to, CancellationToken.None)).TryGetValue(out var charges));
         return charges!;
