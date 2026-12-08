@@ -165,7 +165,8 @@ public sealed class IncomeSourcesPayments(IVisibleItems visible, IItemRegistry i
                 .Concat(recorded.GetValueOrDefault(source.ItemId, []).Where(f => f.Category == IncomeWire.OneOffCategory).Select(f => (On: f.OccurredOn, f.Amount.Amount)));
             foreach (var day in paid.GroupBy(p => p.On).OrderBy(g => g.Key))
                 if (Money.Create(day.Sum(p => p.Amount), currency).TryGetValue(out var amount))
-                    charges.Add(new ExpectedCharge("income", source.ItemId, item.DisplayName, Income, $"payment:{day.Key:yyyy-MM-dd}", day.Key, amount!, true, 10, [item.DisplayName]));
+                    charges.Add(new ExpectedCharge("income", source.ItemId, item.DisplayName, Income, $"payment:{day.Key:yyyy-MM-dd}", day.Key, amount!, true, 10,
+                        source.PayerLabel is { Length: > 0 } payer ? [item.DisplayName, payer] : [item.DisplayName]));
         }
         return Result.Success<IReadOnlyList<ExpectedCharge>>(charges);
     }

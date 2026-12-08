@@ -178,10 +178,11 @@ public static class IncomeEndpoints
     }
 
     /// <summary>A one-off income: every member is read through <see cref="FieldReader"/> (a missing one binds to null).</summary>
-    public sealed record IncomeOneOffBody(string? OccurredOn, MoneyBody? Amount, string? Note, MoneyBody? TaxableAmount = null)
+    /// <summary><c>externalRef</c> (<c>bank:{lineId}</c>, a bank line's bonus) is unique among the source's flows; a correction does not take it.</summary>
+    public sealed record IncomeOneOffBody(string? OccurredOn, MoneyBody? Amount, string? Note, MoneyBody? TaxableAmount = null, string? ExternalRef = null)
     {
         internal RecordIncomeOneOffCommand? ToRecord(ItemId source, FieldReader reader)
-            => Read(reader) is var (on, amount, taxable) ? new RecordIncomeOneOffCommand(source, on, amount, Note, taxable) : null;
+            => Read(reader) is var (on, amount, taxable) ? new RecordIncomeOneOffCommand(source, on, amount, Note, taxable, ExternalRef) : null;
 
         internal CorrectIncomeOneOffCommand? ToCorrection(ItemId source, Guid flow, FieldReader reader)
             => Read(reader) is var (on, amount, taxable) ? new CorrectIncomeOneOffCommand(source, flow, on, amount, Note, taxable) : null;
