@@ -521,13 +521,16 @@ public class ReconciliationTests(PostgresFixture fixture) : IClassFixture<Postgr
     }
 
     /// <summary>A's private income source paying 2000.00 on the 27th of each month.</summary>
-    private static async Task<ItemId> SalaryAsync(NidApp app, string name = "Salaire Alice")
+    private static object Phase(string label, string startsOn, string amount, string unit = "month")
+        => new { label, startsOn, endsOn = (string?)null, netAmount = new { amount, currency = "EUR" }, every = new { count = 1, unit } };
+
+    private static async Task<ItemId> SalaryAsync(NidApp app, string name = "Salaire Alice", params object[] more)
     {
         var created = await app.RawAsync(app.AdultA, HttpMethod.Post, "/api/v1/income/sources", new
         {
             displayName = name, kind = "salary", currency = "EUR", visibility = "private",
             owners = new[] { new { personId = app.AdultA.Value, shareBp = 10_000 } },
-            phases = new[] { new { label = "CDI", startsOn = "2026-01-27", endsOn = (string?)null, netAmount = new { amount = "2000", currency = "EUR" }, every = new { count = 1, unit = "month" } } },
+            phases = (object[])[Phase("CDI", "2026-01-27", "2000"), .. more],
         });
         created.EnsureSuccessStatusCode();
         return new ItemId((await JsonOf(created)).GetProperty("id").GetGuid());
@@ -544,7 +547,37 @@ public class ReconciliationTests(PostgresFixture fixture) : IClassFixture<Postgr
         Assert.Equal(1, (await PassAsync(app)).Proposed);
         var payload = Assert.Single(await PendingAsync(app, app.AdultA)).GetProperty("payload");
         Assert.Equal((line, "income", salary.Value), (payload.GetProperty("transactionId").GetGuid(), payload.GetProperty("module").GetString(), payload.GetProperty("itemId").GetGuid()));
-        Assert.StartsWith("payment:", payload.GetProperty("key").GetString(), StringComparison.Ordinal);
+        Assert.Equal("payment:2026-10-27", payload.GetProperty("key").GetString());
+    }
+
+    [Fact]
+    public async Task A_pay_with_its_13th_month_is_proposed_as_one_payment()
+    {
+        await using var app = await StartAsync(fixture);
+        var courant = await CourantAsync(app);
+        var salary = await SalaryAsync(app, "Salaire Alice", Phase("13e mois", "2026-10-27", "2000", "year"));
+        var line = await AddAsync(app, courant, "a", D(10, 28), 4000.00m, "VIR SEPA ACME SALAIRE 102026");
+
+        Assert.Equal(1, (await PassAsync(app)).Proposed);
+        var payload = Assert.Single(await PendingAsync(app, app.AdultA)).GetProperty("payload");
+        Assert.Equal((line, salary.Value, "payment:2026-10-27"),
+            (payload.GetProperty("transactionId").GetGuid(), payload.GetProperty("itemId").GetGuid(), payload.GetProperty("key").GetString()));
+    }
+
+    [Fact]
+    public async Task A_recorded_bonus_is_proposed_on_its_own_day()
+    {
+        await using var app = await StartAsync(fixture);
+        var courant = await CourantAsync(app);
+        var salary = await SalaryAsync(app);
+        (await app.RawAsync(app.AdultA, HttpMethod.Post, $"/api/v1/income/sources/{salary.Value}/one-offs",
+            new { occurredOn = "2026-10-15", amount = new { amount = "1500", currency = "EUR" }, note = "Prime" })).EnsureSuccessStatusCode();
+        var line = await AddAsync(app, courant, "a", D(10, 16), 1500.00m, "VIR SEPA ACME PRIME 102026");
+
+        Assert.Equal(1, (await PassAsync(app)).Proposed);
+        var payload = Assert.Single(await PendingAsync(app, app.AdultA)).GetProperty("payload");
+        Assert.Equal((line, salary.Value, "payment:2026-10-15"),
+            (payload.GetProperty("transactionId").GetGuid(), payload.GetProperty("itemId").GetGuid(), payload.GetProperty("key").GetString()));
     }
 
     [Fact]
