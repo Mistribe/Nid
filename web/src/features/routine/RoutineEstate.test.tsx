@@ -27,10 +27,14 @@ function serve(view: EstateRoutineView, posted: unknown[] = [], answer: () => Re
     http.get('*/api/v1/investments/routine', () => HttpResponse.json(routine([line()]))),
     http.get('*/api/v1/realestate/routine', () => HttpResponse.json(view)),
     http.post('*/api/v1/realestate/routine', async ({ request }) => { posted.push(await request.json()); return answer(); }),
+    // PEA is due with its last value proposed: every save records it first.
+    http.post('*/api/v1/investments/routine', () => HttpResponse.json(recap([recapLine()]))),
+    http.post('*/api/v1/investments/routine/undo', () => HttpResponse.json({ voided: 1 })),
   );
 }
 
-const section = () => screen.findByRole('region', { name: 'Biens' });
+/** The whole routine, once its checklist is there: properties and envelopes share one form (#697). */
+const section = async () => { await screen.findByRole('region', { name: 'À faire' }); return document.body; };
 
 // The default date is the last day of last month: pin today so it is 2025-09-30.
 beforeEach(() => { sessionStorage.clear(); vi.useFakeTimers({ toFake: ['Date'] }); vi.setSystemTime(new Date(2025, 9, 15, 12)); });
@@ -47,7 +51,7 @@ describe('the properties’ routine', () => {
 
     await waitFor(() => expect(within(biens).getByLabelText('Estimation de Maison')).toHaveValue(''));
     expect(within(biens).getByText('Dernière : 290 000,00 € au 30 juin 2024')).toBeInTheDocument();
-    expect(within(biens).getByRole('button', { name: 'Autres biens' })).toHaveAttribute('aria-expanded', 'false');
+    expect(within(biens).getByRole('button', { name: /Déjà fait ou rien à faire/ })).toHaveAttribute('aria-expanded', 'false');
     const costs = within(biens).getByRole('region', { name: 'Charges du mois' });
     expect(within(costs).getByLabelText('Taxe foncière de Maison')).not.toBeChecked();
     expect(within(costs).getByLabelText('Montant : Taxe foncière de Maison')).toHaveValue('1200,00');
@@ -56,32 +60,35 @@ describe('the properties’ routine', () => {
     expect(within(rents).getByLabelText('Loyer T2 de Locatif')).not.toBeChecked();
     expect(within(rents).getByLabelText('Montant : Loyer T2 de Locatif')).toHaveValue('950,00');
     // Never a disabled save (design-system.md §6): enabled, at the foot of the form, not in a fixed bar.
-    const save = within(biens).getByRole('button', { name: 'Enregistrer les biens' });
+    const save = within(biens).getByRole('button', { name: 'Enregistrer la routine' });
     expect(save).toBeEnabled();
     expect(save.closest('.sticky')).toBeNull();
-    expect(screen.getByRole('button', { name: 'Enregistrer les placements' })).toBeEnabled();
     await expectNoAxeViolations(container);
   });
 
-  it('says « Déjà saisi ce mois-ci » in words beside its icon', async () => {
+  it('folds a charge already entered this month as done, in words beside its icon, without fields and not counted', async () => {
     serve(estateRoutine({ estimates: [estimate()], costs: [cost({ alreadyEntered: '1150.00' })] }));
-    const { container } = await renderApp('/routine');
-    const biens = await section();
+    const { container, user } = await renderApp('/routine');
+    await section();
 
-    await waitFor(() => expect(within(biens).getByText('Déjà saisi ce mois-ci : 1 150,00 €')).toBeInTheDocument());
+    // PEA and Maison's estimate are left; the tax is not.
+    expect(await screen.findByRole('heading', { level: 2, name: '2 à faire' })).toBeInTheDocument();
+    expect(screen.queryByLabelText('Montant : Taxe foncière de Maison')).toBeNull();
+    await user.click(screen.getByRole('button', { name: 'Déjà fait ou rien à faire (1)' }));
+    expect(screen.getByText('Taxe foncière de Maison : déjà saisi ce mois-ci, 1 150,00 €')).toBeInTheDocument();
+    expect(screen.queryByLabelText('Taxe foncière de Maison')).toBeNull();
     await expectNoAxeViolations(container);
   });
 
-  it('sends the filled estimates and the ticked lines only; « Tout cocher » ticks its group', async () => {
+  it('sends the filled estimates and the ticked lines only', async () => {
     const posted: unknown[] = [];
     serve(september(), posted);
     const { user, container } = await renderApp('/routine');
     const biens = await section();
 
     await user.type(await within(biens).findByLabelText('Estimation de Maison'), '300000,5');
-    await user.click(within(within(biens).getByRole('region', { name: 'Loyers du mois' })).getByRole('button', { name: 'Tout cocher' }));
-    await waitFor(() => expect(within(biens).getByLabelText('Loyer T2 de Locatif')).toBeChecked());
-    await user.click(within(biens).getByRole('button', { name: 'Enregistrer les biens' }));
+    await user.click(within(biens).getByLabelText('Loyer T2 de Locatif'));
+    await user.click(within(biens).getByRole('button', { name: 'Enregistrer la routine' }));
 
     await waitFor(() => expect(posted).toHaveLength(1));
     expect(posted[0]).toEqual({
@@ -99,7 +106,7 @@ describe('the properties’ routine', () => {
     const biens = await section();
 
     await user.click(await within(biens).findByLabelText('Charges locatives · T2 de Locatif'));
-    await user.click(within(biens).getByRole('button', { name: 'Enregistrer les biens' }));
+    await user.click(within(biens).getByRole('button', { name: 'Enregistrer la routine' }));
 
     await waitFor(() => expect(posted).toHaveLength(1));
     expect(posted[0]).toMatchObject({
@@ -112,11 +119,11 @@ describe('the properties’ routine', () => {
     const { user } = await renderApp('/routine');
     const biens = await section();
 
-    await user.click(await within(biens).findByRole('button', { name: 'Autres biens' }));
+    await user.click(await within(biens).findByRole('button', { name: /Déjà fait ou rien à faire/ }));
     await user.type(within(biens).getByLabelText('Estimation de Locatif'), 'abc');
-    await user.click(within(biens).getByRole('button', { name: 'Autres biens' }));
+    await user.click(within(biens).getByRole('button', { name: /Déjà fait ou rien à faire/ }));
     expect(within(biens).queryByLabelText('Estimation de Locatif')).toBeNull();
-    await user.click(within(biens).getByRole('button', { name: 'Enregistrer les biens' }));
+    await user.click(within(biens).getByRole('button', { name: 'Enregistrer la routine' }));
 
     await waitFor(() => expect(within(biens).getByLabelText('Estimation de Locatif')).toHaveAttribute('aria-invalid', 'true'));
   });
@@ -143,7 +150,7 @@ describe('the properties’ routine', () => {
     const biens = await section();
 
     await user.type(await within(biens).findByLabelText('Estimation de Maison'), '12,345');
-    await user.click(within(biens).getByRole('button', { name: 'Enregistrer les biens' }));
+    await user.click(within(biens).getByRole('button', { name: 'Enregistrer la routine' }));
 
     await waitFor(() => expect(within(biens).getByLabelText('Estimation de Maison')).toHaveAttribute('aria-invalid', 'true'));
     expect(within(biens).getByText('Un montant positif, avec deux décimales au plus, comme 1500,50.')).toBeInTheDocument();
@@ -157,13 +164,13 @@ describe('the properties’ routine', () => {
     const biens = await section();
 
     await user.click(await within(biens).findByLabelText('Taxe foncière de Maison'));
-    await user.click(within(biens).getByRole('button', { name: 'Enregistrer les biens' }));
+    await user.click(within(biens).getByRole('button', { name: 'Enregistrer la routine' }));
     await waitFor(() => expect(within(biens).getByText('Une date du mois, au plus tard aujourd’hui.')).toBeInTheDocument());
     expect(posted).toHaveLength(0);
 
     await user.clear(within(biens).getByLabelText('Date : Taxe foncière de Maison'));
     await user.type(within(biens).getByLabelText('Date : Taxe foncière de Maison'), '2025-10-15');
-    await user.click(within(biens).getByRole('button', { name: 'Enregistrer les biens' }));
+    await user.click(within(biens).getByRole('button', { name: 'Enregistrer la routine' }));
     await waitFor(() => expect(posted).toHaveLength(1));
     expect(posted[0]).toMatchObject({ on: '2025-10-15', flows: [{ occurredOn: '2025-10-15' }] });
     await expectNoAxeViolations(container);
@@ -175,30 +182,31 @@ describe('the properties’ routine', () => {
     const biens = await section();
 
     await user.type(await within(biens).findByLabelText('Estimation de Maison'), '300000');
-    await user.click(within(biens).getByRole('button', { name: 'Enregistrer les biens' }));
+    await user.click(within(biens).getByRole('button', { name: 'Enregistrer la routine' }));
 
     await waitFor(() => expect(within(biens).getByLabelText('Estimation de Maison')).toHaveAttribute('aria-invalid', 'true'));
     expect(within(biens).getByText('Une estimation existe déjà à cette date : corrigez-la depuis la fiche du bien.')).toBeInTheDocument();
   });
 
-  it('a refused save of the properties leaves the placements as typed, and they still save', async () => { // Review Focus #5
+  it('one save is all or nothing: a refusal of the properties voids the envelopes just recorded and keeps everything typed', async () => {
     const placements: unknown[] = [];
+    const voided: unknown[] = [];
     serve(september(), [], () => refusal('flows[0].amount', 'realestate.invalid_property_field', 'An amount is positive.'));
-    server.use(http.post('*/api/v1/investments/routine', async ({ request }) => {
-      placements.push(await request.json());
-      return HttpResponse.json(recap([recapLine()]));
-    }));
+    server.use(
+      http.post('*/api/v1/investments/routine', async ({ request }) => { placements.push(await request.json()); return HttpResponse.json(recap([recapLine()])); }),
+      http.post('*/api/v1/investments/routine/undo', async ({ request }) => { voided.push(await request.json()); return HttpResponse.json({ voided: 1 }); }),
+    );
     const { user } = await renderApp('/routine');
     await user.type(await screen.findByLabelText('Versements du mois sur PEA'), '50');
-    const biens = await section();
-    await user.click(await within(biens).findByLabelText('Loyer T2 de Locatif'));
-    await user.click(within(biens).getByRole('button', { name: 'Enregistrer les biens' }));
+    await user.click(screen.getByLabelText('Loyer T2 de Locatif'));
+    await user.click(screen.getByRole('button', { name: 'Enregistrer la routine' }));
 
-    await waitFor(() => expect(within(biens).getByLabelText('Montant : Loyer T2 de Locatif')).toHaveAttribute('aria-invalid', 'true'));
-    expect(within(biens).getByText('Cette valeur n’est pas acceptée.')).toBeInTheDocument();
+    await waitFor(() => expect(screen.getByLabelText('Montant : Loyer T2 de Locatif')).toHaveAttribute('aria-invalid', 'true'));
+    expect(screen.getByText('Cette valeur n’est pas acceptée.')).toBeInTheDocument();
+    expect(placements).toHaveLength(1);
+    expect(voided).toEqual([{ facts: [{ envelopeId: recapLine().envelope, valuationId: recapLine().valuationId, flowId: null }] }]);
     expect(screen.getByLabelText('Versements du mois sur PEA')).toHaveValue('50');
-    await user.click(screen.getByRole('button', { name: 'Enregistrer les placements' }));
-    await waitFor(() => expect(placements).toHaveLength(1));
+    expect(screen.queryByText('Routine enregistrée.')).toBeNull();
   });
 
   it('keeps the changed lines in the tab and restores them over the month’s new lines', async () => { // Review Focus #4
@@ -238,22 +246,23 @@ describe('the properties’ routine', () => {
 
   it('shows the recap, then « Annuler » voids every fact and brings the values back', async () => {
     const undone: unknown[] = [];
+    const envelopesUndone: unknown[] = [];
     serve(september(), [], () => HttpResponse.json(estateRecap([
       estateRecapLine(),
       estateRecapLine({ property: LOCATIF, name: 'Locatif', valuationId: null, estimate: null,
         flows: [{ flowId: FLOW, kind: 'income', category: 'rent', occurredOn: '2025-09-01', amount: '950.00' }] }),
     ])));
-    server.use(http.post('*/api/v1/realestate/routine/undo', async ({ request }) => {
-      undone.push(await request.json());
-      return HttpResponse.json({ voided: 2 });
-    }));
+    server.use(
+      http.post('*/api/v1/realestate/routine/undo', async ({ request }) => { undone.push(await request.json()); return HttpResponse.json({ voided: 2 }); }),
+      http.post('*/api/v1/investments/routine/undo', async ({ request }) => { envelopesUndone.push(await request.json()); return HttpResponse.json({ voided: 1 }); }),
+    );
     const { user, container } = await renderApp('/routine');
     const biens = await section();
     await user.type(await within(biens).findByLabelText('Estimation de Maison'), '300000');
     await user.click(within(biens).getByLabelText('Loyer T2 de Locatif'));
-    await user.click(within(biens).getByRole('button', { name: 'Enregistrer les biens' }));
+    await user.click(within(biens).getByRole('button', { name: 'Enregistrer la routine' }));
 
-    await waitFor(() => expect(within(biens).getByRole('status')).toHaveTextContent('Biens enregistrés.'));
+    await waitFor(() => expect(within(biens).getByRole('status')).toHaveTextContent('Routine enregistrée.'));
     const table = within(biens).getByRole('table', { name: 'Récapitulatif des biens' });
     expect(within(table).getByRole('row', { name: /Maison/ })).toHaveTextContent('300 000,00 €');
     expect(within(table).getByRole('row', { name: /Locatif/ })).toHaveTextContent(/Loyer : 950,00 €/);
@@ -262,7 +271,9 @@ describe('the properties’ routine', () => {
     await user.click(within(biens).getByRole('button', { name: 'Annuler' }));
     await waitFor(() => expect(undone).toHaveLength(1));
     expect(undone[0]).toEqual({ facts: [{ property: MAISON, valuationId: VALUATION }, { property: LOCATIF, flowId: FLOW }] });
-    await waitFor(() => expect(within(biens).getByRole('status')).toHaveTextContent('Saisie des biens annulée.'));
+    // One « Annuler » for the whole save: the envelope recorded with it is voided too.
+    expect(envelopesUndone).toHaveLength(1);
+    await waitFor(() => expect(within(biens).getByRole('status')).toHaveTextContent('Routine annulée.'));
     expect(within(biens).getByLabelText('Estimation de Maison')).toHaveValue('300000');
     expect(within(biens).getByLabelText('Loyer T2 de Locatif')).toBeChecked();
   });
@@ -276,36 +287,34 @@ describe('the properties’ routine', () => {
     const { user, container } = await renderApp('/routine');
     const biens = await section();
     await user.type(await within(biens).findByLabelText('Estimation de Maison'), '300000');
-    await user.click(within(biens).getByRole('button', { name: 'Enregistrer les biens' }));
+    await user.click(within(biens).getByRole('button', { name: 'Enregistrer la routine' }));
 
     await waitFor(() => expect(within(biens).getByRole('button', { name: 'Annuler' })).toBeInTheDocument());
     act(() => { vi.advanceTimersByTime(10_000); });
     expect(within(biens).queryByRole('button', { name: 'Annuler' })).not.toBeInTheDocument();
-    expect(within(biens).getByRole('status')).toHaveTextContent('Biens enregistrés.');
+    expect(within(biens).getByRole('status')).toHaveTextContent('Routine enregistrée.');
     await expectNoAxeViolations(container);
   });
 
-  it('without any property says there is nothing to enter and offers « Ajouter un bien »', async () => {
+  it('without any property offers « Ajouter un bien »', async () => {
     serve(estateRoutine());
     const { container } = await renderApp('/routine');
-    const biens = await section();
+    await section();
 
-    await waitFor(() => expect(within(biens).getByText(/Rien à saisir pour vos biens ce mois-ci\./)).toBeInTheDocument());
-    expect(within(biens).getByRole('link', { name: 'Ajouter un bien' })).toHaveAttribute('href', '/properties/new');
-    expect(within(biens).queryByRole('button', { name: 'Enregistrer les biens' })).not.toBeInTheDocument();
+    expect(await screen.findByText('Aucun bien à estimer.')).toBeInTheDocument();
+    expect(screen.getByRole('link', { name: 'Ajouter un bien' })).toHaveAttribute('href', '/properties/new');
     await expectNoAxeViolations(container);
   });
 
-  it('with nothing due says so and opens the other estimates', async () => {
+  it('folds an estimate that is not due and does not count it', async () => {
     serve(estateRoutine({ estimates: [estimate({ due: false, lastAsOf: '2025-06-30' })] }));
-    const { container, user } = await renderApp('/routine');
-    const biens = await section();
+    const { container } = await renderApp('/routine');
+    await section();
 
-    await waitFor(() => expect(within(biens).getByText('Rien à saisir pour vos biens ce mois-ci.')).toBeInTheDocument());
-    expect(within(biens).getByRole('button', { name: 'Autres biens' })).toHaveAttribute('aria-expanded', 'true');
+    expect(await screen.findByRole('heading', { level: 2, name: '1 à faire' })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Déjà fait ou rien à faire (1)' })).toHaveAttribute('aria-expanded', 'false');
+    expect(screen.queryByLabelText('Estimation de Maison')).toBeNull();
     await expectNoAxeViolations(container);
-    await user.click(within(biens).getByRole('button', { name: 'Enregistrer les biens' }));
-    expect(await within(biens).findByRole('status')).toHaveTextContent('Rien à enregistrer : saisissez une estimation ou cochez une charge ou un loyer.');
   });
 
   it('is not shown without the real estate module', async () => {
@@ -316,13 +325,13 @@ describe('the properties’ routine', () => {
       capabilities: { ...allCapabilities, modules: allCapabilities.modules.filter((m) => m !== 'realestate') },
     });
 
-    await waitFor(() => expect(screen.getByRole('button', { name: 'Enregistrer les placements' })).toBeEnabled());
-    expect(screen.queryByRole('region', { name: 'Biens' })).not.toBeInTheDocument();
+    await waitFor(() => expect(screen.getByRole('button', { name: 'Enregistrer la routine' })).toBeEnabled());
+    expect(screen.queryByRole('region', { name: 'Estimations' })).not.toBeInTheDocument();
     expect(reads).toBe(0);
     await expectNoAxeViolations(container);
   });
 
-  it('with the real estate module alone, the nav reaches the routine, which shows « Biens » and asks for no envelopes', async () => {
+  it('with the real estate module alone, the nav reaches the routine, which shows the properties and asks for no envelopes', async () => {
     let envelopeReads = 0;
     serve(september());
     server.use(http.get('*/api/v1/investments/routine', () => { envelopeReads += 1; return HttpResponse.json(routine([line()])); }));
@@ -331,19 +340,19 @@ describe('the properties’ routine', () => {
     await user.click(await within(screen.getByRole('navigation', { name: 'Navigation principale' })).findByRole('link', { name: 'Routine' }));
     const biens = await section();
     await waitFor(() => expect(within(biens).getByLabelText('Estimation de Maison')).toHaveValue(''));
-    expect(screen.queryByRole('button', { name: 'Enregistrer les placements' })).not.toBeInTheDocument();
+    expect(screen.queryByLabelText('Valeur de PEA')).not.toBeInTheDocument();
     expect(envelopeReads).toBe(0);
     await expectNoAxeViolations(container);
   });
 
-  it('with the investments module alone, shows the envelopes and no « Biens »', async () => {
+  it('with the investments module alone, shows the envelopes and no properties', async () => {
     let estateReads = 0;
     serve(september());
     server.use(http.get('*/api/v1/realestate/routine', () => { estateReads += 1; return HttpResponse.json(september()); }));
     const { container } = await renderApp('/routine', { capabilities: { modules: ['investments'], admin: false } });
 
-    await waitFor(() => expect(screen.getByRole('button', { name: 'Enregistrer les placements' })).toBeEnabled());
-    expect(screen.queryByRole('region', { name: 'Biens' })).not.toBeInTheDocument();
+    await waitFor(() => expect(screen.getByRole('button', { name: 'Enregistrer la routine' })).toBeEnabled());
+    expect(screen.queryByRole('region', { name: 'Estimations' })).not.toBeInTheDocument();
     expect(estateReads).toBe(0);
     await expectNoAxeViolations(container);
   });

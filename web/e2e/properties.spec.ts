@@ -191,14 +191,15 @@ test('alice confirms her property’s tax and rent in the routine and reads the 
   await post('tenancies', { label: 'T2', startsOn: '2021-01-01', rentMonthly: '900' });
   await post('recurring-costs', { category: 'property_tax', amount: '1200', every: { count: 1, unit: 'year' }, startsOn: taxStart });
 
-  // alice's other properties (earlier journeys) are listed too, unticked: only this one's lines are recorded.
+  // alice's other properties (earlier journeys) are listed too, unticked: only this one's lines are recorded. Her due envelopes are skipped.
   await page.goto('/routine');
-  const biens = page.getByRole('region', { name: 'Biens', exact: true });
-  await biens.getByLabel(`Taxe foncière de ${name}`, { exact: true }).check();
-  await biens.getByLabel(`Loyer T2 de ${name}`, { exact: true }).check();
-  await biens.getByRole('button', { name: 'Enregistrer les biens' }).click();
-  await expect(biens.getByRole('status')).toContainText('Biens enregistrés.');
-  await expect(biens.getByRole('table', { name: 'Récapitulatif des biens' }).getByRole('row', { name: new RegExp(name) })).toContainText('900,00');
+  const due = page.getByRole('region', { name: 'À faire' });
+  await due.getByLabel(`Taxe foncière de ${name}`, { exact: true }).check();
+  await due.getByLabel(`Loyer T2 de ${name}`, { exact: true }).check();
+  for (const skip of await due.getByRole('checkbox', { name: /^Passer / }).all()) await skip.check();
+  await page.getByRole('button', { name: 'Enregistrer la routine' }).click();
+  await expect(page.getByText('Routine enregistrée.')).toBeVisible();
+  await expect(page.getByRole('table', { name: 'Récapitulatif des biens' }).getByRole('row', { name: new RegExp(name) })).toContainText('900,00');
 
   await page.goto(`/properties/${id}?tab=rental`);
   const figure = (term: string) => page.getByRole('region', { name: 'Location', exact: true }).locator(`dt:text-is("${term}") + dd`);

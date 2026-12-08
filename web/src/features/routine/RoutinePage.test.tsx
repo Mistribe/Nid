@@ -2,7 +2,6 @@ import { act, screen, waitFor, within } from '@testing-library/react';
 import { http, HttpResponse } from 'msw/http';
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import { expectNoAxeViolations } from '@/test/axe';
-import { expectLabelBefore } from '@/test/filters';
 import { renderApp } from '@/test/renderApp';
 import { server } from '@/test/server';
 import type { RoutineView } from './api';
@@ -46,7 +45,7 @@ describe('the routine', () => {
     server.use(http.get('*/api/v1/core/proposals', () => { served = true; return HttpResponse.json({ items: [] }); }));
     const { queryClient } = await renderApp('/routine');
 
-    await screen.findByRole('region', { name: 'À relever' });
+    await screen.findByRole('region', { name: 'À faire' });
     await waitFor(() => expect(served).toBe(true));
     await waitFor(() => expect(queryClient.isFetching()).toBe(0));
     expect(screen.queryByRole('link', { name: /à valider/ })).toBeNull();
@@ -56,14 +55,14 @@ describe('the routine', () => {
     serve(routine(lines()));
     const { container } = await renderApp('/routine');
 
-    const due = await screen.findByRole('region', { name: 'À relever' });
+    const due = await screen.findByRole('region', { name: 'À faire' });
     expect(screen.getByRole('heading', { level: 1, name: 'Routine de septembre 2025' })).toBeInTheDocument();
     expect(within(due).getByLabelText('Valeur de PEA')).toHaveValue('1000,00');
     expect(within(due).getByText('1 000,00 € au 31 août 2025')).toBeInTheDocument();
     expect(within(due).getByLabelText('Valeur de Livret A')).toHaveValue('');
-    expect(screen.getByRole('button', { name: 'Autres enveloppes' })).toHaveAttribute('aria-expanded', 'false');
+    expect(screen.getByRole('button', { name: /Déjà fait ou rien à faire/ })).toHaveAttribute('aria-expanded', 'false');
     expect(screen.queryByLabelText('Valeur de Manuel')).toBeNull();
-    expect(screen.getByRole('button', { name: 'Enregistrer les placements' })).toBeEnabled();
+    expect(screen.getByRole('button', { name: 'Enregistrer la routine' })).toBeEnabled();
     await expectNoAxeViolations(container);
   });
 
@@ -73,7 +72,7 @@ describe('the routine', () => {
       line({ id: PEA, name: 'LDDS', ceilingRoom: { amount: '0', currency: 'EUR' } }),
     ]));
     await renderApp('/routine');
-    const due = await screen.findByRole('region', { name: 'À relever' });
+    const due = await screen.findByRole('region', { name: 'À faire' });
     expect(within(due).getByText('Plafond : encore 3 600,00 € versables')).toBeInTheDocument();
     expect(within(due).getByText('Au plafond : plus de versement possible')).toBeInTheDocument();
   });
@@ -85,10 +84,10 @@ describe('the routine', () => {
 
     await user.type(await screen.findByLabelText('Versements du mois sur PEA'), '50');
     await user.type(screen.getByLabelText('Valeur de Livret A'), '300,5');
-    await user.click(screen.getByText('Autres enveloppes'));
+    await user.click(screen.getByText(/Déjà fait ou rien à faire/));
     await user.type(screen.getByLabelText('Versements du mois sur Manuel'), '10');
     await user.click(screen.getByLabelText('Passer Manuel'));
-    await user.click(screen.getByRole('button', { name: 'Enregistrer les placements' }));
+    await user.click(screen.getByRole('button', { name: 'Enregistrer la routine' }));
 
     await expect.poll(() => posted.length).toBe(1);
     expect(posted[0]).toEqual({
@@ -112,14 +111,14 @@ describe('the routine', () => {
     );
     const { user } = await renderApp('/routine');
 
-    const due = await screen.findByRole('region', { name: 'À relever' });
+    const due = await screen.findByRole('region', { name: 'À faire' });
     expect(within(due).getByLabelText('Valeur de Livret A')).toHaveValue('');
     expect(within(due).queryByText('PEA')).toBeNull();
-    await user.click(screen.getByRole('button', { name: 'Autres enveloppes' }));
+    await user.click(screen.getByRole('button', { name: /Déjà fait ou rien à faire/ }));
     expect(await screen.findByText('Solde bancaire du 30/09 : 1 100,00 €')).toBeInTheDocument();
     expect(screen.queryByLabelText('Valeur de PEA')).toBeNull();
     await user.type(screen.getByLabelText('Versements du mois sur PEA'), '20');
-    await user.click(screen.getByRole('button', { name: 'Enregistrer les placements' }));
+    await user.click(screen.getByRole('button', { name: 'Enregistrer la routine' }));
 
     await expect.poll(() => posted.length).toBe(1);
     expect(posted[0]).toEqual({ on: '2025-09-30', lines: [{ envelopeId: PEA, value: null, contribution: { amount: '20', currency: 'EUR' } }] });
@@ -129,7 +128,7 @@ describe('the routine', () => {
     serve(routine([...lines(), line({ id: CHECKING, name: 'Compte courant', kind: 'checking', lastValue: null, lastAsOf: null })]));
     await renderApp('/routine');
 
-    const due = await screen.findByRole('region', { name: 'À relever' });
+    const due = await screen.findByRole('region', { name: 'À faire' });
     expect(await within(due).findByLabelText('Valeur de Compte courant')).toBeInTheDocument();
     expect(within(due).queryByLabelText('Versements du mois sur Compte courant')).toBeNull();
     expect(within(due).getByLabelText('Versements du mois sur Livret A')).toBeInTheDocument();
@@ -146,7 +145,7 @@ describe('the routine', () => {
     );
     await renderApp('/routine');
 
-    const due = await screen.findByRole('region', { name: 'À relever' });
+    const due = await screen.findByRole('region', { name: 'À faire' });
     expect(await within(due).findByLabelText('Valeur de PEA')).toBeInTheDocument();
     expect(within(due).queryByText('Solde bancaire du 30/09')).toBeNull();
   });
@@ -184,13 +183,13 @@ describe('the routine', () => {
     const { user } = await renderApp('/routine');
 
     await user.type(await screen.findByLabelText('Versements du mois sur PEA'), 'abc');
-    await user.click(screen.getByRole('button', { name: 'Enregistrer les placements' }));
+    await user.click(screen.getByRole('button', { name: 'Enregistrer la routine' }));
     expect(await screen.findByText('Un montant comme 1200 ou 1200,50')).toBeInTheDocument();
 
     await user.clear(screen.getByLabelText('Versements du mois sur PEA'));
     await user.type(screen.getByLabelText('Valeur de Livret A'), '10');
     await user.type(screen.getByLabelText('Versements du mois sur Livret A'), '5');
-    await user.click(screen.getByRole('button', { name: 'Enregistrer les placements' }));
+    await user.click(screen.getByRole('button', { name: 'Enregistrer la routine' }));
     // lines[1] of what was sent is Livret A (PEA is lines[0]).
     const livret = screen.getByLabelText('Versements du mois sur Livret A');
     expect(await screen.findByText('Montant invalide.')).toBeInTheDocument();
@@ -201,51 +200,48 @@ describe('the routine', () => {
     serve(routine(lines()));
     const { user } = await renderApp('/routine');
 
-    await user.click(await screen.findByRole('button', { name: 'Autres enveloppes' }));
+    await user.click(await screen.findByRole('button', { name: /Déjà fait ou rien à faire/ }));
     await user.type(screen.getByLabelText('Valeur de Manuel'), 'abc');
-    await user.click(screen.getByRole('button', { name: 'Autres enveloppes' }));
+    await user.click(screen.getByRole('button', { name: /Déjà fait ou rien à faire/ }));
     expect(screen.queryByLabelText('Valeur de Manuel')).toBeNull();
-    await user.click(screen.getByRole('button', { name: 'Enregistrer les placements' }));
+    await user.click(screen.getByRole('button', { name: 'Enregistrer la routine' }));
 
     expect(await screen.findByText('Un montant comme 1200 ou 1200,50')).toBeInTheDocument();
     expect(screen.getByLabelText('Valeur de Manuel')).toHaveAttribute('aria-invalid', 'true');
   });
 
-  it('says when everything is up to date and opens the others', async () => {
+  it('says when everything is done, the others folded', async () => {
     const posted: unknown[] = [];
     serve(routine([line({ due: false, lastAsOf: '2025-09-30' })]), posted);
     const { user } = await renderApp('/routine');
-    expect(await screen.findByText('Toutes les enveloppes sont à jour pour septembre 2025.')).toBeInTheDocument();
-    expect(screen.getByRole('button', { name: 'Autres enveloppes' })).toHaveAttribute('aria-expanded', 'true');
+    expect(await screen.findByText('Tout est fait pour septembre 2025.')).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Déjà fait ou rien à faire (1)' })).toHaveAttribute('aria-expanded', 'false');
 
     // Never a disabled save (design-system.md §6): the click with nothing filled says so and sends nothing.
-    const save = screen.getByRole('button', { name: 'Enregistrer les placements' });
+    const save = screen.getByRole('button', { name: 'Enregistrer la routine' });
     expect(save).toBeEnabled();
     expect(save.closest('.sticky')).toBeNull();
     await user.click(save);
-    expect(await screen.findByRole('status')).toHaveTextContent('Rien à enregistrer : saisissez une valeur ou un versement.');
+    expect(await screen.findByRole('status')).toHaveTextContent('Rien à enregistrer : saisissez une valeur ou une estimation, ou cochez une charge ou un loyer.');
     expect(posted).toEqual([]);
+  });
+
+  it('says how many things are left, bank-fed and not-due envelopes not counted', async () => {
+    serve(routine(lines()));
+    await renderApp('/routine');
+    expect(await screen.findByRole('heading', { level: 2, name: '2 à faire' })).toBeInTheDocument();
   });
 
   it('labels each field shortly, the row naming the envelope; the accessible name still carries it', async () => {
     serve(routine(lines()));
     await renderApp('/routine');
 
-    const due = await screen.findByRole('region', { name: 'À relever' });
+    const due = await screen.findByRole('region', { name: 'À faire' });
     expect(within(due).getAllByText('Valeur', { selector: 'label' }).length).toBeGreaterThan(0);
     expect(within(due).getAllByText('Versements du mois', { selector: 'label' }).length).toBeGreaterThan(0);
     expect(within(due).queryByText(/^Valeur de /, { selector: 'label' })).toBeNull();
     expect(within(due).getByRole('textbox', { name: 'Valeur de PEA' })).toBeInTheDocument();
     expect(within(due).getByRole('checkbox', { name: 'Passer PEA' })).toBeInTheDocument();
-  });
-
-  it('puts its date in the filter row, the label before the field', async () => {
-    serve(routine(lines()));
-    await renderApp('/routine');
-    const date = await screen.findByLabelText('Valeurs au');
-    const row = screen.getByRole('group', { name: 'Filtres' });
-    expectLabelBefore(within(row).getByText('Valeurs au'), date);
-    expect(within(row).getByRole('button', { name: 'Choisir une date : Valeurs au' })).toBeInTheDocument();
   });
 
   it('keeps the chosen date in the URL', async () => {
@@ -256,26 +252,22 @@ describe('the routine', () => {
     expect(seen[0]).toContain('on=2025-08-31');
   });
 
-  it('opens the typed past date and refuses a later one', async () => {
-    const seen: string[] = [];
-    server.use(http.get('*/api/v1/investments/routine', ({ request }) => { seen.push(new URL(request.url).search); return HttpResponse.json(routine(lines(), '2025-08-31')); }));
+  it('names the month it closes and steps to the one before or after, never past the current one', async () => {
+    serve(routine(lines()));
     const { user, router } = await renderApp('/routine');
-    const date = await screen.findByLabelText('Valeurs au');
+    const months = await screen.findByRole('group', { name: 'Mois' });
+    expect(screen.getByText('Valeurs au 30 septembre 2025')).toBeInTheDocument();
 
-    await user.clear(date);
-    await user.type(date, '31/12/2025');
-    expect(await screen.findByText(/Une date passée ou d’aujourd’hui/)).toBeInTheDocument();
-    expect(date).toHaveAttribute('aria-invalid', 'true');
-    expect(router.state.location.search).not.toHaveProperty('on');
-
-    await user.clear(date);
-    await user.type(date, '31/08/2025');
+    await user.click(within(months).getByRole('button', { name: 'Mois précédent' }));
     await waitFor(() => expect(router.state.location.search).toMatchObject({ on: '2025-08-31' }));
-    expect(screen.queryByText(/Une date passée ou d’aujourd’hui/)).toBeNull();
+    expect(await screen.findByRole('heading', { level: 1, name: 'Routine d’août 2025' })).toBeInTheDocument();
 
-    await user.clear(date);
-    expect(date).toHaveValue('');
-    expect(screen.queryByText(/Une date passée ou d’aujourd’hui/)).toBeNull();
+    await user.click(within(months).getByRole('button', { name: 'Mois suivant' }));
+    await waitFor(() => expect(router.state.location.search).not.toHaveProperty('on'));
+    // October is the current month: its routine closes today, and nothing comes after it.
+    await user.click(within(months).getByRole('button', { name: 'Mois suivant' }));
+    await waitFor(() => expect(router.state.location.search).toMatchObject({ on: '2025-10-15' }));
+    expect(within(months).getByRole('button', { name: 'Mois suivant' })).toHaveAttribute('aria-disabled', 'true');
   });
 
   it('refetches the list after a save', async () => {
@@ -285,7 +277,7 @@ describe('the routine', () => {
     const { user } = await renderApp('/routine');
     await user.type(await screen.findByLabelText('Versements du mois sur PEA'), '50');
     const before = gets;
-    await user.click(screen.getByRole('button', { name: 'Enregistrer les placements' }));
+    await user.click(screen.getByRole('button', { name: 'Enregistrer la routine' }));
     await expect.poll(() => gets).toBeGreaterThan(before);
   });
 
@@ -308,7 +300,7 @@ describe('the routine', () => {
   it('shows the recap with the gain of the month', async () => {
     serve(routine(lines()));
     const { user, container } = await renderApp('/routine');
-    await user.click(await screen.findByRole('button', { name: 'Enregistrer les placements' }));
+    await user.click(await screen.findByRole('button', { name: 'Enregistrer la routine' }));
 
     const table = await screen.findByRole('table', { name: 'Récapitulatif de la routine' });
     const row = within(table).getAllByRole('row')[1]!;
@@ -326,7 +318,7 @@ describe('the routine', () => {
     server.use(http.post('*/api/v1/investments/routine/undo', async ({ request }) => { undone.push(await request.json()); return HttpResponse.json({ voided: 1 }); }));
     const { user } = await renderApp('/routine');
     await user.type(await screen.findByLabelText('Versements du mois sur PEA'), '50');
-    await user.click(screen.getByRole('button', { name: 'Enregistrer les placements' }));
+    await user.click(screen.getByRole('button', { name: 'Enregistrer la routine' }));
 
     await user.click(await screen.findByRole('button', { name: 'Annuler' }));
 
@@ -342,7 +334,7 @@ describe('the routine', () => {
       http.post('*/api/v1/investments/routine', () => HttpResponse.json(recap([recapLine({ previousAsOf: '2025-06-30' })]))),
     );
     const { user } = await renderApp('/routine');
-    await user.click(await screen.findByRole('button', { name: 'Enregistrer les placements' }));
+    await user.click(await screen.findByRole('button', { name: 'Enregistrer la routine' }));
     expect(await screen.findByText('depuis le 30 juin 2025')).toBeInTheDocument();
   });
 
@@ -357,11 +349,11 @@ describe('the routine', () => {
     );
     const { user } = await renderApp('/routine');
     await user.type(await screen.findByLabelText('Versements du mois sur PEA'), '50');
-    await user.click(screen.getByRole('button', { name: 'Enregistrer les placements' }));
+    await user.click(screen.getByRole('button', { name: 'Enregistrer la routine' }));
     await user.click(await screen.findByRole('button', { name: 'Annuler' }));
     expect(await screen.findByText('Routine annulée.')).toBeInTheDocument();
     // PEA is no longer due after the save: its row is among the folded ones.
-    await user.click(screen.getByRole('button', { name: 'Autres enveloppes' }));
+    await user.click(screen.getByRole('button', { name: /Déjà fait ou rien à faire/ }));
     expect(screen.getByLabelText('Versements du mois sur PEA')).toHaveValue('50');
     expect(screen.getByLabelText('Versements du mois sur Livret A')).toHaveValue('');
   });
@@ -373,7 +365,7 @@ describe('the routine', () => {
     vi.setSystemTime(new Date(2025, 9, 15, 12));
     serve(routine(lines()));
     const { user } = await renderApp('/routine');
-    await user.click(await screen.findByRole('button', { name: 'Enregistrer les placements' }));
+    await user.click(await screen.findByRole('button', { name: 'Enregistrer la routine' }));
     expect(await screen.findByRole('button', { name: 'Annuler' })).toBeInTheDocument();
     act(() => { vi.advanceTimersByTime(10_000); });
     expect(screen.queryByRole('button', { name: 'Annuler' })).not.toBeInTheDocument();
@@ -398,14 +390,15 @@ describe('the routine’s childcare', () => {
     expect(seen).toEqual(['?scope=me&closed=true']);
   });
 
-  it('says when every statement is prepared', async () => {
+  it('counts the statements to prepare among the things to do', async () => {
+    server.use(http.get('*/api/v1/childcare', () => HttpResponse.json(list([summary({ toPrepare: ['2025-09', '2025-07'] })]))));
     await renderApp('/routine');
-    expect(await screen.findByText('Tous les relevés de garde sont prêts.')).toBeInTheDocument();
+    expect(await screen.findByRole('heading', { level: 2, name: '2 à faire' })).toBeInTheDocument();
   });
 
   it('is absent without the childcare module', async () => {
     await renderApp('/routine', { capabilities: { modules: ['core', 'investments', 'realestate'], admin: false } });
-    await screen.findByRole('region', { name: 'Biens' });
+    await screen.findByRole('region', { name: 'À faire' });
     expect(screen.queryByRole('region', { name: 'Garde' })).toBeNull();
   });
 });

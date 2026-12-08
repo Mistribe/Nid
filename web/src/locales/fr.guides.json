@@ -86,14 +86,13 @@
     },
     "routine": {
       "screens": {
-        "1": { "title": "Dix minutes par mois", "body": "La routine rassemble ce qui est à relever ce mois-ci : vos enveloppes, puis vos biens. Elle vous évite de fouiller chaque fiche." },
+        "1": { "title": "Dix minutes par mois", "body": "La routine rassemble ce qui reste à faire pour le mois qui se termine : les valeurs de vos enveloppes, les estimations, charges et loyers de vos biens, les relevés de garde. Le reste est replié sous « Déjà fait ou rien à faire »." },
         "2": { "title": "La dernière valeur est proposée", "body": "Pour chaque enveloppe à relever, la dernière valeur est déjà dans le champ. Si rien n’a bougé, gardez-la et enregistrez : l’enveloppe est alors à jour. Cochez « Passer » pour laisser une enveloppe de côté ; elle reste à relever. Entrée passe au champ suivant." },
-        "3": { "title": "Un enregistrement par section", "body": "« Enregistrer les placements » valide d’un coup les enveloppes, puis « Enregistrer les biens » les biens. « Annuler » reste proposé pendant 10 secondes. Commencez par la première enveloppe de « À relever »." }
+        "3": { "title": "Un seul enregistrement", "body": "« Enregistrer la routine » enregistre d’un coup tout ce que vous avez rempli ou coché. « Annuler » reste proposé pendant 10 secondes. Pour un autre mois, utilisez les boutons sous le titre." }
       },
       "tour": {
-        "due": { "title": "À relever", "body": "Ces enveloppes ont une valeur trop ancienne. Les autres sont rangées plus bas, au cas où vous voudriez aussi les mettre à jour." },
-        "save": { "title": "Enregistrer les placements", "body": "Ce bouton enregistre d’un coup les lignes remplies et non passées. « Annuler » reste proposé pendant 10 secondes." },
-        "estate": { "title": "Biens", "body": "Cette section regroupe les estimations, les charges et les loyers du mois. Elle s’enregistre séparément, avec « Enregistrer les biens »." }
+        "due": { "title": "À faire", "body": "Ce qui attend encore une valeur ce mois-ci, avec le nombre de choses qui restent. Quand il n’y a plus rien, la routine le dit." },
+        "save": { "title": "Enregistrer la routine", "body": "Ce bouton enregistre d’un coup les lignes remplies et non passées, enveloppes et biens. « Annuler » reste proposé pendant 10 secondes." }
       }
     },
     "import": {

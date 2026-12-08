@@ -175,11 +175,10 @@ describe('the on-screen tour', () => {
   it('the routine’s tour', async () => {
     server.use(http.get('*/api/v1/investments/routine', () => HttpResponse.json(routine([line()]))));
     const { user } = await startTour('/routine', '/routine', async () => {
-      await screen.findByRole('button', { name: 'Enregistrer les placements', hidden: true });
-      await screen.findByRole('region', { name: 'Biens', hidden: true });
+      await screen.findByRole('button', { name: 'Enregistrer la routine', hidden: true });
     });
 
-    expect((await walk(user)).map((s) => s.target)).toEqual(['routine.due', 'routine.save', 'routine.estate']);
+    expect((await walk(user)).map((s) => s.target)).toEqual(['routine.due', 'routine.save']);
   });
 
   it('is accessible', async () => {
