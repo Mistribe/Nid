@@ -125,5 +125,6 @@ public class ChargeMatchTests
     [InlineData("cost:0a1b:2026-10-05", "cost:0a1b")]
     [InlineData("rent:2026-10", "rent")]
     [InlineData("purchase:0a1b", "")]
+    [InlineData("payment:2026-10-27", "payment")] // an income's pay, whichever phase pays it
     public void A_charge_family_is_its_key_without_the_date(string key, string expected) => Assert.Equal(expected, ChargeFamily.Of(key));
 }

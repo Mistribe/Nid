@@ -1,6 +1,7 @@
 using Nid.Core.Contracts;
 using Nid.Income.Contracts;
 using Nid.Income.Domain;
+using Nid.Platform.Contracts;
 using NodaTime;
 using UnambitiousFx.Functional;
 
@@ -126,29 +127,70 @@ public sealed class IncomeSourcesUpcoming(IVisibleItems visible, IItemRegistry i
 }
 
 /// <summary>
-/// #714: each payment of the reader's open income sources in the window, on the day Revenus gives as « Prochain versement », as the
-/// calendar's money in (the rents are RealEstate's). Never matched by the bank reconciliation (<see cref="IProjectedCharges"/>), but a
-/// credit line may be linked to one by hand, then by the rule that link makes (<see cref="IRecordedCharges"/>).
+/// #714: each pay day of the reader's open income sources in the window, on the day Revenus gives as « Prochain versement », as the
+/// calendar's money in (the rents are RealEstate's). The phases paid on one day are one charge of their sum (a 13th month paid with the
+/// salary), keyed by its day only (<c>payment:{yyyy-MM-dd}</c>): a raise, a new phase, keeps the family a bank rule follows. Never matched
+/// as a projected charge (<see cref="IProjectedCharges"/>): the reconciliation reads <see cref="IncomeSourcesReceived"/>.
 /// </summary>
-public sealed class IncomeSourcesPayments(IVisibleItems visible, IItemRegistry items, ISourceStore sources, IPhaseStore phases)
-    : IProjectedCharges, IRecordedCharges
+public sealed class IncomeSourcesPayments(IVisibleItems visible, IItemRegistry items, ISourceStore sources, IPhaseStore phases, IFlows flows)
+    : IProjectedCharges
 {
     public static readonly ChargeKind Income = new(ChargeKinds.Income, CalendarModules.Income);
 
-    public async Task<Result<IReadOnlyList<ExpectedCharge>>> ChargesAsync(PersonId reader, VisibilityScope scope, LocalDate from, LocalDate to, CancellationToken ct)
+    public Task<Result<IReadOnlyList<ExpectedCharge>>> ChargesAsync(PersonId reader, VisibilityScope scope, LocalDate from, LocalDate to, CancellationToken ct)
+        => ReadAsync(reader, scope, from, to, false, ct);
+
+    /// <summary>With <paramref name="oneOffs"/>, the sources' one-off incomes (a bonus) join their day's charge, or make one of their own.</summary>
+    internal async Task<Result<IReadOnlyList<ExpectedCharge>>> ReadAsync(
+        PersonId reader, VisibilityScope scope, LocalDate from, LocalDate to, bool oneOffs, CancellationToken ct)
     {
         var found = await sources.FindManyAsync((await visible.ForAsync(reader, scope, ct)).ToList(), ct);
-        var bySource = (await phases.ForSourcesAsync(found.Select(s => s.ItemId).ToList(), ct)).ToLookup(p => p.Source);
-        var accesses = await items.FindManyAsync(found.Select(s => s.ItemId).ToList(), ct); // batched reads spec §3
+        var ids = found.Select(s => s.ItemId).ToList();
+        var bySource = (await phases.ForSourcesAsync(ids, ct)).ToLookup(p => p.Source);
+        var accesses = await items.FindManyAsync(ids, ct); // batched reads spec §3
+        IReadOnlyDictionary<ItemId, IReadOnlyList<Flow>> recorded = new Dictionary<ItemId, IReadOnlyList<Flow>>();
+        if (oneOffs && DateRange.Create(from, to.PlusDays(1)).TryGetValue(out var range))
+        {
+            var listed = await flows.ListManyAsync(ids, range, new HashSet<FlowKind> { FlowKind.Income }, ct);
+            if (!listed.TryGetValue(out recorded!))
+                return Result.Failure<IReadOnlyList<ExpectedCharge>>(listed.TryGetFailure(out var failure) ? failure! : throw new InvalidOperationException());
+        }
         var charges = new List<ExpectedCharge>();
         foreach (var source in found)
         {
             if (!accesses.TryGetValue(source.ItemId, out var item) || item.ArchivedAt is not null)
                 continue;
-            charges.AddRange(bySource[source.ItemId].SelectMany(p => IncomeMath.Occurrences(p, from, to.PlusDays(1))).Select(o => new ExpectedCharge(
-                "income", source.ItemId, item.DisplayName, Income, $"payment:{o.PhaseId}:{o.On:yyyy-MM-dd}", o.On, o.Amount, true, 10, [item.DisplayName])));
+            var currency = SourceCheck.CurrencyOf(item);
+            var paid = bySource[source.ItemId].SelectMany(p => IncomeMath.Occurrences(p, from, to.PlusDays(1))).Select(o => (o.On, o.Amount.Amount))
+                .Concat(recorded.GetValueOrDefault(source.ItemId, []).Where(f => f.Category == IncomeWire.OneOffCategory).Select(f => (On: f.OccurredOn, f.Amount.Amount)));
+            foreach (var day in paid.GroupBy(p => p.On).OrderBy(g => g.Key))
+                if (Money.Create(day.Sum(p => p.Amount), currency).TryGetValue(out var amount))
+                    charges.Add(new ExpectedCharge("income", source.ItemId, item.DisplayName, Income, $"payment:{day.Key:yyyy-MM-dd}", day.Key, amount!, true, 10, [item.DisplayName]));
         }
         return Result.Success<IReadOnlyList<ExpectedCharge>>(charges);
+    }
+}
+
+/// <summary>
+/// What a received bank line may be linked to (<see cref="IRecordedCharges"/>): <see cref="IncomeSourcesPayments"/>'s pay days with the
+/// one-off incomes already recorded (a bonus), which the calendar does not count. A link only names the day: it records nothing. The
+/// bank job reads as the system, the Core's flows only as a person: they are read as <paramref name="reader"/>, read-only.
+/// </summary>
+public sealed class IncomeSourcesReceived(IncomeSourcesPayments payments, IActorAccessor actor) : IRecordedCharges
+{
+    public async Task<Result<IReadOnlyList<ExpectedCharge>>> ChargesAsync(PersonId reader, VisibilityScope scope, LocalDate from, LocalDate to, CancellationToken ct)
+    {
+        var saved = actor.Current;
+        if (saved?.PersonId != reader)
+            actor.Current = Actor.Notifier(reader);
+        try
+        {
+            return await payments.ReadAsync(reader, scope, from, to, true, ct);
+        }
+        finally
+        {
+            actor.Current = saved;
+        }
     }
 }
 
