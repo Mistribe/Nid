@@ -21,6 +21,18 @@ public class ChargeMatchTests
         Assert.True(ChargeMatch.Agrees(line, charge, null));
     }
 
+    [Theory]
+    [InlineData(1800.00, true)]
+    [InlineData(2200.00, true)]
+    [InlineData(1799.99, false)]
+    [InlineData(2200.01, false)]
+    public void An_income_payment_agrees_within_its_spread(decimal amount, bool agrees)
+        => Assert.Equal(agrees, ChargeMatch.Agrees(L(D(3, 28), amount), C(0, D(3, 27), 2000m, credit: true) with { Spread = 0.10m }, null));
+
+    [Fact]
+    public void An_income_paid_a_little_less_is_paid()
+        => Assert.True(ChargeMatch.Paid(C(0, D(3, 27), 2000m, credit: true) with { Spread = 0.10m }, [L(D(3, 28), 1950m)]));
+
     [Fact]
     public void A_charge_outside_tolerance_is_not_near()
         => Assert.Empty(ChargeMatch.Near(L(D(3, 11), -12.99m), [C(0, D(3, 5), 12.99m)]));

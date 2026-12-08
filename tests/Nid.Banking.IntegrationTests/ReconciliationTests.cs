@@ -520,6 +520,47 @@ public class ReconciliationTests(PostgresFixture fixture) : IClassFixture<Postgr
         Assert.False((await LineAsync(app, line)).RuleDeclined);
     }
 
+    /// <summary>A's private income source paying 2000.00 on the 27th of each month.</summary>
+    private static async Task<ItemId> SalaryAsync(NidApp app, string name = "Salaire Alice")
+    {
+        var created = await app.RawAsync(app.AdultA, HttpMethod.Post, "/api/v1/income/sources", new
+        {
+            displayName = name, kind = "salary", currency = "EUR", visibility = "private",
+            owners = new[] { new { personId = app.AdultA.Value, shareBp = 10_000 } },
+            phases = new[] { new { label = "CDI", startsOn = "2026-01-27", endsOn = (string?)null, netAmount = new { amount = "2000", currency = "EUR" }, every = new { count = 1, unit = "month" } } },
+        });
+        created.EnsureSuccessStatusCode();
+        return new ItemId((await JsonOf(created)).GetProperty("id").GetGuid());
+    }
+
+    [Fact]
+    public async Task A_pay_near_its_income_payment_is_proposed()
+    {
+        await using var app = await StartAsync(fixture);
+        var courant = await CourantAsync(app);
+        var salary = await SalaryAsync(app);
+        var line = await AddAsync(app, courant, "a", D(10, 28), 2085.40m, "VIR SEPA ACME SALAIRE 102026");
+
+        Assert.Equal(1, (await PassAsync(app)).Proposed);
+        var payload = Assert.Single(await PendingAsync(app, app.AdultA)).GetProperty("payload");
+        Assert.Equal((line, "income", salary.Value), (payload.GetProperty("transactionId").GetGuid(), payload.GetProperty("module").GetString(), payload.GetProperty("itemId").GetGuid()));
+        Assert.StartsWith("payment:", payload.GetProperty("key").GetString(), StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public async Task A_credit_far_from_the_pay_or_between_two_pays_is_not_proposed()
+    {
+        await using var app = await StartAsync(fixture);
+        var courant = await CourantAsync(app);
+        await SalaryAsync(app);
+        await AddAsync(app, courant, "a", D(10, 28), 2500.00m, "VIR SEPA ACME PRIME 102026");
+        Assert.Equal(0, (await PassAsync(app)).Proposed);
+
+        await SalaryAsync(app, "Second emploi");
+        await AddAsync(app, courant, "b", D(9, 28), 2000.00m, "VIR SEPA ACME SALAIRE 092026");
+        Assert.Equal(0, (await PassAsync(app)).Proposed);
+    }
+
     [Fact]
     public async Task A_single_candidate_is_proposed_once()
     {
