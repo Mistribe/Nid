@@ -118,9 +118,11 @@ function Month({ id, month, view }: { id: string; month: string; view: Statement
   const confirmable = (d: StatementDay) => editable && view.today != null && d.date <= view.today && (d.planned || d.present) && !d.confirmed;
   const confirmWhere = (pick: (d: StatementDay, i: number) => boolean) => send(days.map((d, i) => (pick(view.days[i]!, i) ? { ...d, confirmed: true } : d)));
   const showWeekend = (value: boolean) => { setWeekend(value); if (value) localStorage.removeItem(WEEKEND_KEY); else localStorage.setItem(WEEKEND_KEY, 'hidden'); };
-  const shown = view.days.map((d, i) => ({ d, i })).filter(({ d }) => weekend || d.planned || d.present || (weekday(d.date) !== 0 && weekday(d.date) !== 6));
   const unconfirmed = view.careDays - view.confirmedDays;
   const problemsOf = (i: number) => view.problems.filter((p) => p.field.startsWith(`days[${i}]`));
+  // A hidden weekend never hides a day that is planned, worked, changed or carries a problem.
+  const shown = view.days.map((d, i) => ({ d, i }))
+    .filter(({ d, i }) => weekend || d.planned || d.present || d.changed || problemsOf(i).length > 0 || (weekday(d.date) !== 0 && weekday(d.date) !== 6));
 
   const entry: DeclarationEntry | null = editable ? {
     values: { ...entered, mileage }, pending: save.isPending, onSave: () => send(days),
@@ -222,7 +224,7 @@ function Month({ id, month, view }: { id: string; month: string; view: Statement
               return at > 0 && mondayOf(shown[at - 1]!.d.date) === monday ? row : (
                 <Fragment key={d.date}>
                   <TableRow className="bg-muted/40 hover:bg-muted/40">
-                    <TableCell colSpan={5} className="text-sm font-medium text-muted-foreground">{t('childcare_statement.week', { date: weekTitle(monday) })}</TableCell>
+                    <TableHead scope="colgroup" colSpan={5} className="text-sm font-medium text-muted-foreground">{t('childcare_statement.week', { date: weekTitle(monday) })}</TableHead>
                   </TableRow>
                   {row}
                 </Fragment>

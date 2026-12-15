@@ -178,6 +178,23 @@ describe('StatementPage', () => {
     localStorage.removeItem('nid.childcare.weekend');
   });
 
+  it('hiding the weekend keeps a weekend day with a problem', async () => {
+    localStorage.setItem('nid.childcare.weekend', 'hidden');
+    const days = september();
+    days[6] = { ...days[6]!, absence: 'family' };
+    serve(statement({ days, problems: [{ field: 'days[6].absence', code: 'childcare.absence_not_allowed' }] }));
+    await renderApp(url);
+    expect(await screen.findByRole('button', { name: 'Modifier le dimanche 7 septembre' })).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Modifier le samedi 13 septembre' })).toBeNull();
+    localStorage.removeItem('nid.childcare.weekend');
+  });
+
+  it('each week heading is a header of its rows', async () => {
+    serve(statement());
+    await renderApp(url);
+    expect(await screen.findByRole('columnheader', { name: 'Semaine du 8 septembre' })).toBeInTheDocument();
+  });
+
   it('validating says how many days are not confirmed', async () => {
     serve(statement({ cmg: '0.00', confirmedDays: 2 }));
     const { user } = await renderApp(url);

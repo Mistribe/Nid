@@ -9,7 +9,7 @@ using UnambitiousFx.Synapse.Abstractions;
 namespace Nid.Childcare.Application;
 
 /// <summary>A day as entered: times and meal count only on a present day, a reason only on an absent planned one.</summary>
-public sealed record DayInput(LocalDate Date, bool Present, LocalTime? Arrival, LocalTime? Departure, bool Lunch, AbsenceReason? Absence, bool Snack = false, bool Confirmed = false);
+public sealed record DayInput(LocalDate Date, bool Present, LocalTime? Arrival, LocalTime? Departure, bool Lunch, AbsenceReason? Absence, bool Snack = false, bool? Confirmed = null);
 
 /// <summary>Decision 29: a month entered as its care days and total hours; <c>Absence</c>: the reason of the planned days left over.</summary>
 public sealed record MonthSummaryInput(int CareDays, decimal Hours, AbsenceReason? Absence);
@@ -56,8 +56,13 @@ public sealed class SaveStatementHandler(StatementAssembly assembly, IChildcareS
             return Result.Failure<ChildcareStatementView>(failure!);
         loaded.TryGetValue(out var context);
 
+        var saved = context!.StoredMonth is { Validated: false } && await store.FindStatementAsync(command.ItemId, command.Month, ct) is { } draft
+            ? draft.Days.ToDictionary(d => d.Date)
+            : [];
+        // A client that does not send the flag (an older proposal, an agent) keeps what was confirmed.
         var entered = command.Days
-            .Select(d => new StatementDay(d.Date, false, d.Present, d.Present ? d.Arrival : null, d.Present ? d.Departure : null, d.Present && d.Lunch, d.Absence, d.Present && d.Snack, d.Confirmed))
+            .Select(d => new StatementDay(d.Date, false, d.Present, d.Present ? d.Arrival : null, d.Present ? d.Departure : null, d.Present && d.Lunch, d.Absence, d.Present && d.Snack,
+                d.Confirmed ?? (saved.TryGetValue(d.Date, out var s) && s.Confirmed)))
             .ToList();
         if (command.Summary is { } summary)
         {
@@ -69,9 +74,6 @@ public sealed class SaveStatementHandler(StatementAssembly assembly, IChildcareS
         var days = assembly.Replanned(context!, context!.Chosen, entered);
         // Decision 14: a correction the plan changed under, sent back untouched, gives way to the template's day.
         var prepared = assembly.Prepared(context).ToDictionary(d => d.Date);
-        var saved = context.StoredMonth is { Validated: false } && await store.FindStatementAsync(command.ItemId, command.Month, ct) is { } draft
-            ? draft.Days.ToDictionary(d => d.Date)
-            : [];
         days = days.Select(d => saved.TryGetValue(d.Date, out var s) && s.Planned != d.Planned && Same(s, d) && prepared.TryGetValue(d.Date, out var p) ? p with { Confirmed = d.Confirmed } : d).ToList();
         var errors = Domain.StatementCheck.Days(command.Month, days, context.Today).Select(p => new FieldError(p.Field, p.Code, StatementAssembly.Message(p.Code))).ToList();
         if (command.Mileage < 0) errors.Add(new("mileage", FieldErrors.ShapeCode, "Zero or more."));

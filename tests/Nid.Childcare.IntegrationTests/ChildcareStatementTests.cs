@@ -449,4 +449,19 @@ public class ChildcareStatementTests(PostgresFixture fixture) : IClassFixture<Po
         Assert.Equal(HttpStatusCode.OK, response.StatusCode);
         Assert.Equal(0, (await JsonAsync(response)).GetProperty("confirmedDays").GetInt32());
     }
+
+    /// <summary>A client that does not know the flag (an older proposal, an agent) keeps what was confirmed.</summary>
+    [Fact]
+    public async Task A_save_without_confirmed_keeps_the_stored_confirmations()
+    {
+        await using var app = await NidApp.StartAsync(fixture);
+        var url = $"{await CreateAsync(app)}/statements/2025-10";
+        await SaveAsync(app, url, new() { ["2025-10-02"] = Confirm });
+        var read = await GetAsync(app, url);
+        var days = read.GetProperty("days").EnumerateArray().Select(Day).ToList();
+        days.ForEach(d => d.Remove("confirmed"));
+        Assert.Equal(HttpStatusCode.OK, (await app.RawAsync(app.AdultA, HttpMethod.Put, url,
+            new { days, mileage = "0", version = read.GetProperty("version").GetUInt32() })).StatusCode);
+        Assert.True((await GetAsync(app, url)).GetProperty("days")[1].GetProperty("confirmed").GetBoolean());
+    }
 }
