@@ -9,7 +9,8 @@ namespace Nid.Childcare.Domain;
 /// </summary>
 public static class StatementCheck
 {
-    public static IReadOnlyList<(string Field, string Code)> Days(YearMonth month, IReadOnlyList<StatementDay> days)
+    /// <summary><paramref name="today"/>: given, a day after it cannot be confirmed.</summary>
+    public static IReadOnlyList<(string Field, string Code)> Days(YearMonth month, IReadOnlyList<StatementDay> days, LocalDate? today = null)
     {
         var problems = new List<(string, string)>();
         var count = month.Calendar.GetDaysInMonth(month.Year, month.Month);
@@ -25,6 +26,8 @@ public static class StatementCheck
                 problems.Add(($"days[{i}].absence", ContractCheck.Codes.AbsenceRequired));
             if (day.Absence is not null && !day.Planned)
                 problems.Add(($"days[{i}].absence", ContractCheck.Codes.AbsenceNotAllowed));
+            if (day.Confirmed && day.Date > today)
+                problems.Add(($"days[{i}].confirmed", ContractCheck.Codes.DayNotYet));
         }
         return problems;
     }
