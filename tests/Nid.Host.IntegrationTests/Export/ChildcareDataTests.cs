@@ -178,6 +178,30 @@ public class ChildcareDataTests(PostgresFixture fixture) : IClassFixture<Postgre
         Assert.Contains(("childcare.figures_differ", "childcare_statements[0].figures"), Errors(session));
     }
 
+    /// <summary>A hand-edited file cannot confirm a day still to come: the day is imported unconfirmed, with a warning.</summary>
+    [Fact]
+    public async Task A_confirmed_day_still_to_come_is_imported_unconfirmed()
+    {
+        await using var source = await NidApp.StartAsync(fixture);
+        await RoundTripTests.PrepareAsync(source, "Personne A");
+        await SourceAsync(source);
+        var at = -1;
+        var file = FileOf(await ExportAsync(source), statements =>
+        {
+            at = statements.Select((s, i) => (s, i)).Single(e => e.s!["month"]!.GetValue<string>() == "2025-10").i;
+            statements[at]!["days"]!.AsArray().Single(d => d!["date"]!.GetValue<string>() == "2025-10-20")!["confirmed"] = true;
+            return statements;
+        });
+
+        await using var target = await NidApp.StartAsync(fixture);
+        await RoundTripTests.PrepareAsync(target, "Personne B");
+        var session = await RunAsync(target, file);
+        Assert.Empty(Errors(session));
+        Assert.Contains(session.Report!.Issues, i => i.Severity == "warning" && i.Code == "childcare.day_not_yet" && i.Path == $"childcare_statements[{at}].days");
+        await RoundTripTests.CommitAsync(target, target.AdultA, file);
+        Assert.False((await StatementsOfImportedAsync(target))[1].GetProperty("days")[19].GetProperty("confirmed").GetBoolean());
+    }
+
     [Fact]
     public async Task Statements_out_of_order_apply_and_a_reimport_is_unchanged()
     {

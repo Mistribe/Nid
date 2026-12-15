@@ -195,6 +195,32 @@ describe('StatementPage', () => {
     expect(await screen.findByRole('columnheader', { name: 'Semaine du 8 septembre' })).toBeInTheDocument();
   });
 
+  it('the confirmed count stays while the figures are withheld', async () => {
+    serve(statement({ figures: null, confirmedDays: 2 }));
+    await renderApp(url);
+    expect(await screen.findByText('2 sur 18')).toBeInTheDocument();
+  });
+
+  it('confirming a day does not fail on a cost field being typed', async () => {
+    const writes: Write[] = [];
+    serve(statement(), writes);
+    const { user } = await renderApp(url);
+    await user.type(await screen.findByLabelText('Indemnités kilométriques (€)'), 'abc');
+    await user.click(screen.getByRole('button', { name: 'Confirmer le mardi 2 septembre' }));
+    await waitFor(() => expect(writes).toHaveLength(1));
+    const body = writes[0]!.body as { mileage: string; days: { confirmed: boolean }[] };
+    expect(body.mileage).toBe('0.00');
+    expect(body.days[1]!.confirmed).toBe(true);
+  });
+
+  it('a month starting mid-week titles its first week from its first day', async () => {
+    const days = Array.from({ length: 31 }, (_, i) => ({ ...september()[6]!, date: `2025-10-${String(i + 1).padStart(2, '0')}` }));
+    serve(statement({ month: '2025-10', days }));
+    await renderApp(`/childcare/${ARRANGEMENT_ID}/statements/2025-10`);
+    const headings = (await screen.findAllByText(/^Semaine du /)).map((h) => h.textContent);
+    expect(headings.slice(0, 2)).toEqual(['Semaine du 1 octobre', 'Semaine du 6 octobre']);
+  });
+
   it('validating says how many days are not confirmed', async () => {
     serve(statement({ cmg: '0.00', confirmedDays: 2 }));
     const { user } = await renderApp(url);

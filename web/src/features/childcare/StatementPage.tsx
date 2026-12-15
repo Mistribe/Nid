@@ -96,14 +96,21 @@ function Month({ id, month, view }: { id: string; month: string; view: Statement
   const editable = view.canWrite && view.state !== 'validated';
   const failed = (e: unknown) => setError(statementError(t, e));
 
-  const send = (days: StatementDayBody[], then?: () => void, summary?: MonthSummary) => {
+  /** `lenient`: a confirm click, which saves the stored costs when one typed is not an amount rather than fail on it. */
+  const send = (days: StatementDayBody[], then?: () => void, summary?: MonthSummary, lenient = false) => {
     const m = amountBody(mileage);
     const c = optional(cmg, amountBody);
     const k = optional(contributions, amountBody);
     const x = optional(exemption, amountBody);
     const wellFormed = COUNTS.every((k) => entered[k].trim() === '' || countBody(entered[k]) !== null)
       && AMOUNTS.every((k) => entered[k].trim() === '' || amountBody(entered[k]) !== null);
-    if (m === null || (cmg.trim() !== '' && c === null) || (contributions.trim() !== '' && k === null) || (exemption.trim() !== '' && x === null) || !wellFormed) { setError(t('childcare_statement.error.amount_format')); return; }
+    if (m === null || (cmg.trim() !== '' && c === null) || (contributions.trim() !== '' && k === null) || (exemption.trim() !== '' && x === null) || !wellFormed) {
+      if (!lenient) { setError(t('childcare_statement.error.amount_format')); return; }
+      setError('');
+      save.mutate({ ...path, body: { days, mileage: view.mileage, cmg: view.cmg, contributions: view.contributions ?? null, exemption: view.exemption ?? null,
+        version: view.version, declared: view.declared ?? null } }, { onSuccess: () => { toast.success(t('childcare_statement.saved')); then?.(); }, onError: failed });
+      return;
+    }
     const declared = {
       normalHours: optional(entered.normalHours, countBody), activityDays: optional(entered.activityDays, countBody), paidLeaveDays: optional(entered.paidLeaveDays, countBody),
       complementaryHours: optional(entered.complementaryHours, amountBody), overtimeHours: optional(entered.overtimeHours, amountBody),
@@ -116,7 +123,10 @@ function Month({ id, month, view }: { id: string; month: string; view: Statement
   const days = view.days.map(dayBody);
   // A day gone by, planned or worked, not yet confirmed; the server's today, not the browser's.
   const confirmable = (d: StatementDay) => editable && view.today != null && d.date <= view.today && (d.planned || d.present) && !d.confirmed;
-  const confirmWhere = (pick: (d: StatementDay, i: number) => boolean) => send(days.map((d, i) => (pick(view.days[i]!, i) ? { ...d, confirmed: true } : d)));
+  const confirmWhere = (pick: (d: StatementDay, i: number) => boolean) => send(days.map((d, i) => (pick(view.days[i]!, i) ? { ...d, confirmed: true } : d)), undefined, undefined, true);
+  const confirmedItem = view.careDays > 0
+    ? [{ label: t('childcare_statement.confirmed_days'), value: t('childcare_statement.confirmed_count', { confirmed: view.confirmedDays, care: view.careDays }) }]
+    : [];
   const showWeekend = (value: boolean) => { setWeekend(value); if (value) localStorage.removeItem(WEEKEND_KEY); else localStorage.setItem(WEEKEND_KEY, 'hidden'); };
   const unconfirmed = view.careDays - view.confirmedDays;
   const problemsOf = (i: number) => view.problems.filter((p) => p.field.startsWith(`days[${i}]`));
@@ -168,8 +178,7 @@ function Month({ id, month, view }: { id: string; month: string; view: Statement
               { label: t('childcare_statement.cost'), value: <Money value={view.figures.cost} tabular />,
                 hint: view.figures.costBeforeCmg ? t('childcare_statement.before_cmg') : null },
               { label: t('childcare_statement.cmg'), tip: t('childcare_detail.cmg_tip'), value: view.cmg == null ? '—' : formatCurrency(view.cmg, 'EUR') },
-              ...(view.careDays > 0 ? [{ label: t('childcare_statement.confirmed_days'),
-                value: t('childcare_statement.confirmed_count', { confirmed: view.confirmedDays, care: view.careDays }) }] : []),
+              ...confirmedItem,
               ...(view.contributions == null ? [] : [{ label: t('childcare_statement.contributions'), value: formatCurrency(view.contributions, 'EUR') }]),
               // The contract's last month: the incomplete year's balance is part of the net pay.
               ...(view.figures.regularisation ? [{ label: t('childcare_statement.regularisation'), tip: t('childcare_statement.regularisation_tip'),
@@ -179,7 +188,12 @@ function Month({ id, month, view }: { id: string; month: string; view: Statement
                 tip: t('childcare_statement.exemption_tip'), value: <Money value={view.figures.exemption} tabular />,
                 hint: view.exemption == null ? t('childcare_statement.estimated') : null }]),
             ]} />
-          ) : <p className="text-sm text-muted-foreground">{t('childcare_statement.declaration_withheld')}</p>}
+          ) : (
+            <>
+              {confirmedItem.length > 0 ? <StatLine items={confirmedItem} /> : null}
+              <p className="text-sm text-muted-foreground">{t('childcare_statement.declaration_withheld')}</p>
+            </>
+          )}
         </section>
       </PageHeader>
       {error && editing === null && !summarising ? <p role="alert" className="text-sm text-destructive">{error}</p> : null}
@@ -224,7 +238,7 @@ function Month({ id, month, view }: { id: string; month: string; view: Statement
               return at > 0 && mondayOf(shown[at - 1]!.d.date) === monday ? row : (
                 <Fragment key={d.date}>
                   <TableRow className="bg-muted/40 hover:bg-muted/40">
-                    <TableHead scope="colgroup" colSpan={5} className="text-sm font-medium text-muted-foreground">{t('childcare_statement.week', { date: weekTitle(monday) })}</TableHead>
+                    <TableHead scope="colgroup" colSpan={5} className="text-sm font-medium text-muted-foreground">{t('childcare_statement.week', { date: weekTitle(monday < `${month}-01` ? d.date : monday) })}</TableHead>
                   </TableRow>
                   {row}
                 </Fragment>
