@@ -284,7 +284,7 @@ public static class ChildcareEndpoints
     public sealed record NannyMonthBody(string? Paid, string? Cmg, string? Hours);
 
     /// <summary>A day as entered; times <c>HH:mm</c> on a present day, <c>absence</c> snake_case (<c>child_sick</c>) on an absent planned one.</summary>
-    public sealed record StatementDayBody(string? Date, bool? Present, string? Arrival, string? Departure, bool? Lunch, string? Absence, bool? Snack = null);
+    public sealed record StatementDayBody(string? Date, bool? Present, string? Arrival, string? Departure, bool? Lunch, string? Absence, bool? Snack = null, bool? Confirmed = null);
 
     /// <summary>Decision 29: the month's care days, its total hours as a decimal string, and the reason of the planned days left over.</summary>
     public sealed record StatementSummaryBody(int? CareDays, string? Hours, string? Absence);
@@ -312,7 +312,7 @@ public static class ChildcareEndpoints
                 AbsenceReason? absence = null;
                 if (day?.Absence is { } name && (absence = AbsenceCodes.TryParse(name)) is null)
                     reader.Add($"days[{i}].absence", "request.invalid", "An absence is family, parent_rtt, child_sick, carer_absent, carer_sick, carer_training, family_agreed, holiday or paid_leave.");
-                if (date is { } d) days.Add(new DayInput(d, present, arrival, departure, day?.Lunch ?? false, absence, day?.Snack ?? false));
+                if (date is { } d) days.Add(new DayInput(d, present, arrival, departure, day?.Lunch ?? false, absence, day?.Snack ?? false, day?.Confirmed ?? false));
             }
             var mileage = reader.Decimal(Mileage, "mileage") ?? 0m;
             var cmg = reader.Decimal(Cmg, "cmg");

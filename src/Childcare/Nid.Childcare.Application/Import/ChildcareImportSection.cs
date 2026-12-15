@@ -443,7 +443,7 @@ public sealed class ChildcareImportSection(
             Days = s.Days.Select(x => new DayRecord
             {
                 Date = LocalDatePattern.Iso.Format(x.Date), Planned = x.Planned, Present = x.Present, Arrival = x.Arrival is { } ar ? Time.Format(ar) : null,
-                Departure = x.Departure is { } de ? Time.Format(de) : null, Lunch = x.Lunch, Snack = x.Snack, Absence = x.Absence is { } ab ? AbsenceCodes.Of(ab) : null,
+                Departure = x.Departure is { } de ? Time.Format(de) : null, Lunch = x.Lunch, Snack = x.Snack, Absence = x.Absence is { } ab ? AbsenceCodes.Of(ab) : null, Confirmed = x.Confirmed,
             }).ToList(),
             Figures = FiguresOf(f),
         };
@@ -644,7 +644,7 @@ public sealed class ChildcareImportSection(
                 ok = false;
             }
             if (date is { } on)
-                list.Add(new StatementDay(on, d.Planned, d.Present, arrival, departure, d.Lunch ?? d.Meal ?? false, absence, d.Snack));
+                list.Add(new StatementDay(on, d.Planned, d.Present, arrival, departure, d.Lunch ?? d.Meal ?? false, absence, d.Snack, d.Confirmed));
         }
         days = list;
         return ok;

@@ -9,7 +9,7 @@ using UnambitiousFx.Synapse.Abstractions;
 namespace Nid.Childcare.Application;
 
 /// <summary>A day as entered: times and meal count only on a present day, a reason only on an absent planned one.</summary>
-public sealed record DayInput(LocalDate Date, bool Present, LocalTime? Arrival, LocalTime? Departure, bool Lunch, AbsenceReason? Absence, bool Snack = false);
+public sealed record DayInput(LocalDate Date, bool Present, LocalTime? Arrival, LocalTime? Departure, bool Lunch, AbsenceReason? Absence, bool Snack = false, bool Confirmed = false);
 
 /// <summary>Decision 29: a month entered as its care days and total hours; <c>Absence</c>: the reason of the planned days left over.</summary>
 public sealed record MonthSummaryInput(int CareDays, decimal Hours, AbsenceReason? Absence);
@@ -57,7 +57,7 @@ public sealed class SaveStatementHandler(StatementAssembly assembly, IChildcareS
         loaded.TryGetValue(out var context);
 
         var entered = command.Days
-            .Select(d => new StatementDay(d.Date, false, d.Present, d.Present ? d.Arrival : null, d.Present ? d.Departure : null, d.Present && d.Lunch, d.Absence, d.Present && d.Snack))
+            .Select(d => new StatementDay(d.Date, false, d.Present, d.Present ? d.Arrival : null, d.Present ? d.Departure : null, d.Present && d.Lunch, d.Absence, d.Present && d.Snack, d.Confirmed))
             .ToList();
         if (command.Summary is { } summary)
         {
@@ -72,8 +72,8 @@ public sealed class SaveStatementHandler(StatementAssembly assembly, IChildcareS
         var saved = context.StoredMonth is { Validated: false } && await store.FindStatementAsync(command.ItemId, command.Month, ct) is { } draft
             ? draft.Days.ToDictionary(d => d.Date)
             : [];
-        days = days.Select(d => saved.TryGetValue(d.Date, out var s) && s.Planned != d.Planned && Same(s, d) && prepared.TryGetValue(d.Date, out var p) ? p : d).ToList();
-        var errors = Domain.StatementCheck.Days(command.Month, days).Select(p => new FieldError(p.Field, p.Code, StatementAssembly.Message(p.Code))).ToList();
+        days = days.Select(d => saved.TryGetValue(d.Date, out var s) && s.Planned != d.Planned && Same(s, d) && prepared.TryGetValue(d.Date, out var p) ? p with { Confirmed = d.Confirmed } : d).ToList();
+        var errors = Domain.StatementCheck.Days(command.Month, days, context.Today).Select(p => new FieldError(p.Field, p.Code, StatementAssembly.Message(p.Code))).ToList();
         if (command.Mileage < 0) errors.Add(new("mileage", FieldErrors.ShapeCode, "Zero or more."));
         if (command.Cmg < 0) errors.Add(new("cmg", FieldErrors.ShapeCode, "Zero or more."));
         if (command.Contributions < 0) errors.Add(new("contributions", FieldErrors.ShapeCode, "Zero or more."));

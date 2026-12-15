@@ -208,6 +208,10 @@ public sealed record DayRecord
 
     public bool Snack { get; set; }
     public string? Absence { get; set; }
+
+    /// <summary>Written only when true, so a file from before it reads the same.</summary>
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)]
+    public bool Confirmed { get; set; }
 }
 
 /// <summary>The frozen figures of the month (spec §3), re-checked on import (decision 25).</summary>

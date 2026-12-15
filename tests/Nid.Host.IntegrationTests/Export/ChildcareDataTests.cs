@@ -42,12 +42,12 @@ public class ChildcareDataTests(PostgresFixture fixture) : IClassFixture<Postgre
     {
         var read = await JsonAsync(await app.RawAsync(app.AdultA, HttpMethod.Get, url));
         var days = read.GetProperty("days").EnumerateArray().Select(d => d.GetProperty("date").GetString() == sick
-            ? new { date = sick, present = false, arrival = (string?)null, departure = (string?)null, lunch = false, absence = (string?)"child_sick" }
+            ? new { date = sick, present = false, arrival = (string?)null, departure = (string?)null, lunch = false, absence = (string?)"child_sick", confirmed = true }
             : new
             {
                 date = d.GetProperty("date").GetString(), present = d.GetProperty("present").GetBoolean(), arrival = d.GetProperty("arrival").GetString(),
                 departure = d.GetProperty("date").GetString() == lateOn ? "17:35" : d.GetProperty("departure").GetString(),
-                lunch = d.GetProperty("lunch").GetBoolean(), absence = d.GetProperty("absence").GetString(),
+                lunch = d.GetProperty("lunch").GetBoolean(), absence = d.GetProperty("absence").GetString(), confirmed = d.GetProperty("confirmed").GetBoolean(),
             }).ToList();
         Assert.Equal(HttpStatusCode.OK, (await app.RawAsync(app.AdultA, HttpMethod.Put, url,
             new { days, mileage = "0", cmg = "100", version = read.GetProperty("version").GetUInt32() })).StatusCode);
@@ -128,6 +128,8 @@ public class ChildcareDataTests(PostgresFixture fixture) : IClassFixture<Postgre
         var export = await ExportAsync(source);
         Assert.Single(export["childcare_arrangements"]);
         Assert.Equal(2, export["childcare_statements"].Count);
+        Assert.Contains(export["childcare_statements"].SelectMany(s => s.GetProperty("days").EnumerateArray()),
+            d => d.TryGetProperty("confirmed", out var c) && c.GetBoolean()); // the sick day of September, confirmed
 
         await using var target = await NidApp.StartAsync(fixture);
         await RoundTripTests.PrepareAsync(target, "Personne B");
