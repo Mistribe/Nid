@@ -1,7 +1,7 @@
 import { useQueryClient } from '@tanstack/react-query';
-import { ChevronLeftIcon, ChevronRightIcon } from 'lucide-react';
+import { CheckIcon, ChevronLeftIcon, ChevronRightIcon } from 'lucide-react';
 import { Link, useParams } from '@tanstack/react-router';
-import { useState, type ReactNode } from 'react';
+import { Fragment, useState, type ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
 import { elision } from '@/lib/elision';
 import { toast } from 'sonner';
@@ -18,6 +18,7 @@ import { ErrorPage } from '@/components/ErrorPage';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
+import { Switch } from '@/components/ui/switch';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
 import {
   ARRANGEMENT, dayBody, type ChildcareDetail, useDiscardStatement, useReopenStatement, useSaveStatement, useStatement, useStatements, useValidateStatement, type Statement, type StatementDay,
@@ -40,6 +41,17 @@ const amountBody = (text: string): string | null => {
 const COUNTS = ['normalHours', 'activityDays', 'paidLeaveDays'] as const;
 const AMOUNTS = ['complementaryHours', 'overtimeHours', 'netPay', 'upkeep', 'meals'] as const;
 type Entered = Record<(typeof COUNTS)[number] | (typeof AMOUNTS)[number], string>;
+
+const WEEKEND_KEY = 'nid.childcare.weekend';
+const weekday = (date: string) => new Date(`${date}T00:00:00Z`).getUTCDay();
+/** The Monday of the day's week, ISO. */
+const mondayOf = (date: string) => {
+  const d = new Date(`${date}T00:00:00Z`);
+  d.setUTCDate(d.getUTCDate() - ((d.getUTCDay() + 6) % 7));
+  return d.toISOString().slice(0, 10);
+};
+const weekTitle = (monday: string) =>
+  new Intl.DateTimeFormat('fr-FR', { day: 'numeric', month: 'long', timeZone: 'UTC' }).format(new Date(`${monday}T00:00:00Z`));
 
 const countBody = (text: string): number | null => (/^\d+$/.test(text.trim()) ? Number(text.trim()) : null);
 const optional = <T,>(text: string, parse: (text: string) => T | null) => (text.trim() === '' ? null : parse(text));
@@ -78,6 +90,7 @@ function Month({ id, month, view }: { id: string; month: string; view: Statement
     };
   });
   const [summarising, setSummarising] = useState(false);
+  const [weekend, setWeekend] = useState(() => localStorage.getItem(WEEKEND_KEY) !== 'hidden');
   const [error, setError] = useState('');
   const path = { params: { path: { id, month } } };
   const editable = view.canWrite && view.state !== 'validated';
@@ -101,6 +114,12 @@ function Month({ id, month, view }: { id: string; month: string; view: Statement
       { onSuccess: () => { toast.success(t('childcare_statement.saved')); then?.(); }, onError: failed });
   };
   const days = view.days.map(dayBody);
+  // A day gone by, planned or worked, not yet confirmed; the server's today, not the browser's.
+  const confirmable = (d: StatementDay) => editable && view.today != null && d.date <= view.today && (d.planned || d.present) && !d.confirmed;
+  const confirmWhere = (pick: (d: StatementDay, i: number) => boolean) => send(days.map((d, i) => (pick(view.days[i]!, i) ? { ...d, confirmed: true } : d)));
+  const showWeekend = (value: boolean) => { setWeekend(value); if (value) localStorage.removeItem(WEEKEND_KEY); else localStorage.setItem(WEEKEND_KEY, 'hidden'); };
+  const shown = view.days.map((d, i) => ({ d, i })).filter(({ d }) => weekend || d.planned || d.present || (weekday(d.date) !== 0 && weekday(d.date) !== 6));
+  const unconfirmed = view.careDays - view.confirmedDays;
   const problemsOf = (i: number) => view.problems.filter((p) => p.field.startsWith(`days[${i}]`));
 
   const entry: DeclarationEntry | null = editable ? {
@@ -123,7 +142,9 @@ function Month({ id, month, view }: { id: string; month: string; view: Statement
             <ConfirmAction label={t('childcare_statement.discard')} confirmation={t('childcare_statement.discard_confirm')} pending={discard.isPending}
               onConfirm={() => discard.mutate(path, { onSuccess: () => toast.success(t('childcare_statement.discarded')), onError: failed })} />
           ) : null}
-          <ConfirmAction label={t('childcare_statement.validate')} confirmation={t('childcare_statement.validate_confirm', { month: monthTitle(month), context: elision(monthTitle(month)) })}
+          <ConfirmAction label={t('childcare_statement.validate')}
+            confirmation={[t('childcare_statement.validate_confirm', { month: monthTitle(month), context: elision(monthTitle(month)) }),
+              unconfirmed > 0 ? t('childcare_statement.unconfirmed_left', { count: unconfirmed }) : ''].filter(Boolean).join(' ')}
             disabled={view.figures == null || view.cmg == null} pending={validate.isPending}
             onConfirm={() => validate.mutate({ ...path, body: { version: view.version } },
               { onSuccess: () => toast.success(t('childcare_statement.validated')), onError: failed })} />
@@ -145,6 +166,8 @@ function Month({ id, month, view }: { id: string; month: string; view: Statement
               { label: t('childcare_statement.cost'), value: <Money value={view.figures.cost} tabular />,
                 hint: view.figures.costBeforeCmg ? t('childcare_statement.before_cmg') : null },
               { label: t('childcare_statement.cmg'), tip: t('childcare_detail.cmg_tip'), value: view.cmg == null ? '—' : formatCurrency(view.cmg, 'EUR') },
+              ...(view.careDays > 0 ? [{ label: t('childcare_statement.confirmed_days'),
+                value: t('childcare_statement.confirmed_count', { confirmed: view.confirmedDays, care: view.careDays }) }] : []),
               ...(view.contributions == null ? [] : [{ label: t('childcare_statement.contributions'), value: formatCurrency(view.contributions, 'EUR') }]),
               // The contract's last month: the incomplete year's balance is part of the net pay.
               ...(view.figures.regularisation ? [{ label: t('childcare_statement.regularisation'), tip: t('childcare_statement.regularisation_tip'),
@@ -164,7 +187,20 @@ function Month({ id, month, view }: { id: string; month: string; view: Statement
       {editable && view.cmg == null ? <p className="text-sm text-muted-foreground">{t('childcare_statement.validate_needs_cmg')}</p> : null}
 
       <Section title={t('childcare_statement.days')}
-        actions={editable ? <Button type="button" variant="outline" onClick={() => { setError(''); setSummarising(true); }}>{t('childcare_statement.summary.open')}</Button> : null}>
+        actions={(
+          <div className="flex flex-wrap items-center gap-3">
+            <label htmlFor="statement-weekend" className="flex items-center gap-2 text-sm">
+              <Switch id="statement-weekend" checked={weekend} onCheckedChange={showWeekend} />
+              {t('childcare_statement.weekend')}
+            </label>
+            {editable && view.days.some(confirmable) ? (
+              <Button type="button" variant="outline" disabled={save.isPending} onClick={() => { setError(''); confirmWhere(confirmable); }}>
+                {t('childcare_statement.confirm_all')}
+              </Button>
+            ) : null}
+            {editable ? <Button type="button" variant="outline" onClick={() => { setError(''); setSummarising(true); }}>{t('childcare_statement.summary.open')}</Button> : null}
+          </div>
+        )}>
         <Table>
           <TableHeader>
             <TableRow>
@@ -172,13 +208,26 @@ function Month({ id, month, view }: { id: string; month: string; view: Statement
               <TableHead>{t('childcare_statement.col_presence')}</TableHead>
               <TableHead>{t('childcare_statement.col_hours')}</TableHead>
               <TableHead>{t('childcare_statement.col_meal')}</TableHead>
+              <TableHead><span className="sr-only">{t('childcare_statement.col_confirmed')}</span></TableHead>
             </TableRow>
           </TableHeader>
           <TableBody>
-            {view.days.map((d, i) => (
-              <DayRow key={d.date} day={d} problems={problemsOf(i).map((p) => problemText(t, p.code))}
-                onEdit={editable ? () => { setError(''); setEditing(i); } : null} />
-            ))}
+            {shown.map(({ d, i }, at) => {
+              const monday = mondayOf(d.date);
+              const row = (
+                <DayRow key={d.date} day={d} problems={problemsOf(i).map((p) => problemText(t, p.code))}
+                  onEdit={editable ? () => { setError(''); setEditing(i); } : null}
+                  onConfirm={confirmable(d) ? () => { setError(''); confirmWhere((_, j) => j === i); } : null} pending={save.isPending} />
+              );
+              return at > 0 && mondayOf(shown[at - 1]!.d.date) === monday ? row : (
+                <Fragment key={d.date}>
+                  <TableRow className="bg-muted/40 hover:bg-muted/40">
+                    <TableCell colSpan={5} className="text-sm font-medium text-muted-foreground">{t('childcare_statement.week', { date: weekTitle(monday) })}</TableCell>
+                  </TableRow>
+                  {row}
+                </Fragment>
+              );
+            })}
           </TableBody>
         </Table>
       </Section>
@@ -212,13 +261,15 @@ function Month({ id, month, view }: { id: string; month: string; view: Statement
 
       {editing !== null ? (
         <DayDialog day={view.days[editing]!} error={error} pending={save.isPending} onClose={() => { setEditing(null); setError(''); }}
-          onSave={(day) => send(days.map((d, i) => (i === editing ? day : d)), () => setEditing(null))} />
+          onSave={(day) => send(days.map((d, i) => (i === editing ? { ...day, confirmed: (view.today != null && view.days[i]!.date <= view.today) || d.confirmed === true } : d)), () => setEditing(null))} />
       ) : null}
     </article>
   );
 }
 
-function DayRow({ day, problems, onEdit }: { day: StatementDay; problems: string[]; onEdit: (() => void) | null }) {
+function DayRow({ day, problems, onEdit, onConfirm, pending }: {
+  day: StatementDay; problems: string[]; onEdit: (() => void) | null; onConfirm: (() => void) | null; pending: boolean;
+}) {
   const { t } = useTranslation();
   const title = dayTitle(day.date);
   const presence = day.present ? (day.absence ? `${t('childcare_statement.present')} · ${reasonLabel(t, day.absence)}` : t('childcare_statement.present')) : day.absence ? reasonLabel(t, day.absence) : day.planned ? t('childcare_statement.absent') : t('childcare_statement.unplanned');
@@ -233,6 +284,17 @@ function DayRow({ day, problems, onEdit }: { day: StatementDay; problems: string
       <TableCell>{presence}</TableCell>
       <TableCell className="tabular-nums">{day.present ? `${day.arrival} – ${day.departure}` : ''}</TableCell>
       <TableCell>{day.present ? [day.lunch ? t('childcare_statement.lunch') : '', day.snack ? t('childcare_statement.snack') : ''].filter(Boolean).join(' · ') : ''}</TableCell>
+      <TableCell className="text-right">
+        {day.confirmed ? (
+          <span className="inline-flex items-center gap-1 text-sm text-muted-foreground">
+            <CheckIcon aria-hidden="true" className="size-4" />{t('childcare_statement.confirmed')}
+          </span>
+        ) : onConfirm ? (
+          <Button type="button" variant="outline" size="sm" disabled={pending} aria-label={t('childcare_statement.confirm_day', { date: title })} onClick={onConfirm}>
+            {t('childcare_statement.confirm')}
+          </Button>
+        ) : null}
+      </TableCell>
     </TableRow>
   );
 }

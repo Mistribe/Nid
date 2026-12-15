@@ -47,8 +47,8 @@ export const september = (): StatementDay[] => Array.from({ length: 30 }, (_, i)
   const date = `2025-09-${String(i + 1).padStart(2, '0')}`;
   const planned = [0, 1, 3, 4].includes(i % 7); // 1 September 2025 is a Monday
   return planned
-    ? { date, planned, present: true, arrival: '08:00', departure: '17:30', lunch: true, snack: false, absence: null, templateArrival: '08:00', templateDeparture: '17:30', changed: false, weekType: null }
-    : { date, planned, present: false, arrival: null, departure: null, lunch: false, snack: false, absence: null, templateArrival: null, templateDeparture: null, changed: false, weekType: null };
+    ? { date, planned, present: true, arrival: '08:00', departure: '17:30', lunch: true, snack: false, absence: null, templateArrival: '08:00', templateDeparture: '17:30', changed: false, weekType: null, confirmed: false }
+    : { date, planned, present: false, arrival: null, departure: null, lunch: false, snack: false, absence: null, templateArrival: null, templateDeparture: null, changed: false, weekType: null, confirmed: false };
 });
 
 export const statement = (over: Partial<Statement> = {}): Statement => ({
@@ -58,7 +58,7 @@ export const statement = (over: Partial<Statement> = {}): Statement => ({
       upkeep: '70.40', meals: '57.60', mileage: '0.00' },
     basePay: eur('626.37'), deduction: eur('0.00'), extraPay: eur('0.00'), paidLeavePay: eur('0.00'), cost: eur('754.37'), costBeforeCmg: true,
   },
-  problems: [], missingReferenceMonths: [], canWrite: true, canReopen: false, version: 3, ...over,
+  problems: [], missingReferenceMonths: [], canWrite: true, canReopen: false, version: 3, today: '2025-09-15', confirmedDays: 0, careDays: 18, ...over,
 });
 
 export const statements = (): StatementList => ({ id: ARRANGEMENT_ID, months: [

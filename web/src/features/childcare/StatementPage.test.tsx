@@ -117,7 +117,72 @@ describe('StatementPage', () => {
     const body = writes[0]!.body as { days: { date: string }[]; version: number; cmg: string | null };
     expect(body.version).toBe(3);
     expect(body.days).toHaveLength(30);
-    expect(body.days[7]).toEqual({ date: '2025-09-08', present: false, arrival: null, departure: null, lunch: false, snack: false, absence: 'child_sick' });
+    expect(body.days[7]).toEqual({ date: '2025-09-08', present: false, arrival: null, departure: null, lunch: false, snack: false, absence: 'child_sick', confirmed: true });
+  });
+
+  it('a past day is confirmed in one click', async () => {
+    const writes: Write[] = [];
+    serve(statement(), writes);
+    const { user } = await renderApp(url);
+    await user.click(await screen.findByRole('button', { name: 'Confirmer le mardi 2 septembre' }));
+    await waitFor(() => expect(writes).toHaveLength(1));
+    const days = (writes[0]!.body as { days: { confirmed: boolean }[] }).days;
+    expect(days[1]!.confirmed).toBe(true);
+    expect(days.filter((d) => d.confirmed)).toHaveLength(1);
+  });
+
+  it('a day still to come offers no confirm button, a confirmed one says so', async () => {
+    const days = september();
+    days[0] = { ...days[0]!, confirmed: true };
+    serve(statement({ days, confirmedDays: 1 }));
+    await renderApp(url);
+    expect(await screen.findByRole('button', { name: 'Confirmer le lundi 15 septembre' })).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Confirmer le mardi 16 septembre' })).toBeNull();
+    expect(screen.queryByRole('button', { name: 'Confirmer le lundi 1 septembre' })).toBeNull();
+    expect(screen.getByText('Confirmé')).toBeInTheDocument();
+    expect(screen.getByText('1 sur 18')).toBeInTheDocument();
+  });
+
+  it('confirm up to today confirms every past day planned or worked', async () => {
+    const writes: Write[] = [];
+    serve(statement(), writes);
+    const { user } = await renderApp(url);
+    await user.click(await screen.findByRole('button', { name: 'Tout confirmer jusqu’à aujourd’hui' }));
+    await waitFor(() => expect(writes).toHaveLength(1));
+    const days = (writes[0]!.body as { days: { date: string; confirmed: boolean }[] }).days;
+    expect(days.filter((d) => d.confirmed).map((d) => d.date.slice(8))).toEqual(['01', '02', '04', '05', '08', '09', '11', '12', '15']);
+  });
+
+  it('the days are split by week', async () => {
+    serve(statement());
+    await renderApp(url);
+    const headings = (await screen.findAllByText(/^Semaine du /)).map((h) => h.textContent);
+    expect(headings).toEqual(['Semaine du 1 septembre', 'Semaine du 8 septembre', 'Semaine du 15 septembre', 'Semaine du 22 septembre', 'Semaine du 29 septembre']);
+  });
+
+  it('hiding the weekend keeps a worked Saturday, and the choice stays', async () => {
+    localStorage.removeItem('nid.childcare.weekend');
+    const days = september();
+    days[5] = { ...days[5]!, present: true, arrival: '09:00', departure: '12:00' };
+    serve(statement({ days }));
+    const { user } = await renderApp(url);
+    expect(await screen.findByRole('button', { name: 'Modifier le dimanche 7 septembre' })).toBeInTheDocument();
+    await user.click(screen.getByRole('switch', { name: 'Samedi et dimanche' }));
+    expect(screen.getByRole('button', { name: 'Modifier le samedi 6 septembre' })).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Modifier le dimanche 7 septembre' })).toBeNull();
+    expect(localStorage.getItem('nid.childcare.weekend')).toBe('hidden');
+    cleanup();
+    await renderApp(url);
+    expect(await screen.findByRole('button', { name: 'Modifier le samedi 6 septembre' })).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Modifier le dimanche 7 septembre' })).toBeNull();
+    localStorage.removeItem('nid.childcare.weekend');
+  });
+
+  it('validating says how many days are not confirmed', async () => {
+    serve(statement({ cmg: '0.00', confirmedDays: 2 }));
+    const { user } = await renderApp(url);
+    await user.click(await screen.findByRole('button', { name: 'Valider le relevé' }));
+    expect(await screen.findByText(/16 jours ne sont pas confirmés/)).toBeInTheDocument();
   });
 
   it('the total of the month goes to the server with the days as they are', async () => {
