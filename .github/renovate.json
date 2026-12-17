@@ -28,6 +28,10 @@
       "matchPackageNames": ["typescript"], "allowedVersions": "<7"
     },
     {
+      "description": "pgvector's image in deploy/postgres and the one a Documents test starts on its own (customManagers below): one pull request bumps both.",
+      "matchPackageNames": ["pgvector/pgvector"], "groupName": "images", "addLabels": ["infra"]
+    },
+    {
       "description": "A Postgres major cannot read the previous major's data: it needs pg_upgrade or a dump and restore of the household's database, and the image's volume path changes with 18. Done by hand, with that migration.",
       "matchPackageNames": ["postgres"], "matchUpdateTypes": ["major"], "enabled": false
     }
@@ -39,6 +43,13 @@
       "managerFilePatterns": ["/^web/src/features/security/mcpSnippets\\.ts$/"],
       "matchStrings": ["'mcp-remote@(?<currentValue>\\d+\\.\\d+\\.\\d+)'"],
       "depNameTemplate": "mcp-remote", "datasourceTemplate": "npm"
+    },
+    {
+      "customType": "regex",
+      "description": "The pgvector image a test starts without Nid's dictionary (FrenchSearchTests): Testcontainers names it in C#, out of the dockerfile manager's reach.",
+      "managerFilePatterns": ["/^tests/.+\\.cs$/"],
+      "matchStrings": ["\"(?<depName>pgvector/pgvector):(?<currentValue>[^@\"]+)@(?<currentDigest>sha256:[a-f0-9]{64})\""],
+      "datasourceTemplate": "docker"
     }
   ],
   "lockFileMaintenance": { "enabled": true, "addLabels": ["web"] },

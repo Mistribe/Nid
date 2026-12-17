@@ -41,7 +41,7 @@ public sealed class FrenchSearchTests(PostgresFixture fixture) : IClassFixture<P
     {
         // pgvector's image alone, as an external server or Neon would be.
         await using var plain = new PostgreSqlBuilder(
-                "pgvector/pgvector:0.8.7-pg18-trixie@sha256:ab49524d18df7200b74ac9a475e1db6297fc1eb57da4c214c63d10ecc4b754fa")
+                "pgvector/pgvector:1.0.0-pg18-trixie@sha256:63e9cea029fb69c2afb405eadc3e39e40d0619028d7745d203c04fd3352d3f2d")
             .Build();
         await plain.StartAsync(TestContext.Current.CancellationToken);
         await using (var documents = PostgresFixture.NewDocumentsContext(plain.GetConnectionString()))
