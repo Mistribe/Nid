@@ -50,7 +50,7 @@
     <PackageVersion Include="Quartz" Version="4.10.0" />
     <!-- Rotated log files (#267): Microsoft.Extensions.Logging has no file provider. -->
     <PackageVersion Include="Serilog.Extensions.Logging" Version="11.0.1" />
-    <PackageVersion Include="Serilog.Sinks.File" Version="7.0.0" />
+    <PackageVersion Include="Serilog.Sinks.File" Version="8.0.0" />
     <PackageVersion Include="MailKit" Version="5.1.1" />
     <PackageVersion Include="MimeKit" Version="5.1.1" />
     <!-- #811: the worker's zero-shot encoder for decide (MIT): ONNX Runtime on the CPU (linux-x64, linux-arm64, osx-arm64 natives), and
@@ -69,6 +69,6 @@
     <PackageVersion Include="SkiaSharp" Version="4.159.0" />
     <PackageVersion Include="SkiaSharp.NativeAssets.Linux.NoDependencies" Version="4.159.0" />
     <!-- #181: read_document renders a PDF's pages for the assistant (MIT, PDFium + SkiaSharp). -->
-    <PackageVersion Include="PDFtoImage" Version="5.4.0" />
+    <PackageVersion Include="PDFtoImage" Version="6.0.0" />
   </ItemGroup>
 </Project>
