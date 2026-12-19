@@ -3,7 +3,7 @@
 # from the repository. Not postgres:18-alpine: its VOLUME would give every backup container an anonymous volume.
 FROM restic/restic:0.20.0@sha256:93999df80d4ac6cb148e82d2ef1fe6a81996f17ff535e772723538211b31555a AS restic
 
-FROM alpine:3.24@sha256:f59abe656b692d901e184be3445e084786602108599d2a51d229c0f5a48c71bf
+FROM alpine:3.25@sha256:deacde40308b959536d03736c06b3d40e090189155a25fe244ec5c606cf9dc2e
 RUN apk add --no-cache postgresql18-client sqlite jq ca-certificates tzdata
 COPY --from=restic /usr/bin/restic /usr/local/bin/restic
 COPY lib.sh /usr/local/lib/nid-backup/lib.sh

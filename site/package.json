@@ -2,7 +2,7 @@
   "name": "nid-site",
   "private": true,
   "type": "module",
-  "packageManager": "pnpm@12.25.1",
+  "packageManager": "pnpm@12.29.0",
   "engines": {
     "node": ">=24"
   },
@@ -14,15 +14,15 @@
     "capture": "node scripts/capture.mjs"
   },
   "dependencies": {
-    "@astrojs/starlight": "0.43.2",
+    "@astrojs/starlight": "0.43.3",
     "@astrojs/starlight-tailwind": "5.0.0",
-    "@lucide/astro": "1.84.0",
+    "@lucide/astro": "1.91.0",
     "@tailwindcss/vite": "4.3.5",
-    "astro": "7.4.13",
-    "starlight-links-validator": "0.27.1",
+    "astro": "7.5.1",
+    "starlight-links-validator": "0.27.2",
     "tailwindcss": "4.3.5"
   },
   "devDependencies": {
-    "playwright": "1.65.1"
+    "playwright": "1.66.0"
   }
 }

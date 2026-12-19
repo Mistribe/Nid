@@ -11,7 +11,7 @@ services:
 
   worker-gate:
     profiles: [worker]
-    image: node:26-alpine@sha256:0b8e30cad39525bc7475b098af04fae90f37a981945a51bc129288087ec9129f
+    image: node:26-alpine@sha256:df75aada7d777a1df91caffb68473c444bd6c9704280d878e6d66b4f638a58d3
     command: [node, /gate/worker-gate.mjs]
     read_only: true
     user: node

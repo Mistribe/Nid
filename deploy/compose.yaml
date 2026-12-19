@@ -13,7 +13,7 @@ services:
   # 70, the Alpine image's user): postgres then does not start on an empty base, until the backup is restored into the new
   # one (README, « Mise à jour »), which removes the old volume.
   postgres-upgrade-check:
-    image: busybox:1.38@sha256:a46257e06c82ad85242d0d38077d0a52d9896389ca60a1a59d3463db586e5fa4
+    image: busybox:1.38@sha256:850f8d5ddea5167d5818f023fbbf809d9dcffc9d3c844e597e26b27b401ab7d5
     command:
       - sh
       - -c
@@ -54,7 +54,7 @@ services:
 
   # Pocket ID's distroless image runs as 65532, and a named volume starts out root's: this one-shot owns it first.
   pocket-id-volume:
-    image: busybox:1.38@sha256:a46257e06c82ad85242d0d38077d0a52d9896389ca60a1a59d3463db586e5fa4
+    image: busybox:1.38@sha256:850f8d5ddea5167d5818f023fbbf809d9dcffc9d3c844e597e26b27b401ab7d5
     command: [chown, "65532:65532", /app/data]
     volumes: [pocket-id:/app/data]
     cap_drop: [ALL]

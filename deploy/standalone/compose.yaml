@@ -66,7 +66,7 @@ services:
   # one (README, « Mise à jour »), which removes the old volume.
   postgres-upgrade-check:
     profiles: [postgres]
-    image: busybox:1.38@sha256:a46257e06c82ad85242d0d38077d0a52d9896389ca60a1a59d3463db586e5fa4
+    image: busybox:1.38@sha256:850f8d5ddea5167d5818f023fbbf809d9dcffc9d3c844e597e26b27b401ab7d5
     command:
       - sh
       - -c
@@ -84,7 +84,7 @@ services:
   postgres:
     profiles: [postgres]
     <<: *hardened
-    image: ${NID_POSTGRES_IMAGE:-ghcr.io/mistribe/nid-postgres:latest@sha256:8083bec364d32c2d61ba9b5634a2e63840bf271ee6f264e6f15968ae12701fdf}
+    image: ${NID_POSTGRES_IMAGE:-ghcr.io/mistribe/nid-postgres:latest@sha256:92c57487cacfc5a096597d2ba07c32c68774c3f6c5f9f2df28472801ab80c3e6}
     # The image's own postgres user: a fresh volume is already its own, so no capability is needed to change owners.
     user: "999:999"
     environment:
@@ -106,7 +106,7 @@ services:
   # Pocket ID's distroless image runs as 65532, and a named volume starts out root's: this one-shot owns it first.
   pocket-id-volume:
     profiles: [pocket-id]
-    image: busybox:1.38@sha256:a46257e06c82ad85242d0d38077d0a52d9896389ca60a1a59d3463db586e5fa4
+    image: busybox:1.38@sha256:850f8d5ddea5167d5818f023fbbf809d9dcffc9d3c844e597e26b27b401ab7d5
     command: [chown, "65532:65532", /app/data]
     volumes: [pocket-id:/app/data]
     cap_drop: [ALL]
