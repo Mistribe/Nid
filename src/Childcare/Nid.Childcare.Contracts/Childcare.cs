@@ -40,7 +40,7 @@ public sealed record ContractTerms(LocalDate Start, LocalDate? End, decimal NetH
     IReadOnlyList<AbsenceReason>? UnpaidAbsences = null, bool FullYear = false);
 
 /// <summary>One calendar day of a statement. <c>Planned</c>: in the template and not in a gap.</summary>
-public sealed record StatementDay(LocalDate Date, bool Planned, bool Present, LocalTime? Arrival, LocalTime? Departure, bool Lunch, AbsenceReason? Absence, bool Snack = false);
+public sealed record StatementDay(LocalDate Date, bool Planned, bool Present, LocalTime? Arrival, LocalTime? Departure, bool Lunch, AbsenceReason? Absence, bool Snack = false, bool Confirmed = false);
 
 /// <summary>Childcare decision 30: the declaration's fields entered by hand, each over the month's own when given.</summary>
 public sealed record DeclaredFigures(

@@ -258,7 +258,7 @@ public sealed class ChildcareStore(ChildcareDbContext db, IClock clock) : IChild
         db.StatementDays.AddRange(days.Select(d => new StatementDayRow
         {
             ItemId = id.Value, Month = month, Date = d.Date, Planned = d.Planned, Present = d.Present, Arrival = d.Arrival,
-            Departure = d.Departure, Lunch = d.Lunch, Snack = d.Snack, Absence = d.Absence is { } a ? AbsenceCodes.Of(a) : null,
+            Departure = d.Departure, Lunch = d.Lunch, Snack = d.Snack, Absence = d.Absence is { } a ? AbsenceCodes.Of(a) : null, Confirmed = d.Confirmed,
         }));
     }
 
@@ -300,7 +300,7 @@ public sealed class ChildcareStore(ChildcareDbContext db, IClock clock) : IChild
     }
 
     private static StatementDay ToDay(StatementDayRow d)
-        => new(d.Date, d.Planned, d.Present, d.Arrival, d.Departure, d.Lunch, d.Absence is { } a ? AbsenceCodes.Parse(a) : null, d.Snack);
+        => new(d.Date, d.Planned, d.Present, d.Arrival, d.Departure, d.Lunch, d.Absence is { } a ? AbsenceCodes.Parse(a) : null, d.Snack, d.Confirmed);
 
     public async Task<IReadOnlyDictionary<string, IReadOnlyList<ImportedArrangement>>> FindImportedAsync(IReadOnlyCollection<string> refs, CancellationToken ct)
     {

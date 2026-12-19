@@ -41785,6 +41785,18 @@ export interface components {
             mealCharges?: null | components["schemas"]["MealChargesView"];
             exemption?: null | string;
             belowMinimums?: null | components["schemas"]["LegalMinimumView"][];
+            /** Format: date */
+            today?: null | string;
+            /**
+             * Format: int32
+             * @default 0
+             */
+            confirmedDays: number;
+            /**
+             * Format: int32
+             * @default 0
+             */
+            careDays: number;
         };
         ChildcareSummary: {
             /** Format: uuid */
@@ -47667,6 +47679,7 @@ export interface components {
             lunch?: null | boolean;
             absence?: null | string;
             snack?: null | boolean;
+            confirmed?: null | boolean;
         };
         StatementDayView: {
             /** Format: date */
@@ -47682,6 +47695,8 @@ export interface components {
             templateDeparture?: null | string;
             changed: boolean;
             weekType?: null | string;
+            /** @default false */
+            confirmed: boolean;
         };
         StatementFiguresView: {
             declaration: components["schemas"]["DeclarationView"];

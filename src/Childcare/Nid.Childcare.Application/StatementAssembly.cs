@@ -175,7 +175,8 @@ public sealed class StatementAssembly(IChildcareStore store, IItemRegistry items
             computed is { } n ? DeclarationOf(n.Declaration) : null,
             stored?.Contributions is { } k ? Amount(k) : null, mealCharges, stored?.Exemption is { } x ? Amount(x) : null,
             BelowMinimums: LegalMinimumView.Of(LegalMinimums.Check(context.Chosen.NetHourlyRate, context.Chosen.GrossHourlyRate, context.Chosen.UpkeepPer9h,
-                context.Month.OnDayOfMonth(context.Month.Calendar.GetDaysInMonth(context.Month.Year, context.Month.Month)))));
+                context.Month.OnDayOfMonth(context.Month.Calendar.GetDaysInMonth(context.Month.Year, context.Month.Month)))),
+            Today: context.Today, ConfirmedDays: days.Count(d => (d.Planned || d.Present) && d.Confirmed), CareDays: days.Count(d => d.Planned || d.Present));
     }
 
     public async Task<ChildcareStatementList> ListAsync(ItemId id, IReadOnlyList<Terms> revisions, IReadOnlyList<Statement> stored, LocalDate today, CancellationToken ct)
@@ -195,6 +196,7 @@ public sealed class StatementAssembly(IChildcareStore store, IItemRegistry items
         ChildcareCodes.DepartureBeforeArrival => "A present day needs an arrival before its departure.",
         ChildcareCodes.AbsenceRequired => "An absent planned day needs a reason.",
         ChildcareCodes.AbsenceNotAllowed => "A reason goes on a planned day only.",
+        ChildcareCodes.DayNotYet => "A day still to come cannot be confirmed.",
         ChildcareCodes.DayReplanned => "The template or the weeks without care changed this day since it was saved.",
         ChildcareCodes.SummaryInvalid => "Care days and hours go together, and each day must fit within the day.",
         ChildcareCodes.SummaryTooManyDays => "The month has fewer working days than that.",
@@ -207,7 +209,7 @@ public sealed class StatementAssembly(IChildcareStore store, IItemRegistry items
         var slot = d.Planned ? plan.SlotOn(d.Date) : null;
         var name = plan.Types.Count > 1 && (d.Date.DayOfWeek == IsoDayOfWeek.Monday || d.Date.Day == 1) ? plan.Types[plan.TypeOf(d.Date)].Name : null;
         return new StatementDayView(d.Date, d.Planned, d.Present, Time(d.Arrival), Time(d.Departure), d.Lunch, d.Snack,
-            d.Absence is { } a ? AbsenceCodes.Of(a) : null, Time(slot?.Arrival), Time(slot?.Departure), prepared is not null && prepared != d, name);
+            d.Absence is { } a ? AbsenceCodes.Of(a) : null, Time(slot?.Arrival), Time(slot?.Departure), prepared is not null && prepared != d with { Confirmed = false }, name, d.Confirmed);
     }
 
     private static string? Time(LocalTime? t) => t is { } v ? ChildcareReader.Time.Format(v) : null;

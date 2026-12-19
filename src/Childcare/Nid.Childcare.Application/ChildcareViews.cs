@@ -125,7 +125,7 @@ public sealed record ChildcareStatementList(Guid Id, IReadOnlyList<ChildcareStat
 /// <summary>A day of the statement; times <c>HH:mm</c>, the template's beside them; <c>Changed</c>: differs from the template's day.</summary>
 public sealed record StatementDayView(
     LocalDate Date, bool Planned, bool Present, string? Arrival, string? Departure, bool Lunch, bool Snack, string? Absence, string? TemplateArrival,
-    string? TemplateDeparture, bool Changed, string? WeekType = null);
+    string? TemplateDeparture, bool Changed, string? WeekType = null, bool Confirmed = false);
 
 /// <summary>#18: the declaration's meal line by meal, when it is the sum of the two.</summary>
 public sealed record MealChargesView(string Lunch, string Snack);
@@ -159,12 +159,13 @@ public sealed record DeclaredView(
 /// <c>Contributions</c>: #30, the contributions left to the household on the Pajemploi summary, in the cost; null while not entered (0 in the cost).
 /// <c>Exemption</c>: the contributions Pajemploi waived on the extra hours, from its summary; null while not entered (the figures' estimate in the cost).
 /// <c>BelowMinimums</c>: the minimums the month's terms fall below on its last day; a validated month keeps its figures.
+/// <c>Today</c>: the household's date, the last day that can be confirmed. <c>CareDays</c>: the days planned or worked, <c>ConfirmedDays</c> those of them confirmed.
 /// </summary>
 public sealed record ChildcareStatementView(
     Guid Id, string Name, string Month, string State, IReadOnlyList<StatementDayView> Days, string Mileage, string? Cmg, StatementFiguresView? Figures,
     IReadOnlyList<FieldProblemView> Problems, IReadOnlyList<string> MissingReferenceMonths, bool CanWrite, bool CanReopen, uint Version,
     string? CmgEstimate = null, DeclaredView? Declared = null, DeclarationView? Computed = null, string? Contributions = null, MealChargesView? MealCharges = null, string? Exemption = null,
-    IReadOnlyList<LegalMinimumView>? BelowMinimums = null) : IExposesItems
+    IReadOnlyList<LegalMinimumView>? BelowMinimums = null, LocalDate? Today = null, int ConfirmedDays = 0, int CareDays = 0) : IExposesItems
 {
     public IEnumerable<ItemId> ExposedItems() => [new ItemId(Id)];
 }

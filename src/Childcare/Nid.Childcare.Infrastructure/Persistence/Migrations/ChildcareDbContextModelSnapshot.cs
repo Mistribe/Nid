@@ -196,6 +196,10 @@ namespace Nid.Childcare.Infrastructure.Persistence.Migrations
                         .HasColumnType("time")
                         .HasColumnName("arrival");
 
+                    b.Property<bool>("Confirmed")
+                        .HasColumnType("boolean")
+                        .HasColumnName("confirmed");
+
                     b.Property<LocalTime?>("Departure")
                         .HasColumnType("time")
                         .HasColumnName("departure");

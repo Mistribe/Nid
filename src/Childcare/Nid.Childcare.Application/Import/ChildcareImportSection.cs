@@ -181,6 +181,11 @@ public sealed class ChildcareImportSection(
             if (!NidDataJson.TryRead(entity.Value, ChildcareFileJson.Records.StatementRecord, path, issues, out var record)
                 || !TryParseStatement(record, path, issues, out var month, out var days))
                 continue;
+            if (days.Any(d => d.Confirmed && d.Date > today))
+            {
+                issues.Add(ImportIssue.Warning(ChildcareCodes.DayNotYet, "A day still to come is imported unconfirmed.", path + ".days"));
+                days = days.Select(d => d.Date > today ? d with { Confirmed = false } : d).ToList();
+            }
             if (context.FailedItems.Contains((Arrangements, record.Arrangement)))
                 continue; // reported with its arrangement
             if (plans.All(p => p.Record.Id != record.Arrangement))
@@ -443,7 +448,7 @@ public sealed class ChildcareImportSection(
             Days = s.Days.Select(x => new DayRecord
             {
                 Date = LocalDatePattern.Iso.Format(x.Date), Planned = x.Planned, Present = x.Present, Arrival = x.Arrival is { } ar ? Time.Format(ar) : null,
-                Departure = x.Departure is { } de ? Time.Format(de) : null, Lunch = x.Lunch, Snack = x.Snack, Absence = x.Absence is { } ab ? AbsenceCodes.Of(ab) : null,
+                Departure = x.Departure is { } de ? Time.Format(de) : null, Lunch = x.Lunch, Snack = x.Snack, Absence = x.Absence is { } ab ? AbsenceCodes.Of(ab) : null, Confirmed = x.Confirmed,
             }).ToList(),
             Figures = FiguresOf(f),
         };
@@ -644,7 +649,7 @@ public sealed class ChildcareImportSection(
                 ok = false;
             }
             if (date is { } on)
-                list.Add(new StatementDay(on, d.Planned, d.Present, arrival, departure, d.Lunch ?? d.Meal ?? false, absence, d.Snack));
+                list.Add(new StatementDay(on, d.Planned, d.Present, arrival, departure, d.Lunch ?? d.Meal ?? false, absence, d.Snack, d.Confirmed));
         }
         days = list;
         return ok;

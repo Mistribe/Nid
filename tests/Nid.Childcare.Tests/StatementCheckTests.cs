@@ -53,4 +53,20 @@ public class StatementCheckTests
         days[1] = days[1] with { Absence = AbsenceReason.Family }; // Wednesday 2 September, not planned
         Assert.Contains(("days[1].absence", "childcare.absence_not_allowed"), StatementCheck.Days(Month, days));
     }
+
+    [Fact]
+    public void A_confirmed_day_after_today_is_refused()
+    {
+        var days = Prepared();
+        days[19] = days[19] with { Confirmed = true };
+        Assert.Contains(("days[19].confirmed", "childcare.day_not_yet"), StatementCheck.Days(Month, days, Month.OnDayOfMonth(19)));
+    }
+
+    [Fact]
+    public void A_confirmed_day_today_passes()
+    {
+        var days = Prepared();
+        days[18] = days[18] with { Confirmed = true };
+        Assert.Empty(StatementCheck.Days(Month, days, Month.OnDayOfMonth(19)));
+    }
 }

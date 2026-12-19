@@ -30,6 +30,7 @@ public static class ContractCheck
         public const string DaysIncomplete = "childcare.days_incomplete";
         public const string AbsenceRequired = "childcare.absence_required";
         public const string AbsenceNotAllowed = "childcare.absence_not_allowed";
+        public const string DayNotYet = "childcare.day_not_yet";
     }
 
     public static IReadOnlyList<(string Field, string Code)> Schedule(IReadOnlyList<WeekdaySlot> schedule)
