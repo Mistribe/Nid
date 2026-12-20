@@ -198,7 +198,7 @@ public class ChildcareDataTests(PostgresFixture fixture) : IClassFixture<Postgre
         var session = await RunAsync(target, file);
         Assert.Empty(Errors(session));
         Assert.Contains(session.Report!.Issues, i => i.Severity == "warning" && i.Code == "childcare.day_not_yet" && i.Path == $"childcare_statements[{at}].days");
-        await RoundTripTests.CommitAsync(target, target.AdultA, file);
+        (await new ImportClient(target).CommitRawAsync(target.AdultA, session.Id)).EnsureSuccessStatusCode();
         Assert.False((await StatementsOfImportedAsync(target))[1].GetProperty("days")[19].GetProperty("confirmed").GetBoolean());
     }
 
