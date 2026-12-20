@@ -42,12 +42,12 @@ public class ChildcareDataTests(PostgresFixture fixture) : IClassFixture<Postgre
     {
         var read = await JsonAsync(await app.RawAsync(app.AdultA, HttpMethod.Get, url));
         var days = read.GetProperty("days").EnumerateArray().Select(d => d.GetProperty("date").GetString() == sick
-            ? new { date = sick, present = false, arrival = (string?)null, departure = (string?)null, lunch = false, absence = (string?)"child_sick" }
+            ? new { date = sick, present = false, arrival = (string?)null, departure = (string?)null, lunch = false, absence = (string?)"child_sick", confirmed = true }
             : new
             {
                 date = d.GetProperty("date").GetString(), present = d.GetProperty("present").GetBoolean(), arrival = d.GetProperty("arrival").GetString(),
                 departure = d.GetProperty("date").GetString() == lateOn ? "17:35" : d.GetProperty("departure").GetString(),
-                lunch = d.GetProperty("lunch").GetBoolean(), absence = d.GetProperty("absence").GetString(),
+                lunch = d.GetProperty("lunch").GetBoolean(), absence = d.GetProperty("absence").GetString(), confirmed = d.GetProperty("confirmed").GetBoolean(),
             }).ToList();
         Assert.Equal(HttpStatusCode.OK, (await app.RawAsync(app.AdultA, HttpMethod.Put, url,
             new { days, mileage = "0", cmg = "100", version = read.GetProperty("version").GetUInt32() })).StatusCode);
@@ -128,6 +128,8 @@ public class ChildcareDataTests(PostgresFixture fixture) : IClassFixture<Postgre
         var export = await ExportAsync(source);
         Assert.Single(export["childcare_arrangements"]);
         Assert.Equal(2, export["childcare_statements"].Count);
+        Assert.Contains(export["childcare_statements"].SelectMany(s => s.GetProperty("days").EnumerateArray()),
+            d => d.TryGetProperty("confirmed", out var c) && c.GetBoolean()); // the sick day of September, confirmed
 
         await using var target = await NidApp.StartAsync(fixture);
         await RoundTripTests.PrepareAsync(target, "Personne B");
@@ -174,6 +176,30 @@ public class ChildcareDataTests(PostgresFixture fixture) : IClassFixture<Postgre
         await RoundTripTests.PrepareAsync(target, "Personne B");
         var session = await RunAsync(target, file);
         Assert.Contains(("childcare.figures_differ", "childcare_statements[0].figures"), Errors(session));
+    }
+
+    /// <summary>A hand-edited file cannot confirm a day still to come: the day is imported unconfirmed, with a warning.</summary>
+    [Fact]
+    public async Task A_confirmed_day_still_to_come_is_imported_unconfirmed()
+    {
+        await using var source = await NidApp.StartAsync(fixture);
+        await RoundTripTests.PrepareAsync(source, "Personne A");
+        await SourceAsync(source);
+        var at = -1;
+        var file = FileOf(await ExportAsync(source), statements =>
+        {
+            at = statements.Select((s, i) => (s, i)).Single(e => e.s!["month"]!.GetValue<string>() == "2025-10").i;
+            statements[at]!["days"]!.AsArray().Single(d => d!["date"]!.GetValue<string>() == "2025-10-20")!["confirmed"] = true;
+            return statements;
+        });
+
+        await using var target = await NidApp.StartAsync(fixture);
+        await RoundTripTests.PrepareAsync(target, "Personne B");
+        var session = await RunAsync(target, file);
+        Assert.Empty(Errors(session));
+        Assert.Contains(session.Report!.Issues, i => i.Severity == "warning" && i.Code == "childcare.day_not_yet" && i.Path == $"childcare_statements[{at}].days");
+        (await new ImportClient(target).CommitRawAsync(target.AdultA, session.Id)).EnsureSuccessStatusCode();
+        Assert.False((await StatementsOfImportedAsync(target))[1].GetProperty("days")[19].GetProperty("confirmed").GetBoolean());
     }
 
     [Fact]

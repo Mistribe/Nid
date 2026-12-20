@@ -340,7 +340,8 @@
       "childcare_summary_invalid": "Ces jours et ces heures ne vont pas ensemble : chaque jour doit tenir dans la journée.",
       "childcare_summary_too_many_days": "Le mois compte moins de jours ouvrés que cela.",
       "childcare_absence_not_allowed": "Un motif d’absence va seulement sur un jour prévu.",
-      "childcare_day_replanned": "Le planning ou les semaines sans accueil ont changé ce jour depuis l’enregistrement."
+      "childcare_day_replanned": "Le planning ou les semaines sans accueil ont changé ce jour depuis l’enregistrement.",
+      "childcare_day_not_yet": "Un jour à venir ne peut pas être confirmé."
     },
     "error": {
       "childcare_next_validated": "Le mois suivant est validé : rouvrez-le d’abord.",
@@ -355,7 +356,18 @@
     "minimums_open": "Ouvrir le contrat pour le réviser",
     "regularisation": "Régularisation",
     "regularisation_tip": "Le dernier mois, le salaire est régularisé : les heures réellement accueillies depuis le début du contrat, au taux horaire, moins le salaire mensualisé déjà versé. Elle ne joue qu’en faveur de l’assistante maternelle : des heures payées sans accueil ne sont pas reprises (convention collective, art. 124).",
-    "settlement": "Voir le solde de tout compte"
+    "settlement": "Voir le solde de tout compte",
+    "confirm_day": "Confirmer le {{date}}",
+    "confirm": "Confirmer",
+    "confirmed": "Confirmé",
+    "confirm_all": "Tout confirmer jusqu’à aujourd’hui",
+    "confirmed_days": "Jours confirmés",
+    "confirmed_count": "{{confirmed}} sur {{care}}",
+    "unconfirmed_left_one": "{{count}} jour n’est pas confirmé.",
+    "unconfirmed_left_other": "{{count}} jours ne sont pas confirmés.",
+    "col_confirmed": "Confirmation",
+    "week": "Semaine du {{date}}",
+    "weekend": "Samedi et dimanche"
   },
   "childcare_year": {
     "title": "Récapitulatif {{year}}",

@@ -45,6 +45,7 @@ public class ChildcareStatementTests(PostgresFixture fixture) : IClassFixture<Po
         ["date"] = d.GetProperty("date").GetString(), ["present"] = d.GetProperty("present").GetBoolean(),
         ["arrival"] = d.GetProperty("arrival").GetString(), ["departure"] = d.GetProperty("departure").GetString(),
         ["lunch"] = d.GetProperty("lunch").GetBoolean(), ["absence"] = d.GetProperty("absence").GetString(),
+        ["confirmed"] = d.GetProperty("confirmed").GetBoolean(),
     };
 
     /// <summary>The month as read, with <paramref name="edits"/> by date, saved with the version read.</summary>
@@ -375,5 +376,92 @@ public class ChildcareStatementTests(PostgresFixture fixture) : IClassFixture<Po
         Assert.Equal("18:00", days[5].GetProperty("departure").GetString()); // Monday 6 October, untouched
         Assert.Equal("19:00", days[1].GetProperty("departure").GetString()); // Thursday 2 October, corrected
         Assert.False(days[5].GetProperty("changed").GetBoolean());
+    }
+
+    private static readonly Action<Dictionary<string, object?>> Confirm = d => d["confirmed"] = true;
+
+    [Fact]
+    public async Task A_day_confirmed_as_planned_is_kept_and_not_changed()
+    {
+        await using var app = await NidApp.StartAsync(fixture);
+        var url = $"{await CreateAsync(app)}/statements/2025-10";
+        Assert.Equal(HttpStatusCode.OK, (await SaveAsync(app, url, new() { ["2025-10-02"] = Confirm })).StatusCode);
+        var month = await GetAsync(app, url);
+        var day = month.GetProperty("days")[1];
+        Assert.True(day.GetProperty("confirmed").GetBoolean());
+        Assert.False(day.GetProperty("changed").GetBoolean());
+        Assert.False(month.GetProperty("days")[2].GetProperty("confirmed").GetBoolean());
+        Assert.Equal(1, month.GetProperty("confirmedDays").GetInt32());
+        Assert.Equal(18, month.GetProperty("careDays").GetInt32()); // Mon/Tue/Thu/Fri of October 2025
+        Assert.Equal("2025-10-15", month.GetProperty("today").GetString());
+    }
+
+    [Fact]
+    public async Task A_future_day_cannot_be_confirmed()
+    {
+        await using var app = await NidApp.StartAsync(fixture);
+        var url = $"{await CreateAsync(app)}/statements/2025-10";
+        Assert.Equal(HttpStatusCode.OK, (await SaveAsync(app, url, new() { ["2025-10-15"] = Confirm })).StatusCode);
+        var response = await SaveAsync(app, url, new() { ["2025-10-20"] = Confirm });
+        Assert.Equal(HttpStatusCode.UnprocessableEntity, response.StatusCode);
+        Assert.Contains((await JsonAsync(response)).GetProperty("errors").EnumerateArray(),
+            e => e.FieldPath() == "days[19].confirmed" && e.GetProperty("code").GetString() == "childcare.day_not_yet");
+    }
+
+    [Fact]
+    public async Task A_confirmed_day_reset_by_the_plan_stays_confirmed()
+    {
+        await using var app = await NidApp.StartAsync(fixture);
+        var arrangement = await CreateAsync(app);
+        var url = $"{arrangement}/statements/2025-10";
+        await SaveAsync(app, url, new() { ["2025-10-07"] = Confirm }, cmg: "0");
+        await app.RawAsync(app.AdultA, HttpMethod.Put, $"{arrangement}/gaps", new { gaps = new[] { new { monday = "2025-10-06", weeks = 1 } } });
+        var saved = await JsonAsync(await SaveAsync(app, url, cmg: "0"));
+        Assert.Empty(saved.GetProperty("problems").EnumerateArray());
+        Assert.False(saved.GetProperty("days")[6].GetProperty("present").GetBoolean()); // Tuesday 7 October follows the gap
+        Assert.True(saved.GetProperty("days")[6].GetProperty("confirmed").GetBoolean());
+    }
+
+    [Fact]
+    public async Task Reopening_keeps_confirmations()
+    {
+        await using var app = await NidApp.StartAsync(fixture);
+        var url = $"{await CreateAsync(app)}/statements/2025-09";
+        await SaveAsync(app, url, new() { ["2025-09-02"] = Confirm }, cmg: "0");
+        Assert.Equal(HttpStatusCode.OK, (await ValidateAsync(app, url)).StatusCode);
+        Assert.True((await GetAsync(app, url)).GetProperty("days")[1].GetProperty("confirmed").GetBoolean());
+        Assert.Equal(HttpStatusCode.OK, (await app.RawAsync(app.AdultA, HttpMethod.Post, $"{url}/reopen")).StatusCode);
+        Assert.True((await GetAsync(app, url)).GetProperty("days")[1].GetProperty("confirmed").GetBoolean());
+    }
+
+    /// <summary>The month's total spreads every day again: what was confirmed day by day is no longer.</summary>
+    [Fact]
+    public async Task A_month_summary_clears_confirmations()
+    {
+        await using var app = await NidApp.StartAsync(fixture);
+        var url = $"{await CreateAsync(app)}/statements/2025-09";
+        await SaveAsync(app, url, new() { ["2025-09-02"] = Confirm });
+        var read = await GetAsync(app, url);
+        var response = await app.RawAsync(app.AdultA, HttpMethod.Put, url, new
+        {
+            days = Array.Empty<object>(), mileage = "0", version = read.GetProperty("version").GetUInt32(), summary = new { careDays = 10, hours = "85.5", absence = "family" },
+        });
+        Assert.Equal(HttpStatusCode.OK, response.StatusCode);
+        Assert.Equal(0, (await JsonAsync(response)).GetProperty("confirmedDays").GetInt32());
+    }
+
+    /// <summary>A client that does not know the flag (an older proposal, an agent) keeps what was confirmed.</summary>
+    [Fact]
+    public async Task A_save_without_confirmed_keeps_the_stored_confirmations()
+    {
+        await using var app = await NidApp.StartAsync(fixture);
+        var url = $"{await CreateAsync(app)}/statements/2025-10";
+        await SaveAsync(app, url, new() { ["2025-10-02"] = Confirm });
+        var read = await GetAsync(app, url);
+        var days = read.GetProperty("days").EnumerateArray().Select(Day).ToList();
+        days.ForEach(d => d.Remove("confirmed"));
+        Assert.Equal(HttpStatusCode.OK, (await app.RawAsync(app.AdultA, HttpMethod.Put, url,
+            new { days, mileage = "0", version = read.GetProperty("version").GetUInt32() })).StatusCode);
+        Assert.True((await GetAsync(app, url)).GetProperty("days")[1].GetProperty("confirmed").GetBoolean());
     }
 }

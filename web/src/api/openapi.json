@@ -47431,6 +47431,8 @@
           "state",
           "days",
           "mileage",
+          "careDays",
+          "confirmedDays",
           "problems",
           "missingReferenceMonths",
           "canWrite",
@@ -47555,6 +47557,23 @@
             "items": {
               "$ref": "#/components/schemas/LegalMinimumView"
             }
+          },
+          "today": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "format": "date"
+          },
+          "confirmedDays": {
+            "type": "integer",
+            "format": "int32",
+            "default": 0
+          },
+          "careDays": {
+            "type": "integer",
+            "format": "int32",
+            "default": 0
           }
         }
       },
@@ -73070,6 +73089,12 @@
               "null",
               "boolean"
             ]
+          },
+          "confirmed": {
+            "type": [
+              "null",
+              "boolean"
+            ]
           }
         }
       },
@@ -73080,6 +73105,7 @@
           "present",
           "lunch",
           "snack",
+          "confirmed",
           "changed"
         ],
         "type": "object",
@@ -73138,6 +73164,10 @@
               "null",
               "string"
             ]
+          },
+          "confirmed": {
+            "type": "boolean",
+            "default": false
           }
         }
       },

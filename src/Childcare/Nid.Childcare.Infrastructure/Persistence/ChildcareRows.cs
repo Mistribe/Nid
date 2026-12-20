@@ -126,6 +126,7 @@ public sealed class StatementDayRow
     public bool Lunch { get; set; }
     public bool Snack { get; set; }
     public string? Absence { get; set; }
+    public bool Confirmed { get; set; }
 }
 
 /// <summary>#94: a nanny at home; the item is the registry's, this row holds its import mark.</summary>
