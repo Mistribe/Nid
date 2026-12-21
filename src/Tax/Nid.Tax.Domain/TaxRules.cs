@@ -165,14 +165,14 @@ public sealed record TaxRules(
 
     /// <summary>
     /// The annual social security ceiling (PASS) of <paramref name="year"/>, as the PER ceilings use it: the 2024 one gives the 4 637 € and
-    /// 37 094 € of 2025, the 2025 one the 4 710 € and 37 680 € of 2026 (impots.gouv.fr). 2026: arrêté du 22 décembre 2025.
+    /// 37 094 € of 2025, the 2025 one the 4 710 € and 37 680 € of 2026 (impots.gouv.fr). 2026: arrêté du 22 décembre 2025; 2027: arrêté du 18 novembre 2026.
     /// An earlier year reads the first one, a later year carries the last one forward.
     /// </summary>
     public static decimal Pass(int year) => Passes[Math.Clamp(year, Passes.Keys.Min(), Passes.Keys.Max())];
 
     private static readonly Dictionary<int, decimal> Passes = new()
     {
-        [2019] = 40_524m, [2020] = 41_136m, [2021] = 41_136m, [2022] = 41_136m, [2023] = 43_992m, [2024] = 46_368m, [2025] = 47_100m, [2026] = 48_060m,
+        [2019] = 40_524m, [2020] = 41_136m, [2021] = 41_136m, [2022] = 41_136m, [2023] = 43_992m, [2024] = 46_368m, [2025] = 47_100m, [2026] = 48_060m, [2027] = 48_900m,
     };
 
     /// <summary>Employee contributions withheld from the gross, by status (spec §2): an approximation, the payslip's own rate varies.</summary>
