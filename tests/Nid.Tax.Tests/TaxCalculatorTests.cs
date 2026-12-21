@@ -521,7 +521,8 @@ public class TaxCalculatorTests
     [InlineData(2025, 4_637, 37_094)] // the 2024 PASS, 46 368 (brochure IR 2026)
     [InlineData(2026, 4_710, 37_680)] // the 2025 PASS, 47 100 (impots.gouv.fr, épargne retraite)
     [InlineData(2027, 4_806, 38_448)] // the 2026 PASS, 48 060
-    [InlineData(2028, 4_806, 38_448)] // carried forward
+    [InlineData(2028, 4_890, 39_120)] // the 2027 PASS, 48 900
+    [InlineData(2029, 4_890, 39_120)] // carried forward
     public void The_estimated_ceiling_reads_the_previous_years_pass(int year, int floor, int cap)
     {
         Assert.Equal(floor, TaxCalculator.Compute(Inputs([Other(30_000m)], year: year)).Declarants[0].Per!.Ceiling);

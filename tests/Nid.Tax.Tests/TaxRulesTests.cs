@@ -62,7 +62,8 @@ public class TaxRulesTests
     [InlineData(2024, 46_368)]
     [InlineData(2025, 47_100)]
     [InlineData(2026, 48_060)] // arrêté du 22 décembre 2025
-    [InlineData(2027, 48_060)] // carried forward
+    [InlineData(2027, 48_900)] // arrêté du 18 novembre 2026
+    [InlineData(2028, 48_900)] // carried forward
     public void The_pass_of_a_year(int year, int pass) => Assert.Equal(pass, TaxRules.Pass(year));
 
     /// <summary>The first bracket, the family cap per half share and the couple's décote base of each past year (CGI art. 197, OpenFisca France).</summary>
