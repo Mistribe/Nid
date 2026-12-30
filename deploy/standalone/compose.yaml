@@ -84,7 +84,7 @@ services:
   postgres:
     profiles: [postgres]
     <<: *hardened
-    image: ${NID_POSTGRES_IMAGE:-ghcr.io/mistribe/nid-postgres:latest@sha256:92c57487cacfc5a096597d2ba07c32c68774c3f6c5f9f2df28472801ab80c3e6}
+    image: ${NID_POSTGRES_IMAGE:-ghcr.io/mistribe/nid-postgres:latest@sha256:a2adc152f34e6d55e40fda93c4fdba53577c96ee1031cd0db7f90630a41d423f}
     # The image's own postgres user: a fresh volume is already its own, so no capability is needed to change owners.
     user: "999:999"
     environment:
