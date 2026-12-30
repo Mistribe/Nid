@@ -47,6 +47,8 @@
     <PackageVersion Include="Aspire.Hosting.Dotnet" Version="17.0.2" />
     <PackageVersion Include="Aspire.Hosting.PostgreSQL" Version="17.0.2" />
     <PackageVersion Include="Aspire.Hosting.JavaScript" Version="17.0.2" />
+    <!-- Pinned transitively: Aspire.Hosting 17.0.2 brings YamlDotNet 18.1.0, which fails NuGet audit (GHSA-r5w3-c3gf-w53h). -->
+    <PackageVersion Include="YamlDotNet" Version="18.1.2" />
     <PackageVersion Include="Quartz" Version="4.10.0" />
     <!-- Rotated log files (#267): Microsoft.Extensions.Logging has no file provider. -->
     <PackageVersion Include="Serilog.Extensions.Logging" Version="11.0.1" />
