@@ -4,7 +4,8 @@ services:
   proxy:
     image: caddy:2-alpine@sha256:003a97808e781aa9f7e75cc2f43d34d461099031faf5e20faefb9f61126836f0
     volumes: [./local/Caddyfile:/etc/caddy/Caddyfile:ro]
-    ports: ["443:443"]
+    # Loopback only: some GitHub runners hold 127.0.0.2:443, so 0.0.0.0:443 cannot be bound (actions/runner-images#15496).
+    ports: ["127.0.0.1:443:443"]
     networks:
       edge:
         # nid reaches Pocket ID at its public URL: inside the stack, that name must lead to this proxy.
