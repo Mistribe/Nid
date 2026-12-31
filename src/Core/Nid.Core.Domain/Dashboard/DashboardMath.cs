@@ -66,7 +66,7 @@ public static class DashboardMath
         foreach (var (holding, converted) in holdings)
         {
             if (holding.Value is not { } value || converted.Amount is not { } amount || value.Amount == 0m) continue;
-            if (holding.Module == "loans")
+            if (holding.Module == "loans" || holding.Module == "companies" && value.Amount < 0m) // an SCI that owes more than its house
             {
                 debts += amount;
                 continue;
@@ -96,9 +96,9 @@ public static class DashboardMath
             target);
     }
 
-    /// <summary>A holding's slices, or without them its module's: a property is real estate, locked; anything else is guessed as other.</summary>
+    /// <summary>A holding's slices, or without them its module's: a property or an SCI is real estate, locked; anything else is guessed as other.</summary>
     public static IReadOnlyList<AllocationSlice> SlicesOf(Holding holding, decimal amount)
-        => holding.Slices ?? (holding.Module == "properties"
+        => holding.Slices ?? (holding.Module is "properties" or "companies"
             ? [new AllocationSlice(AllocationClasses.RealEstate, AllocationLiquidity.Locked, amount, false)]
             : [new AllocationSlice(AllocationClasses.Other, AllocationLiquidity.Days, amount, true)]);
 

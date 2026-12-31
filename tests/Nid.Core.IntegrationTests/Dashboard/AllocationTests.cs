@@ -45,6 +45,22 @@ public class AllocationTests(PostgresFixture fixture, SharedNidApp shared) : ICl
     }
 
     [Fact]
+    public async Task An_SCI_is_locked_real_estate_and_a_debt_when_it_owes_more_than_its_house()
+    {
+        await using var app = await NidApp.StartAsync(fixture);
+        await CompanyApi.NewCompanyAsync(app, CompanyApi.Tilleuls(app));
+        await CompanyApi.NewCompanyAsync(app, CompanyApi.Body(CompanyApi.Statement("2025-10-01", "10000", "50000"), "shared", CompanyApi.Partner(app.AdultA, 1)));
+
+        var allocation = await AllocationAsync(app, app.AdultA);
+
+        Assert.Equal("162000.00", Amount(Assert.Single(Lines(allocation, "classes")).Value.GetProperty("amount")));
+        Assert.Equal(["real_estate"], Lines(allocation, "classes").Keys);
+        Assert.Equal(["locked"], Lines(allocation, "liquidity").Keys);
+        Assert.Equal("-40000.00", Amount(allocation.GetProperty("debts")));
+        Assert.Equal("0.00", Amount(allocation.GetProperty("approximate")));
+    }
+
+    [Fact]
     public async Task The_assets_split_by_class_and_liquidity_the_debts_apart_summing_to_the_net_worth()
     {
         await using var app = await NidApp.StartAsync(fixture);

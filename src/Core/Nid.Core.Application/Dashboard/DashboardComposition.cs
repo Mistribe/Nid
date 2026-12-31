@@ -148,7 +148,7 @@ public static class DashboardComposition
                 h.Converted.Missing, h.Holding.AsOf, h.Holding.Stale, h.Holding.Estimated, h.Holding.ValuedOn ?? h.Holding.AsOf))
             .ToList();
         var peopleMissing = holdings.Select(h => h.Converted.Missing).OfType<string>().Order(StringComparer.Ordinal).FirstOrDefault();
-        var people = peopleMissing is null ? People(holdings.Select(h => (h.Holding.Owners, h.Converted.Amount)), persons, reference) : null;
+        var people = peopleMissing is null ? People(holdings.SelectMany(h => PartsOf(h.Holding, h.Converted.Amount, reference, rates, today)), persons, reference) : null;
 
         var upcoming = events.Where(e => !UpcomingKinds.IsTodo(e.Kind))
             .Select(e => new DashboardEventView(e.On, e.Kind, e.Item, e.Module, e.Name, e.Label,
@@ -180,15 +180,21 @@ public static class DashboardComposition
             [.. spending.SelectMany(p => p.UnattachedCards ?? [])]);
     }
 
-    /// <summary>Spec decision 2: value × share, pro rata; a person at zero is left out; percent of the persons' total.</summary>
+    /// <summary>Spec decision 2: value × share, pro rata; or each person's own amount, at the same rate, when the holding knows it (an SCI).</summary>
+    private static IEnumerable<(PersonId Person, decimal Amount)> PartsOf(
+        Holding holding, decimal? converted, Currency reference, RateTable rates, LocalDate today)
+        => (holding.Value, converted) is not ({ } value, { } amount) ? []
+            : holding.ByPerson is { } own
+                ? own.Select(p => (p.Key, rates.TryConvert(p.Value, value.Currency, reference, today, projected: false, out var part, out _) ? part : 0m))
+                : holding.Owners.Select(o => (o.PersonId, amount * o.ShareBp / 10_000m));
+
+    /// <summary>A person at zero is left out; percent of the persons' total.</summary>
     private static List<DashboardPersonView> People(
-        IEnumerable<(IReadOnlyList<OwnerShare> Owners, decimal? Amount)> holdings, IReadOnlyList<PersonInfo> persons, Currency reference)
+        IEnumerable<(PersonId Person, decimal Amount)> parts, IReadOnlyList<PersonInfo> persons, Currency reference)
     {
         var shares = new Dictionary<PersonId, decimal>();
-        foreach (var (owners, amount) in holdings)
-            if (amount is { } a)
-                foreach (var owner in owners)
-                    shares[owner.PersonId] = shares.GetValueOrDefault(owner.PersonId) + a * owner.ShareBp / 10_000m;
+        foreach (var (person, amount) in parts)
+            shares[person] = shares.GetValueOrDefault(person) + amount;
         var total = shares.Values.Sum();
         // OrderBy is stable: ListAsync gives creation order, so adults keep theirs, then dependents keep theirs.
         return persons.OrderBy(p => p.Kind == PersonKind.Adult ? 0 : 1)

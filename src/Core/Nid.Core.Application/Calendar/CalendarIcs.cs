@@ -76,6 +76,7 @@ public static class CalendarIcs
         "income" => $"/income/{id}",
         "properties" => $"/properties/{id}",
         "loans" => $"/loans/{id}",
+        "companies" => $"/companies/{id}",
         "assets" => $"/other-assets/{id}",
         _ => $"/investments/{id}",
     };
