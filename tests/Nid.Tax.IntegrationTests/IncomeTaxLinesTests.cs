@@ -1,3 +1,4 @@
+using System.Text.Json;
 using Nid.Core.Contracts;
 using Nid.Tax.Contracts;
 using Nid.Platform.Contracts;
@@ -68,7 +69,7 @@ public class IncomeTaxLinesTests(PostgresFixture fixture) : IClassFixture<Postgr
     }
 
     [Fact]
-    public async Task A_pension_and_alimony_received_go_to_the_pension_line()
+    public async Task A_pension_and_alimony_received_go_to_a_line_each()
     {
         await using var app = await NidApp.StartAsync(fixture);
         var pension = await app.NewIncomeSourceAsync("Retraite A", app.AdultA, kind: "pension");
@@ -80,9 +81,29 @@ public class IncomeTaxLinesTests(PostgresFixture fixture) : IClassFixture<Postgr
         var lines = await LinesAsync(app, app.AdultA, VisibilityScope.Me);
 
         // The net taxable where entered, else the net paid.
-        Assert.Equal(2000m + 1900m + 300m, Sum(lines, TaxLineCodes.Pension));
-        Assert.All(lines.Where(l => l.Code == TaxLineCodes.Pension), l => Assert.Equal(app.AdultA, l.Person));
+        Assert.Equal(2000m + 1900m, Sum(lines, TaxLineCodes.Pension));
+        Assert.Equal(300m, Sum(lines, TaxLineCodes.AlimonyReceived));
+        Assert.All(lines.Where(l => l.Code is TaxLineCodes.Pension or TaxLineCodes.AlimonyReceived), l => Assert.Equal(app.AdultA, l.Person));
         Assert.DoesNotContain(lines, l => l.Code == TaxLineCodes.Unsupported);
+    }
+
+    [Theory]
+    [InlineData("12000", "3000.00", true)] // no tax in 2025: the 2025 allowance still applies
+    [InlineData("60000", "1000.00", false)]
+    public async Task The_2026_retirement_allowance_reads_the_2025_tax(string pension2025, string allowance, bool waived)
+    {
+        await using var app = await NidApp.StartAsync(fixture);
+        var pension = await app.NewIncomeSourceAsync("Retraite A", app.AdultA, kind: "pension");
+        await PhaseAsync(app, app.AdultA, pension, "Avant", "2025-01-31", pension2025, null, pension2025);
+        await PhaseAsync(app, app.AdultA, pension, "Après", "2026-01-31", "30000", null, "30000");
+
+        var response = await app.RawAsync(app.AdultA, HttpMethod.Get, "/api/v1/tax?year=2026&scope=household");
+        await Ok(response);
+        var estimate = JsonDocument.Parse(await response.Content.ReadAsStringAsync(TestContext.Current.CancellationToken)).RootElement;
+
+        Assert.Equal(waived, estimate.GetProperty("inputs").GetProperty("retirementCapWaived").GetBoolean());
+        Assert.Contains(estimate.GetProperty("result").GetProperty("declarants").EnumerateArray(),
+            d => d.GetProperty("pensions").GetString() == "30000.00" && d.GetProperty("pensionAllowance").GetString() == allowance);
     }
 
     [Fact]

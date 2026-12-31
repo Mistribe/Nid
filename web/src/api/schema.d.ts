@@ -49230,6 +49230,7 @@ export interface components {
             disabled: boolean;
             /** @default false */
             over65: boolean;
+            retirementPensions?: null | string;
         };
         TaxDeclarationView: {
             boxes: components["schemas"]["Tax2042BoxView"][];
@@ -49343,6 +49344,8 @@ export interface components {
              * @default 0
              */
             alternateUnder6: number;
+            /** @default false */
+            retirementCapWaived: boolean;
         };
         TaxMilestoneView: {
             code: string;

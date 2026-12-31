@@ -77021,6 +77021,12 @@
           "over65": {
             "type": "boolean",
             "default": false
+          },
+          "retirementPensions": {
+            "type": [
+              "null",
+              "string"
+            ]
           }
         }
       },
@@ -77295,7 +77301,8 @@
           "alternateCustody",
           "singleParent",
           "disabledDependents",
-          "alternateUnder6"
+          "alternateUnder6",
+          "retirementCapWaived"
         ],
         "type": "object",
         "properties": {
@@ -77419,6 +77426,10 @@
             "type": "integer",
             "format": "int32",
             "default": 0
+          },
+          "retirementCapWaived": {
+            "type": "boolean",
+            "default": false
           }
         }
       },

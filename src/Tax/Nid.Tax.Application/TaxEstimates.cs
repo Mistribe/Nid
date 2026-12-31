@@ -21,7 +21,7 @@ public sealed partial class TaxEstimates(
         if (read.TryGetFailure(out var failure)) return Result.Failure<TaxEstimateView>(failure!);
         read.TryGetValue(out var r);
         var (lines, stored, people, previous) = (r!.Lines, r.Stored, r.People, r.PreviousYearIncome);
-        var (inputs, notices, columns) = Assemble(year, lines, r.Effective, people, previous, r.ReferenceBefore);
+        var (inputs, notices, columns) = Assemble(year, lines, r.Effective, people, previous, r.ReferenceBefore, r.RetirementCapWaived);
         var adults = Adults(people);
         var result = TaxCalculator.Compute(inputs);
         // The history below asks for this very year: hand it the figure instead of reading every module again.
@@ -141,7 +141,7 @@ public sealed partial class TaxEstimates(
         var read = await ReadAsync(year, scope, today, ct);
         if (read.TryGetFailure(out var failure)) return Result.Failure<TaxInputs>(failure!);
         read.TryGetValue(out var r);
-        return Result.Success(Assemble(year, r!.Lines, r.Effective, r.People, r.PreviousYearIncome, r.ReferenceBefore).Inputs);
+        return Result.Success(Assemble(year, r!.Lines, r.Effective, r.People, r.PreviousYearIncome, r.ReferenceBefore, r.RetirementCapWaived).Inputs);
     }
 
     /// <summary>
@@ -162,7 +162,7 @@ public sealed partial class TaxEstimates(
         var read = await ReadAsync(year, scope, today, ct);
         if (read.TryGetFailure(out var failure)) return Result.Failure<TaxComputation>(failure!);
         read.TryGetValue(out var r);
-        var (inputs, _, _) = Assemble(year, r!.Lines, r.Effective, r.People, r.PreviousYearIncome, r.ReferenceBefore);
+        var (inputs, _, _) = Assemble(year, r!.Lines, r.Effective, r.People, r.PreviousYearIncome, r.ReferenceBefore, r.RetirementCapWaived);
         return Result.Success(computed[key] = new TaxComputation(TaxCalculator.Compute(inputs), r.Lines.Count > 0 || r.Stored?.Year == year));
     }
 
@@ -209,7 +209,8 @@ public sealed partial class TaxEstimates(
     /// </summary>
     private sealed record Read(
         IReadOnlyList<TaxLine> Lines, StoredTaxProfile? Stored, IReadOnlyList<PersonInfo> People, IReadOnlyDictionary<Guid, decimal> PreviousYearIncome,
-        TaxProfile Effective, TaxCarryOver? Carry, IReadOnlyList<StoredTaxAssessment> YearNotices, (decimal N1, decimal N2)? ReferenceBefore);
+        TaxProfile Effective, TaxCarryOver? Carry, IReadOnlyList<StoredTaxAssessment> YearNotices, (decimal N1, decimal N2)? ReferenceBefore,
+        bool RetirementCapWaived);
 
     /// <summary>
     /// Every module's lines for the year, the year's profile (with the notices of the year before laid over it) and the household, then
@@ -251,7 +252,29 @@ public sealed partial class TaxEstimates(
             income.TryGetValue(out var value);
             previous = value!;
         }
-        return Result.Success(new Read(lines, stored, people, previous, effective, carry, notices.Where(n => n.Assessment.Year == year).ToList(), referenceBefore));
+        var capWaived = false;
+        if (withPreviousYear && year == 2026 && lines.Any(l => l.Code == TaxLineCodes.Pension))
+        {
+            var before = await InputsAsync(year - 1, scope, today, ct);
+            if (before.TryGetFailure(out var beforeFailure))
+                return Result.Failure<Read>(beforeFailure!);
+            before.TryGetValue(out var inputs);
+            capWaived = RetirementCapWaived(inputs!, notices.Where(n => n.Assessment.Year == year - 1).Select(n => n.Assessment.TaxBeforeCredits).ToList());
+        }
+        return Result.Success(new Read(
+            lines, stored, people, previous, effective, carry, notices.Where(n => n.Assessment.Year == year).ToList(), referenceBefore, capWaived));
+    }
+
+    /// <summary>
+    /// Loi n° 2026-1330 art. 7 II: a household that had a retirement pension in 2025 and whose 2025 tax, before the credits, was under the
+    /// 61 € of CGI art. 1657 1 bis keeps the 2025 pension allowance for 2026. The notices' tax when they all print it, else the estimate's.
+    /// </summary>
+    internal static bool RetirementCapWaived(TaxInputs before, IReadOnlyList<decimal?> noticesTax)
+    {
+        if (!before.Declarants.Any(d => d.RetirementPensions > 0m)) return false;
+        if (noticesTax.Count > 0 && noticesTax.All(t => t is not null)) return noticesTax.Sum() < 61m;
+        var r = TaxCalculator.Compute(before);
+        return r.GrossTax - r.Decote - r.PinelReduction - r.DonationReduction + r.CapitalFlatTax < 61m;
     }
 
     /// <summary>
