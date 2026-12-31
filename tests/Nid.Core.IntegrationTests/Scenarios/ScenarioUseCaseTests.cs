@@ -118,6 +118,20 @@ public class ScenarioUseCaseTests(PostgresFixture fixture) : IClassFixture<Postg
     }
 
     [Fact]
+    public async Task An_SCI_never_funds_a_purchase()
+    {
+        await using var app = await NidApp.StartAsync(fixture);
+        await ValuedEnvelopeAsync(app, app.AdultA, "Livret", 40_000m);
+        var company = new ItemId(await CompanyApi.NewCompanyAsync(app, CompanyApi.Tilleuls(app)));
+
+        var (_, failure) = await app.InvokeAsync(app.AdultA, Create(app, app.AdultA, Doc([new FundingLine(company, 10_000m)])), TestContext.Current.CancellationToken);
+        var result = await OkAsync<ScenarioResultView>(app, app.AdultA, new SimulateScenarioQuery(VisibilityScope.Household, Doc()));
+
+        Assert.Equal(("scenario.funding_not_found", "funding[0].item"), (failure?.Code, FieldErrors.Of(failure!)![0].Path));
+        Assert.Equal("202000.00", result.Points[0].Without.Amount); // counted once: the savings and the household's 162 000
+    }
+
+    [Fact]
     public async Task A_locked_envelope_is_refused_as_funding()
     {
         await using var app = await NidApp.StartAsync(fixture);

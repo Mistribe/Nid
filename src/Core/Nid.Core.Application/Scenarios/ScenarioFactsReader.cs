@@ -73,8 +73,8 @@ public sealed class ScenarioFactsReader(
             return total;
         }
 
-        // Review Focus 1: properties and loans come from IRealEstateProjection, never also from their dashboard holding.
-        var savings = w!.SelectMany(p => p.Holdings).Where(h => h.Module is not ("properties" or "loans")).Select(h =>
+        // Review Focus 1: properties, loans and SCIs come from IRealEstateProjection, never also from their dashboard holding.
+        var savings = w!.SelectMany(p => p.Holdings).Where(h => h.Module is not ("properties" or "loans" or "companies")).Select(h =>
         {
             var (amount, miss) = DashboardMath.Convert(h.Value, reference, rates, today);
             if (miss is not null) missing.Add(miss);

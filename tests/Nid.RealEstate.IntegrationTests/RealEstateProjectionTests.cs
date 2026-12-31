@@ -74,6 +74,19 @@ public class RealEstateProjectionTests(PostgresFixture fixture) : IClassFixture<
     }
 
     [Fact]
+    public async Task A_companys_house_grows_its_debts_do_not()
+    {
+        await using var app = await NidApp.StartAsync(fixture);
+        await CompanyApi.NewCompanyAsync(app, CompanyApi.Tilleuls(app));
+
+        var projection = await ProjectAsync(app, app.AdultA, growth: 0.02m);
+
+        Assert.Equal(162_000m, projection.Months[0].PropertyValue);
+        Assert.Equal(166_800m, projection.Months[12].PropertyValue); // house 306 000, shares 196 000: 80 % of them, and Alice's 10 000
+        Assert.All(projection.Months, m => Assert.Equal((0m, 0m), (m.Debt, m.LoanPayments))); // the SCI's loan is the SCI's
+    }
+
+    [Fact]
     public async Task Debt_and_payments_follow_the_schedule()
     {
         await using var app = await NidApp.StartAsync(fixture);
