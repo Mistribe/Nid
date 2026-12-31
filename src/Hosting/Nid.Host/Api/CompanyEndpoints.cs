@@ -169,7 +169,7 @@ public static class CompanyEndpoints
             if (p?.Shares is not { } shares) // nullable annotations stop at collection elements
                 reader.Add($"partners[{i}].shares", "request.required", "The number of shares is required.");
             else
-                partners.Add(new CompanyPartner(p.Id ?? Guid.NewGuid(), p.PersonId is { } person ? new PersonId(person) : null, p.Name?.Trim(), shares));
+                partners.Add(new CompanyPartner(p.Id ?? Guid.CreateVersion7(), p.PersonId is { } person ? new PersonId(person) : null, p.Name?.Trim(), shares));
         }
         return partners;
     }

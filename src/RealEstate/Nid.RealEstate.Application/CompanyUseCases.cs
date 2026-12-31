@@ -152,9 +152,9 @@ public sealed class CreateCompanyHandler(IItemRegistry items, ICompanyStore comp
             return Result.Failure<ItemId>(CompanyCheck.AtPartners(failure!));
         created.TryGetValue(out var id);
 
-        var ids = command.Partners.ToDictionary(p => p.Id, _ => Guid.NewGuid());
+        var ids = command.Partners.ToDictionary(p => p.Id, _ => Guid.CreateVersion7());
         await companies.CreateAsync(id, command.HouseLabel, command.Note, command.Partners.Select(p => p with { Id = ids[p.Id] }).ToList(),
-            command.First with { Id = Guid.NewGuid(), Owed = command.First.Owed.ToDictionary(o => ids[o.Key], o => o.Value) }, ct);
+            command.First with { Id = Guid.CreateVersion7(), Owed = command.First.Owed.ToDictionary(o => ids[o.Key], o => o.Value) }, ct);
         return Result.Success(id);
     }
 }
@@ -194,7 +194,7 @@ public sealed class EditCompanyHandler(
 
         var known = company.Partners.Select(p => p.Id).ToHashSet();
         await companies.UpdateAsync(command.ItemId, command.HouseLabel, command.Note,
-            partners.Select(p => known.Contains(p.Id) ? p : p with { Id = Guid.NewGuid() }).ToList(), ct);
+            partners.Select(p => known.Contains(p.Id) ? p : p with { Id = Guid.CreateVersion7() }).ToList(), ct);
         return Result.Success(command.ItemId);
     }
 }
@@ -210,7 +210,7 @@ public sealed class SaveCompanyStatementHandler(IItemRegistry items, ICompanySto
             return Result.Failure<ItemId>(failure!);
         loaded.TryGetValue(out var found);
 
-        var statement = command.New ? command.Statement with { Id = Guid.NewGuid() } : command.Statement;
+        var statement = command.New ? command.Statement with { Id = Guid.CreateVersion7() } : command.Statement;
         if (!command.New && found.Company.Statements.All(s => s.Id != statement.Id))
             return Result.Failure<ItemId>(new NotFoundFailure("company_statement", statement.Id.ToString()));
         if (CompanyRules.Statement(statement, found.Company.Partners, await calendar.TodayAsync(ct)) is { } refused)
