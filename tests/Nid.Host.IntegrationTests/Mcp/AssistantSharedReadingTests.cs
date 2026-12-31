@@ -65,6 +65,8 @@ public sealed class AssistantSharedReadingTests(PostgresFixture fixture) : IClas
         ["get_loans_overview"] = new { scope = "me" },
         ["list_properties"] = new { scope = "me" },
         ["get_property"] = new { id = data.Properties["P-A"].Value },
+        ["list_companies"] = new { scope = "me" },
+        ["get_company"] = new { id = data.Companies["P-A"].Value },
         ["list_assets"] = new { scope = "me" },
         ["get_asset"] = new { id = data.Assets["P-A"].Value },
         ["list_asset_costs"] = new { id = data.Assets["P-A"].Value },

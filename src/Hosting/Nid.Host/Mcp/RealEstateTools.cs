@@ -53,6 +53,24 @@ public sealed class RealEstateTools
         Tenancies = detail.Tenancies.Select(t => t with { TenantNames = null, LandlordName = null, LandlordAddress = null }).ToList(),
     };
 
+    [McpServerTool(Name = "list_companies", ReadOnly = true)]
+    [Description("The SCIs (companies holding one house) the household has shares in, archived ones included, each with the part of its value that is the household's. " + McpSetup.Untrusted)]
+    public static Task<CallToolResult> ListCompanies(IServiceProvider services,
+        [Description("'household' (default) or 'me'.")] string? scope = null, CancellationToken ct = default)
+        => McpCalls.RunAsync(services, r => new ListCompaniesQuery(r.Scope(scope)), ct);
+
+    [McpServerTool(Name = "get_company", ReadOnly = true)]
+    [Description("One SCI: its house, loan and shares value today, each partner's part, and its dated statements. A partner outside the household is not named. " + McpSetup.Untrusted)]
+    public static Task<CallToolResult> GetCompany(IServiceProvider services, [Description("The SCI's id.")] Guid id, CancellationToken ct = default)
+        => McpCalls.RunAsync(services, () => new GetCompanyQuery(new ItemId(id)), WithoutOutsideNames, ct);
+
+    /// <summary>SCI spec: the name of a partner outside the household never leaves through MCP.</summary>
+    private static CompanyDetail WithoutOutsideNames(CompanyDetail detail)
+    {
+        var n = 0;
+        return detail with { Partners = detail.Partners.Select(p => p.Name is null ? p : p with { Name = $"Outside partner {++n}" }).ToList() };
+    }
+
     [McpServerTool(Name = "get_rent_revisions", ReadOnly = true)]
     [Description("The yearly rent revisions due (IRL): each tenancy's anniversary, the two IRL values, the current and the new rent. " + McpSetup.Untrusted)]
     public static Task<CallToolResult> GetRentRevisions(IServiceProvider services,

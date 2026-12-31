@@ -1,6 +1,6 @@
 # Modèle de données du module RealEstate : le bien, la location, les coûts
 
-> Statut : brouillon issu de la discussion technique. Décrit le bien immobilier, ses charges récurrentes prévues, ses baux, et les calculs de valeur nette, de coût réel et de rendement. Les crédits sont dans `loans.md`.
+> Statut : brouillon issu de la discussion technique. Décrit le bien immobilier, ses charges récurrentes prévues, ses baux, et les calculs de valeur nette, de coût réel et de rendement. Les crédits sont dans `loans.md`. Une maison détenue par une SCI est dans `companies.md`.
 > Références : `../Project.md` §8, `../core-data-model.md` §5 (valorisations et flux), `loans.md`, `../import-format.md`, `../architecture.md` §5.
 
 ---
