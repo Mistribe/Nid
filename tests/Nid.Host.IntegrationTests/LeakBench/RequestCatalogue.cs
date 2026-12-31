@@ -920,6 +920,19 @@ public static class RequestCatalogue
         new(typeof(PropertyDeletionQuery), true, (_, item) => new PropertyDeletionQuery(item)),
         new(typeof(DeletePropertyCommand), true, (_, item) => new DeletePropertyCommand(item, 1)),
 
+        // An SCI's partners are persons or names, never items: no BuildNamingAnother. Version 1 is never a row's xmin.
+        new(typeof(ListCompaniesQuery), false, (_, _) => new ListCompaniesQuery(VisibilityScope.Me)),
+        new(typeof(GetCompanyQuery), true, (_, item) => new GetCompanyQuery(item)),
+        new(typeof(CreateCompanyCommand), false, (d, _) => new CreateCompanyCommand("bench", "bench", null, Visibility.Shared, ShareLevel.View,
+            [new CompanyPartner(Guid.NewGuid(), d.App.AdultA, null, 1)], BenchCompanyStatement)),
+        new(typeof(EditCompanyCommand), true, (_, item) => new EditCompanyCommand(item, "bench", "bench", null, null, null, null, 1)),
+        new(typeof(SaveCompanyStatementCommand), true, (_, item) => new SaveCompanyStatementCommand(item, BenchCompanyStatement, true, 1)),
+        new(typeof(DeleteCompanyStatementCommand), true, (_, item) => new DeleteCompanyStatementCommand(item, Guid.NewGuid(), 1)),
+        new(typeof(ArchiveCompanyCommand), true, (_, item) => new ArchiveCompanyCommand(item)),
+        new(typeof(UnarchiveCompanyCommand), true, (_, item) => new UnarchiveCompanyCommand(item)),
+        new(typeof(CompanyDeletionQuery), true, (_, item) => new CompanyDeletionQuery(item)),
+        new(typeof(DeleteCompanyCommand), true, (_, item) => new DeleteCompanyCommand(item, 1)),
+
         // A fact id is looked up by (id, item_id) in the Core (2A), as the envelopes': no BuildNamingAnother.
         new(typeof(RecordPropertyValuationCommand), true, (_, item) => new RecordPropertyValuationCommand(item, new LocalDate(2025, 1, 1), 1m, null)),
         new(typeof(VoidPropertyValuationCommand), true, (_, item) => new VoidPropertyValuationCommand(item, Guid.NewGuid())),
@@ -952,6 +965,9 @@ public static class RequestCatalogue
         new(typeof(GetRentArrearsQuery), false, (_, _) => new GetRentArrearsQuery(VisibilityScope.Me)),
         new(typeof(GetRentRevisionsQuery), false, (_, _) => new GetRentRevisionsQuery(VisibilityScope.Me)),
     ];
+
+    private static CompanyStatement BenchCompanyStatement =>
+        new(Guid.NewGuid(), new LocalDate(2025, 1, 2), 1_000m, 0m, new Dictionary<Guid, decimal>(), null);
 
     /// <summary>The sale of <paramref name="property"/> in eight months, its net worth over 10 years.</summary>
     internal static SaleScenario BenchSale(ItemId property) => new(1, property, new LocalDate(2026, 6, 1), 300_000m, 10_000m, 0m, 10);

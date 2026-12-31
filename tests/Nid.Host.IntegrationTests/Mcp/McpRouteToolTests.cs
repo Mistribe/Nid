@@ -17,6 +17,7 @@ public class McpRouteToolTests(PostgresFixture fixture) : IClassFixture<Postgres
     /// <summary>The writes no tool proposes, on purpose (<see cref="RouteActions"/>' summary).</summary>
     private static readonly string[] NotProposed =
     [
+        "/realestate/companies", // the SCI is read only for now: proposals are a follow-up (#932)
         "/api/v1/admin/", "/api/v1/ai/", "/api/v1/platform/imports", "/api/v1/core/proposals", "/api/v1/core/me/", "/api/v1/core/fx-rates/",
         "/api/v1/subscriptions/catalog/sync", "/api/v1/investments/prices/sync", "/price/accept", "/api/v1/realestate/irl/sync",
         // #11: an admin's « update now » of the public sales data, a heavy download that writes nothing of the household's.

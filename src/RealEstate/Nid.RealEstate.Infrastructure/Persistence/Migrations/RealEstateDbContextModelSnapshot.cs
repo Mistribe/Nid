@@ -17,14 +17,14 @@ partial class RealEstateDbContextModelSnapshot : ModelSnapshot
     // If you encounter a merge conflict in the line below, it means you need to
     // discard one of the migration branches and recreate its migrations on top of
     // the other branch. See https://aka.ms/efcore-docs-migrations-conflicts for more info.
-    public override string LastMigrationId => "20261201115011_DvfSaleNearby11";
+    public override string LastMigrationId => "20261231191414_Company";
 
     protected override void BuildModel(ModelBuilder modelBuilder)
     {
 #pragma warning disable 612, 618
         modelBuilder
             .HasDefaultSchema("realestate")
-            .HasAnnotation("ProductVersion", "11.0.0")
+            .HasAnnotation("ProductVersion", "11.0.1")
             .HasAnnotation("Relational:MaxIdentifierLength", 63);
 
         NpgsqlModelBuilderExtensions.UseIdentityByDefaultColumns(modelBuilder);
@@ -131,6 +131,165 @@ partial class RealEstateDbContextModelSnapshot : ModelSnapshot
                         t.ExcludeFromMigrations();
 
                         t.HasCheckConstraint("ck_audit_log_category", "category in ('write','security','import')");
+                    });
+            });
+
+        modelBuilder.Entity("Nid.RealEstate.Infrastructure.Persistence.CompanyPartnerAccountRow", b =>
+            {
+                b.Property<Guid>("StatementId")
+                    .HasColumnType("uuid")
+                    .HasColumnName("statement_id");
+
+                b.Property<Guid>("PartnerId")
+                    .HasColumnType("uuid")
+                    .HasColumnName("partner_id");
+
+                b.Property<decimal>("Amount")
+                    .HasColumnType("numeric(19,4)")
+                    .HasColumnName("amount");
+
+                b.Property<Guid>("CompanyItemId")
+                    .HasColumnType("uuid")
+                    .HasColumnName("company_item_id");
+
+                b.HasKey("StatementId", "PartnerId")
+                    .HasName("pk_company_partner_account");
+
+                b.HasIndex("CompanyItemId")
+                    .HasDatabaseName("ix_company_partner_account_company_item_id");
+
+                b.HasIndex("PartnerId")
+                    .HasDatabaseName("ix_company_partner_account_partner_id");
+
+                b.ToTable("company_partner_account", "realestate", t =>
+                    {
+                        t.HasCheckConstraint("ck_company_partner_account_amount", "amount >= 0");
+                    });
+            });
+
+        modelBuilder.Entity("Nid.RealEstate.Infrastructure.Persistence.CompanyPartnerRow", b =>
+            {
+                b.Property<Guid>("Id")
+                    .HasColumnType("uuid")
+                    .HasColumnName("id");
+
+                b.Property<Guid>("CompanyItemId")
+                    .HasColumnType("uuid")
+                    .HasColumnName("company_item_id");
+
+                b.Property<string>("Name")
+                    .HasColumnType("text")
+                    .HasColumnName("name");
+
+                b.Property<Guid?>("PersonId")
+                    .HasColumnType("uuid")
+                    .HasColumnName("person_id");
+
+                b.Property<int>("Seq")
+                    .HasColumnType("integer")
+                    .HasColumnName("seq");
+
+                b.Property<int>("Shares")
+                    .HasColumnType("integer")
+                    .HasColumnName("shares");
+
+                b.HasKey("Id")
+                    .HasName("pk_company_partner");
+
+                b.HasIndex("CompanyItemId")
+                    .HasDatabaseName("ix_company_partner_company_item_id");
+
+                b.ToTable("company_partner", "realestate", t =>
+                    {
+                        t.HasCheckConstraint("ck_company_partner_identity", "num_nonnulls(person_id, name) = 1");
+
+                        t.HasCheckConstraint("ck_company_partner_shares", "shares >= 1");
+                    });
+            });
+
+        modelBuilder.Entity("Nid.RealEstate.Infrastructure.Persistence.CompanyRow", b =>
+            {
+                b.Property<Guid>("ItemId")
+                    .HasColumnType("uuid")
+                    .HasColumnName("item_id");
+
+                b.Property<string>("HouseLabel")
+                    .IsRequired()
+                    .HasColumnType("text")
+                    .HasColumnName("house_label");
+
+                b.Property<string>("ImportHash")
+                    .HasColumnType("char(64)")
+                    .HasColumnName("import_hash");
+
+                b.Property<string>("ImportRef")
+                    .HasColumnType("text")
+                    .HasColumnName("import_ref");
+
+                b.Property<Guid?>("ImportedBy")
+                    .HasColumnType("uuid")
+                    .HasColumnName("imported_by");
+
+                b.Property<string>("Note")
+                    .HasColumnType("text")
+                    .HasColumnName("note");
+
+                b.Property<uint>("Version")
+                    .IsConcurrencyToken()
+                    .ValueGeneratedOnAddOrUpdate()
+                    .HasColumnType("xid")
+                    .HasColumnName("xmin");
+
+                b.HasKey("ItemId")
+                    .HasName("pk_company");
+
+                b.HasIndex("ImportedBy", "ImportRef")
+                    .IsUnique()
+                    .HasDatabaseName("ix_company_imported_by_import_ref")
+                    .HasFilter("import_ref is not null");
+
+                b.ToTable("company", "realestate", t =>
+                    {
+                        t.HasCheckConstraint("ck_company_import", "(import_ref is null) = (import_hash is null) and (import_ref is null) = (imported_by is null)");
+                    });
+            });
+
+        modelBuilder.Entity("Nid.RealEstate.Infrastructure.Persistence.CompanyStatementRow", b =>
+            {
+                b.Property<Guid>("Id")
+                    .HasColumnType("uuid")
+                    .HasColumnName("id");
+
+                b.Property<LocalDate>("AsOf")
+                    .HasColumnType("date")
+                    .HasColumnName("as_of");
+
+                b.Property<Guid>("CompanyItemId")
+                    .HasColumnType("uuid")
+                    .HasColumnName("company_item_id");
+
+                b.Property<decimal>("HouseValue")
+                    .HasColumnType("numeric(19,4)")
+                    .HasColumnName("house_value");
+
+                b.Property<decimal>("LoanBalance")
+                    .HasColumnType("numeric(19,4)")
+                    .HasColumnName("loan_balance");
+
+                b.Property<string>("Note")
+                    .HasColumnType("text")
+                    .HasColumnName("note");
+
+                b.HasKey("Id")
+                    .HasName("pk_company_statement");
+
+                b.HasIndex("CompanyItemId", "AsOf")
+                    .IsUnique()
+                    .HasDatabaseName("ix_company_statement_company_item_id_as_of");
+
+                b.ToTable("company_statement", "realestate", t =>
+                    {
+                        t.HasCheckConstraint("ck_company_statement_amounts", "house_value > 0 and loan_balance >= 0");
                     });
             });
 
@@ -1193,6 +1352,43 @@ partial class RealEstateDbContextModelSnapshot : ModelSnapshot
 
                         t.HasCheckConstraint("ck_property_tenancy_irl_quarter", "irl_reference_quarter is null or irl_reference_quarter between 1 and 4");
                     });
+            });
+
+        modelBuilder.Entity("Nid.RealEstate.Infrastructure.Persistence.CompanyPartnerAccountRow", b =>
+            {
+                b.HasOne("Nid.RealEstate.Infrastructure.Persistence.CompanyPartnerRow", null)
+                    .WithMany()
+                    .HasForeignKey("PartnerId")
+                    .OnDelete(DeleteBehavior.Cascade)
+                    .IsRequired()
+                    .HasConstraintName("fk_company_partner_account_company_partner_partner_id");
+
+                b.HasOne("Nid.RealEstate.Infrastructure.Persistence.CompanyStatementRow", null)
+                    .WithMany()
+                    .HasForeignKey("StatementId")
+                    .OnDelete(DeleteBehavior.Cascade)
+                    .IsRequired()
+                    .HasConstraintName("fk_company_partner_account_company_statement_statement_id");
+            });
+
+        modelBuilder.Entity("Nid.RealEstate.Infrastructure.Persistence.CompanyPartnerRow", b =>
+            {
+                b.HasOne("Nid.RealEstate.Infrastructure.Persistence.CompanyRow", null)
+                    .WithMany()
+                    .HasForeignKey("CompanyItemId")
+                    .OnDelete(DeleteBehavior.Cascade)
+                    .IsRequired()
+                    .HasConstraintName("fk_company_partner_company_company_item_id");
+            });
+
+        modelBuilder.Entity("Nid.RealEstate.Infrastructure.Persistence.CompanyStatementRow", b =>
+            {
+                b.HasOne("Nid.RealEstate.Infrastructure.Persistence.CompanyRow", null)
+                    .WithMany()
+                    .HasForeignKey("CompanyItemId")
+                    .OnDelete(DeleteBehavior.Cascade)
+                    .IsRequired()
+                    .HasConstraintName("fk_company_statement_company_company_item_id");
             });
 
         modelBuilder.Entity("Nid.RealEstate.Infrastructure.Persistence.PropertyTenancyRow", b =>

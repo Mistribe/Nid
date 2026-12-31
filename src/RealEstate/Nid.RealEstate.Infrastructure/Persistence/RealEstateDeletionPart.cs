@@ -5,11 +5,13 @@ namespace Nid.RealEstate.Infrastructure.Persistence;
 
 /// <summary>
 /// #23: Real estate's share of an item delete. A property goes with its tenancies and recurring costs, a loan with its phases, insurances,
-/// fees, early repayments and bank table; their valuations and flows are Core facts (Core's part). A loan financing a property blocks it.
+/// fees, early repayments and bank table, an SCI with its partners and statements; their valuations and flows are Core facts (Core's part). A loan financing a property blocks it.
 /// </summary>
 public sealed class RealEstateDeletionPart(RealEstateDbContext db, IItemRegistry items) : IItemDeletionPart
 {
     private static bool IsProperty(ItemAccess item) => item is { Module: "realestate", Kind: "property" };
+
+    private static bool IsCompany(ItemAccess item) => item is { Module: "realestate", Kind: "company" };
 
     private static bool IsLoan(ItemAccess item) => item is { Module: "realestate", Kind: "loan" };
 
@@ -21,6 +23,12 @@ public sealed class RealEstateDeletionPart(RealEstateDbContext db, IItemRegistry
             [
                 new("tenancies", await db.Tenancies.CountAsync(t => t.PropertyItemId == id, ct)),
                 new("recurring_costs", await db.RecurringCosts.CountAsync(c => c.PropertyItemId == id, ct)),
+            ];
+        if (IsCompany(item))
+            return
+            [
+                new("company_partners", await db.CompanyPartners.CountAsync(p => p.CompanyItemId == id, ct)),
+                new("company_statements", await db.CompanyStatements.CountAsync(s => s.CompanyItemId == id, ct)),
             ];
         return !IsLoan(item) ? []
         :
@@ -54,6 +62,7 @@ public sealed class RealEstateDeletionPart(RealEstateDbContext db, IItemRegistry
 
     public async Task<bool> ImportedAsync(ItemAccess item, CancellationToken ct)
         => IsProperty(item) ? await db.Properties.AnyAsync(p => p.ItemId == item.Id.Value && p.ImportRef != null, ct)
+            : IsCompany(item) ? await db.Companies.AnyAsync(c => c.ItemId == item.Id.Value && c.ImportRef != null, ct)
             : IsLoan(item) && await db.Loans.AnyAsync(l => l.ItemId == item.Id.Value && l.ImportRef != null, ct);
 
     public async Task RemoveAsync(ItemAccess item, CancellationToken ct)
@@ -65,6 +74,13 @@ public sealed class RealEstateDeletionPart(RealEstateDbContext db, IItemRegistry
             db.Tenancies.RemoveRange(await db.Tenancies.Where(t => t.PropertyItemId == id).ToListAsync(ct));
             db.RecurringCosts.RemoveRange(await db.RecurringCosts.Where(c => c.PropertyItemId == id).ToListAsync(ct));
             db.Properties.RemoveRange(await db.Properties.Where(p => p.ItemId == id).ToListAsync(ct));
+        }
+        else if (IsCompany(item))
+        {
+            db.CompanyPartnerAccounts.RemoveRange(await db.CompanyPartnerAccounts.Where(a => a.CompanyItemId == id).ToListAsync(ct));
+            db.CompanyStatements.RemoveRange(await db.CompanyStatements.Where(s => s.CompanyItemId == id).ToListAsync(ct));
+            db.CompanyPartners.RemoveRange(await db.CompanyPartners.Where(p => p.CompanyItemId == id).ToListAsync(ct));
+            db.Companies.RemoveRange(await db.Companies.Where(c => c.ItemId == id).ToListAsync(ct));
         }
         else if (IsLoan(item))
         {

@@ -28,6 +28,14 @@ public sealed class RealEstateDbContext(DbContextOptions<RealEstateDbContext> op
 
     public DbSet<PropertyTenancyRow> Tenancies => Set<PropertyTenancyRow>();
 
+    public DbSet<CompanyRow> Companies => Set<CompanyRow>();
+
+    public DbSet<CompanyPartnerRow> CompanyPartners => Set<CompanyPartnerRow>();
+
+    public DbSet<CompanyStatementRow> CompanyStatements => Set<CompanyStatementRow>();
+
+    public DbSet<CompanyPartnerAccountRow> CompanyPartnerAccounts => Set<CompanyPartnerAccountRow>();
+
     public DbSet<IrlRow> Irl => Set<IrlRow>();
 
     public DbSet<IrlRunRow> IrlRuns => Set<IrlRunRow>();
@@ -219,6 +227,49 @@ public sealed class RealEstateDbContext(DbContextOptions<RealEstateDbContext> op
             e.HasOne<PropertyTenancyRow>().WithMany().HasForeignKey(x => x.RevisedFrom).OnDelete(DeleteBehavior.Restrict);
             e.HasIndex(x => x.RevisedFrom);
             MapXmin(e.Property(x => x.Version));
+        });
+
+        modelBuilder.Entity<CompanyRow>(e =>
+        {
+            e.ToTable("company", t => t.HasCheckConstraint("ck_company_import", ImportCheck));
+            e.HasKey(x => x.ItemId);
+            e.Property(x => x.ItemId).ValueGeneratedNever();
+            MapXmin(e.Property(x => x.Version));
+        });
+
+        modelBuilder.Entity<CompanyPartnerRow>(e =>
+        {
+            e.ToTable("company_partner", t =>
+            {
+                t.HasCheckConstraint("ck_company_partner_identity", "num_nonnulls(person_id, name) = 1");
+                t.HasCheckConstraint("ck_company_partner_shares", "shares >= 1");
+            });
+            e.HasKey(x => x.Id);
+            e.Property(x => x.Id).ValueGeneratedNever();
+            e.HasOne<CompanyRow>().WithMany().HasForeignKey(x => x.CompanyItemId).OnDelete(DeleteBehavior.Cascade);
+            // Not unique: one edit may exchange two partners, which a unique index refuses halfway. CompanyRules refuses a person twice, under the SCI's lock.
+            e.HasIndex(x => x.CompanyItemId);
+        });
+
+        modelBuilder.Entity<CompanyStatementRow>(e =>
+        {
+            e.ToTable("company_statement", t => t.HasCheckConstraint("ck_company_statement_amounts", "house_value > 0 and loan_balance >= 0"));
+            e.HasKey(x => x.Id);
+            e.Property(x => x.Id).ValueGeneratedNever();
+            e.Property(x => x.HouseValue).HasColumnType("numeric(19,4)");
+            e.Property(x => x.LoanBalance).HasColumnType("numeric(19,4)");
+            e.HasOne<CompanyRow>().WithMany().HasForeignKey(x => x.CompanyItemId).OnDelete(DeleteBehavior.Cascade);
+            e.HasIndex(x => new { x.CompanyItemId, x.AsOf }).IsUnique();
+        });
+
+        modelBuilder.Entity<CompanyPartnerAccountRow>(e =>
+        {
+            e.ToTable("company_partner_account", t => t.HasCheckConstraint("ck_company_partner_account_amount", "amount >= 0"));
+            e.HasKey(x => new { x.StatementId, x.PartnerId });
+            e.Property(x => x.Amount).HasColumnType("numeric(19,4)");
+            e.HasOne<CompanyStatementRow>().WithMany().HasForeignKey(x => x.StatementId).OnDelete(DeleteBehavior.Cascade);
+            e.HasOne<CompanyPartnerRow>().WithMany().HasForeignKey(x => x.PartnerId).OnDelete(DeleteBehavior.Cascade);
+            e.HasIndex(x => x.CompanyItemId);
         });
 
         modelBuilder.Entity<IrlRow>(e =>
