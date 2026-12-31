@@ -8,6 +8,11 @@ namespace Nid.Host.Api.Json;
 /// <summary>The RealEstate module's request and response bodies, for NidJsonContexts.</summary>
 [JsonSourceGenerationOptions(JsonSerializerDefaults.Web, NumberHandling = JsonNumberHandling.Strict,
     Converters = [typeof(ItemIdJsonConverter), typeof(LocalDateJsonConverter), typeof(InstantJsonConverter)])]
+[JsonSerializable(typeof(CompanyEndpoints.CompanyStatementBody))]
+[JsonSerializable(typeof(CompanyEndpoints.CreateCompanyBody))]
+[JsonSerializable(typeof(CompanyEndpoints.EditCompanyBody))]
+[JsonSerializable(typeof(CompanyDetail))]
+[JsonSerializable(typeof(CompanyList))]
 [JsonSerializable(typeof(RealEstateEndpoints.BankScheduleBody))]
 [JsonSerializable(typeof(RealEstateEndpoints.BankSchedulePreviewBody))]
 [JsonSerializable(typeof(RealEstateEndpoints.CreateLoanBody))]

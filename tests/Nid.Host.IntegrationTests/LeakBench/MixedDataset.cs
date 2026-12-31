@@ -111,6 +111,9 @@ public sealed class MixedDataset
     /// <summary>The property twin of each row (3C1): same §2 name, label, owners and visibility. The property requests run against these.</summary>
     public IReadOnlyDictionary<string, ItemId> Properties { get; }
 
+    /// <summary>The SCI twins, each with one outside partner named after the row's label.</summary>
+    public IReadOnlyDictionary<string, ItemId> Companies { get; private init; } = new Dictionary<string, ItemId>();
+
     /// <summary>The scenario twin of each row (property purchase spec §5): same §2 name, label, owners and visibility. The scenario requests run against these.</summary>
     public IReadOnlyDictionary<string, ItemId> Scenarios { get; }
 
@@ -253,8 +256,8 @@ public sealed class MixedDataset
             : requestType.Assembly == typeof(Nid.Childcare.Application.CreateChildcareCommand).Assembly
                 ? (requestType.Name.Contains("Nann", StringComparison.Ordinal) ? Nannies : Childcare)
             : requestType.Assembly == typeof(Nid.RealEstate.Application.ListLoansQuery).Assembly
-                // Every property request carries « Propert » in its name (ListPropertiesQuery, RecordPropertyValuationCommand…).
-                ? (requestType.Name.Contains("Propert", StringComparison.Ordinal) ? Properties : Loans)
+                // Every property request carries « Propert » in its name (ListPropertiesQuery, RecordPropertyValuationCommand…), an SCI's « Compan ».
+                ? (requestType.Name.Contains("Compan", StringComparison.Ordinal) ? Companies : requestType.Name.Contains("Propert", StringComparison.Ordinal) ? Properties : Loans)
             : requestType.Name.Contains("SaleScenario", StringComparison.Ordinal) ? SaleScenarios
             : requestType.Namespace == typeof(Nid.Core.Application.Scenarios.ListScenariosQuery).Namespace ? Scenarios
             : requestType.Namespace == typeof(Nid.Core.Application.Projection.GetProjectionScenarioQuery).Namespace ? ProjectionScenarios
@@ -270,6 +273,7 @@ public sealed class MixedDataset
         var incomeSources = new Dictionary<string, ItemId>();
         var loans = new Dictionary<string, ItemId>();
         var properties = new Dictionary<string, ItemId>();
+        var companies = new Dictionary<string, ItemId>();
         var scenarios = new Dictionary<string, ItemId>();
         var projectionScenarios = new Dictionary<string, ItemId>();
         var saleScenarios = new Dictionary<string, ItemId>();
@@ -292,6 +296,12 @@ public sealed class MixedDataset
             // Named after the label, so the textual scan catches a loan read by the wrong adult.
             loans[row.Name] = await app.NewLoanAsync(row.Label, row.Visibility, owners);
             properties[row.Name] = await app.NewPropertyAsync(row.Label, row.Visibility, owners);
+            var partners = owners.Select(o => new Nid.RealEstate.Contracts.CompanyPartner(Guid.NewGuid(), o.Person, null, 100))
+                .Append(new Nid.RealEstate.Contracts.CompanyPartner(Guid.NewGuid(), null, row.Label, 50)).ToList();
+            var (company, companyRefused) = await app.InvokeAsync(owners.Select(o => o.Person).FirstOrDefault(p => p == app.AdultA || p == app.AdultB, app.AdultA),
+                new Nid.RealEstate.Application.CreateCompanyCommand(row.Label, row.Label, row.Label, row.Visibility, ShareLevel.View, partners,
+                    new Nid.RealEstate.Contracts.CompanyStatement(Guid.NewGuid(), new LocalDate(2025, 1, 1), 1_000m, 0m, new Dictionary<Guid, decimal>(), row.Label)));
+            companies[row.Name] = (ItemId?)company ?? throw new InvalidOperationException($"Seeding {row.Name}'s SCI failed: {companyRefused!.Code}");
             goals[row.Name] = await app.NewGoalAsync(row.Label, owners.Select(o => o.Person).FirstOrDefault(p => p == app.AdultA || p == app.AdultB, app.AdultA),
                 row.Visibility, [(envelopes[row.Name], 5000)], owners);
             // Named after the label, so the textual scan catches an asset read by the wrong adult.
@@ -334,7 +344,7 @@ public sealed class MixedDataset
                 await using (var core = PostgresFixture.NewCoreContext(app.ConnectionString))
                 {
                     Guid[] twins = [items[row.Name].Value, envelopes[row.Name].Value, incomeSources[row.Name].Value, loans[row.Name].Value,
-                        properties[row.Name].Value, goals[row.Name].Value, assets[row.Name].Value, scenarios[row.Name].Value, projectionScenarios[row.Name].Value, saleScenarios[row.Name].Value,
+                        properties[row.Name].Value, companies[row.Name].Value, goals[row.Name].Value, assets[row.Name].Value, scenarios[row.Name].Value, projectionScenarios[row.Name].Value, saleScenarios[row.Name].Value,
                         childcare[row.Name].Value, nannies[row.Name].Value];
                     await core.Items.Where(i => twins.Contains(i.Id)).ExecuteUpdateAsync(s => s.SetProperty(i => i.ShareLevel, "edit"));
                 }
@@ -572,6 +582,7 @@ public sealed class MixedDataset
             PrivateRule = (privateRule, bankAccount),
             PrivatePhases = privatePhases,
             PrivateOneOffs = privateOneOffs,
+            Companies = companies,
         };
     }
 
@@ -647,7 +658,7 @@ public sealed class MixedDataset
         => Rows.Where(r => r.Readers.Contains(NameOf(actor)))
             .SelectMany(r => new[]
             {
-                Items[r.Name], Envelopes[r.Name], IncomeSources[r.Name], Loans[r.Name], Properties[r.Name], Scenarios[r.Name], ProjectionScenarios[r.Name],
+                Items[r.Name], Envelopes[r.Name], IncomeSources[r.Name], Loans[r.Name], Properties[r.Name], Companies[r.Name], Scenarios[r.Name], ProjectionScenarios[r.Name],
                 SaleScenarios[r.Name], Goals[r.Name], Assets[r.Name], Childcare[r.Name], Nannies[r.Name],
             })
             .ToHashSet();

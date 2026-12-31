@@ -542,7 +542,7 @@ public static class RealEstateEndpoints
         }
     }
 
-    private static uint? RequireVersion(FieldReader reader, uint? version)
+    internal static uint? RequireVersion(FieldReader reader, uint? version)
     {
         if (version is null)
             reader.Add("version", "request.required", "The version read with it is required.");
