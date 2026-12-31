@@ -29,7 +29,7 @@ describe('MonthChanges', () => {
     expect(worth).toHaveTextContent('Patrimoine net');
     expect(worth).toHaveTextContent('+1 680,00 €');
     expect(worth).toHaveTextContent('+1 200,00 € sur la valeur des placements');
-    expect(worth).toHaveTextContent('+480,00 € de capital remboursé');
+    expect(worth).toHaveTextContent('+480,00 € de capital remboursé ou d’argent prêté à une SCI');
     expect(commitments).toHaveTextContent('+1,00 € d’abonnements');
     expect(commitments).toHaveTextContent('+3,00 € d’autres postes');
     // #715: the server leaves out a figure that did not move.

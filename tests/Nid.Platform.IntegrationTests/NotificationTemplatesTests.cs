@@ -146,7 +146,7 @@ public class NotificationTemplatesTests(SharedNidApp shared) : IClassFixture<Sha
         var rendered = NotificationTemplates.Render(record, KindOf("core.month_changes"), new Dictionary<ItemId, string>());
 
         Assert.Equal(("Ce qui a changé depuis le mois dernier",
-            "Patrimoine en hausse — valeur des placements ↑, capital remboursé ↑ · Engagements en hausse — abonnements ↑, autres ↓ · Revenus en baisse",
+            "Patrimoine en hausse — valeur des placements ↑, capital remboursé ou argent prêté à une SCI ↑ · Engagements en hausse — abonnements ↑, autres ↓ · Revenus en baisse",
             "/dashboard"), (rendered.Title, rendered.Body, rendered.Link));
     }
 

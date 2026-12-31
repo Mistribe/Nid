@@ -96,6 +96,8 @@ export const handlers = [
   // ... and their overview, the tab the page opens on (no loan).
   http.get('*/api/v1/realestate/loans/overview', () => HttpResponse.json(loansOverview())),
   http.get('*/api/v1/realestate/properties', () => HttpResponse.json({ items: [] })),
+  // The « Liste » tab of the properties lists the SCIs too: none.
+  http.get('*/api/v1/realestate/companies', () => HttpResponse.json({ companies: [] })),
   // ... and their overview, the tab the page opens on (no property).
   http.get('*/api/v1/realestate/properties/overview', () => HttpResponse.json(propertiesOverview())),
   http.get('*/api/v1/realestate/properties/overview/rental', () => HttpResponse.json(propertiesRental())),

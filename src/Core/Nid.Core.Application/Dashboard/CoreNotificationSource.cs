@@ -110,7 +110,7 @@ public sealed partial class CoreNotificationSource(
     {
         ["investments.paid_in"] = "versements sur les placements",
         ["investments.value"] = "valeur des placements",
-        ["real_estate.paid_in"] = "capital remboursé",
+        ["real_estate.paid_in"] = "capital remboursé ou argent prêté à une SCI",
         ["real_estate.value"] = "valeur de l'immobilier",
         ["real_estate.moved"] = "achats et ventes immobiliers",
         ["assets.moved"] = "achats et ventes de biens",

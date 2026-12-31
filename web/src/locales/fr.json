@@ -73,6 +73,7 @@
     "scenarios": "Simulations",
     "retirement": "Retraite",
     "properties": "Biens",
+    "companies": "SCI",
     "assets": "Autres biens",
     "loans": "Crédits",
     "routine": "Routine",
@@ -405,7 +406,7 @@
       "cause_line": "{{amount}} {{cause}}",
       "cause": {
         "investments": { "paid_in": "de versements sur les placements", "value": "sur la valeur des placements" },
-        "real_estate": { "paid_in": "de capital remboursé", "moved": "d’achats et ventes immobiliers", "value": "sur l’immobilier" },
+        "real_estate": { "paid_in": "de capital remboursé ou d’argent prêté à une SCI", "moved": "d’achats et ventes immobiliers", "value": "sur l’immobilier" },
         "assets": { "moved": "d’achats et ventes de biens", "value": "sur la valeur des autres biens" },
         "subscriptions": "d’abonnements",
         "loans": "de crédits",
