@@ -1,3 +1,4 @@
+using Nid.Tax.Application;
 using Nid.Core.Contracts;
 using Nid.Tax.Contracts;
 using Nid.Tax.Domain;
@@ -35,6 +36,37 @@ public class TaxCalculatorTests
         Assert.Equal(2_421.27m, result.Declarants[0].PensionAllowance);
         Assert.Equal(2_017.73m, result.Declarants[1].PensionAllowance);
         Assert.Equal(50_561m, result.NetTaxableIncome);
+    }
+
+    [Fact]
+    public void Retirement_pensions_take_at_most_1000_of_the_2026_allowance()
+    {
+        decimal[] Allowances(TaxInputs i) => [.. TaxCalculator.Compute(i).Declarants.Select(d => d.PensionAllowance)];
+        var couple = Inputs(
+            [Pensioner("A", 30_000m) with { RetirementPensions = 30_000m }, Pensioner("B", 20_000m) with { RetirementPensions = 10_000m }], year: 2026);
+
+        // A: 3 000 of retirement; B: 1 000 of retirement and 1 000 of alimony. The 4 000 of retirement come down to 1 000, shared 3 to 1.
+        Assert.Equal([750m, 1_250m], Allowances(couple));
+        Assert.Equal(4_439m, Allowances(couple with { Year = 2025 }).Sum());
+        // Waived, the 2025 allowance whole: 5 000 brought down to 4 439.
+        Assert.Equal(4_439m, Allowances(couple with { RetirementCapWaived = true }).Sum());
+        // The waiver is for 2026 alone.
+        Assert.Equal([750m, 1_250m], Allowances(couple with { RetirementCapWaived = true, Year = 2027 }));
+    }
+
+    [Fact]
+    public void The_cap_is_waived_for_a_retired_household_with_next_to_no_tax_in_2025()
+    {
+        var retired = Inputs([Pensioner("A", 12_000m) with { RetirementPensions = 12_000m }]);
+        var taxed = Inputs([Pensioner("A", 40_000m) with { RetirementPensions = 40_000m }]);
+
+        Assert.True(TaxEstimates.RetirementCapWaived(retired, []));
+        Assert.False(TaxEstimates.RetirementCapWaived(taxed, []));
+        Assert.False(TaxEstimates.RetirementCapWaived(Inputs([Pensioner("A", 12_000m)]), [])); // alimony alone
+        // The notice's tax first, two notices adding up; one without its figure leaves the estimate.
+        Assert.True(TaxEstimates.RetirementCapWaived(taxed, [60m]));
+        Assert.False(TaxEstimates.RetirementCapWaived(retired, [40m, 21m]));
+        Assert.True(TaxEstimates.RetirementCapWaived(retired, [500m, null]));
     }
 
     [Fact]
@@ -685,7 +717,7 @@ public class TaxCalculatorTests
 
         Assert.Equal(128m, result.CapitalFlatTax);
         Assert.Equal(186m, result.SocialLevies);
-        Assert.Contains(TaxWarnings.RulesProvisional, result.Warnings);
+        Assert.Empty(result.Warnings);
     }
 
     [Fact]

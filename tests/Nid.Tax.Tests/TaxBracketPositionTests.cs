@@ -56,11 +56,11 @@ public class TaxBracketPositionTests
     {
         var v = TaxBracketView.Of(TaxBracketPosition.Of(Rules, 73_900m, 2.5m));
 
-        Assert.Equal(new TaxBandView("11844.00", "30200.00", "11"), v.Bands[1]);
+        Assert.Equal(new TaxBandView("11855.00", "30230.00", "11"), v.Bands[1]);
         Assert.Equal("30", v.Bands[2].Rate);
         Assert.Null(v.Bands[^1].To);
         Assert.Equal("29560.00", v.Quotient);
-        Assert.Equal("640.00", v.ToNext);
+        Assert.Equal("670.00", v.ToNext);
     }
 
     [Fact]

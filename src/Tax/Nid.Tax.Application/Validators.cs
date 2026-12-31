@@ -88,6 +88,7 @@ internal sealed class SimulateTaxValidator : IRequestValidator<SimulateTaxQuery>
             TaxBounds.Amount(errors, d.PerExpiring, p + "perExpiring");
             TaxBounds.Amount(errors, d.ExemptIncome, p + "exemptIncome");
             TaxBounds.Amount(errors, d.Pensions, p + "pensions");
+            TaxBounds.Amount(errors, d.RetirementPensions, p + "retirementPensions");
         }
         foreach (var (amount, path) in new[]
                  {

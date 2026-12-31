@@ -17,13 +17,14 @@ public enum RentalRegime { Micro, Real }
 /// value-sharing bonus), outside the tax itself. <c>Pensions</c>: the net taxable pensions and alimony received (box 1AS, 1AO), under
 /// the pensions' own 10 % allowance. <c>Disabled</c>: the declarant holds a disability card (box P or F), half a share more.
 /// <c>Over65</c>: the declarant is 65 or older on 31 December of the revenue year; with <c>Disabled</c>, it opens the allowance of
-/// CGI art. 157 bis.
+/// CGI art. 157 bis. <c>RetirementPensions</c>: the retirement pensions among <c>Pensions</c>, whose allowance has its own cap from the
+/// 2026 revenues.
 /// </summary>
 public sealed record TaxDeclarant(
     string Name, decimal SalaryGross, EmploymentStatus Status, decimal OtherTaxable, decimal PerContributions,
     decimal? ContributionRate = null, decimal? ActualExpenses = null, decimal PerUnusedCeiling = 0m, decimal SalaryTaxable = 0m,
     decimal? PerCeiling = null, decimal PreviousYearIncome = 0m, decimal PerExpiring = 0m, decimal ExemptIncome = 0m, Guid? Person = null,
-    decimal Pensions = 0m, bool Disabled = false, bool Over65 = false)
+    decimal Pensions = 0m, bool Disabled = false, bool Over65 = false, decimal RetirementPensions = 0m)
 {
     public decimal EffectiveContributionRate => ContributionRate ?? TaxRules.ContributionRate(Status);
 }
@@ -47,7 +48,8 @@ public sealed record TaxDeclarant(
 /// <c>SingleParent</c>: a single declarant living alone with the dependents (box T), half a share more (a quarter with only
 /// alternate custody). <c>DisabledDependents</c>: how many of the <c>Dependents</c> hold a disability card (box G, or I in
 /// alternate custody), half a share more each (a quarter in alternate custody). <c>AlternateUnder6</c>: how many of the
-/// <c>ChildrenUnder6</c> live in alternate custody, each with half the childcare cap.
+/// <c>ChildrenUnder6</c> live in alternate custody, each with half the childcare cap. <c>RetirementCapWaived</c>: the 2026 pensions keep
+/// the allowance of 2025 (loi n° 2026-1330 art. 7 II), for a household with a retirement pension and next to no tax in 2025.
 /// </summary>
 public sealed record TaxInputs(
     int Year, IReadOnlyList<TaxDeclarant> Declarants, int Dependents, int ChildrenUnder6,
@@ -57,7 +59,8 @@ public sealed record TaxInputs(
     bool PerPooling = false, decimal DonationsAidLate = 0m, decimal RentalEnergyWorks = 0m,
     decimal CapitalDividends = 0m, bool CapitalScale = false, decimal DeductibleCsg = 0m, (decimal N1, decimal N2)? ReferenceIncomesBefore = null,
     decimal AlimonyPaid = 0m, decimal AlimonyAdultChildren = 0m, int AlimonyAdultChildrenCount = 0,
-    decimal RealisedGains = 0m, decimal CapitalLossesCarried = 0m, int AlternateCustody = 0, bool SingleParent = false, int DisabledDependents = 0, int AlternateUnder6 = 0);
+    decimal RealisedGains = 0m, decimal CapitalLossesCarried = 0m, int AlternateCustody = 0, bool SingleParent = false, int DisabledDependents = 0, int AlternateUnder6 = 0,
+    bool RetirementCapWaived = false);
 
 /// <summary>Where a declarant's salary comes from: none, the entered net taxable income, the gross estimated, or both.</summary>
 public enum SalaryMethod { None, Entered, Estimated, Mixed }
@@ -212,6 +215,7 @@ public static class TaxCalculator
             Declarants = [.. inputs.Declarants.Select((d, i) => d with
             {
                 SalaryGross = 0m, SalaryTaxable = Entered(f)[i], OtherTaxable = 0m, ContributionRate = null, Pensions = Pensions(f)[i],
+                RetirementPensions = d.Pensions > 0m ? Pensions(f)[i] * d.RetirementPensions / d.Pensions : 0m,
             })],
         }, withTaxSaved: false).Withholding.Rate;
 
@@ -248,7 +252,9 @@ public static class TaxCalculator
         // Spec §4.3: the PER deduction is a household step, pooling needs both declarants.
         var pooled = inputs.PerPooling && inputs.Declarants.Count == 2;
         var (pers, perRemaining) = PerDeductions(inputs, pooled);
-        var pensionAllowances = rules.PensionAllowances([.. inputs.Declarants.Select(d => d.Pensions)]);
+        var pensionRules = inputs is { RetirementCapWaived: true, Year: 2026 } ? TaxRules.For(2025) : rules;
+        var pensionAllowances = pensionRules.PensionAllowances(
+            [.. inputs.Declarants.Select(d => d.Pensions)], [.. inputs.Declarants.Select(d => d.RetirementPensions)]);
         var declarants = inputs.Declarants.Select((d, i) => Declarant(d, rules, pensionAllowances[i]) with { PerDeducted = pers[i].Deducted, Per = pers[i] }).ToList();
         warnings.AddRange(pers.Where(p => p.Excess > 0m).Select(_ => TaxWarnings.PerOverCeiling));
         warnings.AddRange(pers.Where(p => p.Source == PerCeilingSource.Estimated && p.Contributions > 0m).Select(_ => TaxWarnings.PerCeilingEstimated));
