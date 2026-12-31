@@ -17,7 +17,7 @@ public class TaxRulesTests
         [2023] = new(2023, 12, 30), // loi n° 2023-1322 du 29 décembre 2023, JO du 30
         [2024] = new(2025, 2, 15), // loi n° 2025-127 du 14 février 2025, JO du 15
         [2025] = new(2026, 2, 20), // loi n° 2026-103 du 19 février 2026, JO du 20
-        [2026] = new(2027, 3, 1), // loi de finances pour 2027, due
+        [2026] = new(2026, 12, 31), // loi n° 2026-1330 du 30 décembre 2026, JO du 31
         [2027] = new(2028, 3, 1), // loi de finances pour 2028, due
     };
 
@@ -35,14 +35,17 @@ public class TaxRulesTests
     }
 
     [Fact]
-    public void The_2026_revenues_have_the_bills_scale()
+    public void The_2026_revenues_have_the_laws_scale()
     {
         var rules = TaxRules.For(2026);
 
-        Assert.Equal((2026, false, true), (rules.RulesYear, rules.CarriedForward, rules.Provisional));
-        Assert.Equal([0m, 11_844m, 30_200m, 86_353m, 185_737m], rules.Brackets.Select(b => b.From));
-        Assert.Equal((520m, 14_861m, 1_845m), (rules.SalaryAllowanceMin, rules.SalaryAllowanceMax, rules.FamilyCapPerHalfShare));
+        Assert.Equal((2026, false, false), (rules.RulesYear, rules.CarriedForward, rules.Provisional));
+        Assert.Equal([0m, 11_855m, 30_230m, 86_438m, 185_919m], rules.Brackets.Select(b => b.From));
+        Assert.Equal((520m, 14_875m, 1_847m), (rules.SalaryAllowanceMin, rules.SalaryAllowanceMax, rules.FamilyCapPerHalfShare));
         Assert.Equal((915m, 1_513m), (rules.DecoteSingleBase, rules.DecoteCoupleBase));
+        Assert.Equal((464m, 4_537m, 1_000m), (rules.PensionAllowanceMin, rules.PensionAllowanceMax, rules.RetirementAllowanceMax));
+        Assert.Equal((4_356m, 3_688m, 7_006m), (rules.SingleParentCap, rules.DisabilityHalfShareCap, rules.AlimonyAdultChildCap));
+        Assert.Null(TaxRules.For(2025).RetirementAllowanceMax);
     }
 
     [Fact]

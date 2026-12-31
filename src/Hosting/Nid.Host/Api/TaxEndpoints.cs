@@ -309,7 +309,8 @@ public static partial class TaxEndpoints
                 d.PerCeiling is null ? null : Amount(reader, d.PerCeiling, $"declarants[{i}].perCeiling"),
                 Amount(reader, d.PreviousYearIncome, $"declarants[{i}].previousYearIncome"),
                 Amount(reader, d.PerExpiring, $"declarants[{i}].perExpiring"),
-                Amount(reader, d.ExemptIncome, $"declarants[{i}].exemptIncome"), Pensions: Amount(reader, d.Pensions, $"declarants[{i}].pensions"), Disabled: d.Disabled, Over65: d.Over65));
+                Amount(reader, d.ExemptIncome, $"declarants[{i}].exemptIncome"), Pensions: Amount(reader, d.Pensions, $"declarants[{i}].pensions"), Disabled: d.Disabled, Over65: d.Over65,
+                RetirementPensions: Amount(reader, d.RetirementPensions ?? d.Pensions, $"declarants[{i}].{(d.RetirementPensions is null ? "pensions" : "retirementPensions")}")));
         }
         RentalRegime? regime = null;
         if (body.RentalRegime is not null)
@@ -331,7 +332,8 @@ public static partial class TaxEndpoints
             AlimonyAdultChildrenCount: body.AlimonyAdultChildrenCount,
             RealisedGains: Amount(reader, body.RealisedGains, "realisedGains"),
             CapitalLossesCarried: Amount(reader, body.CapitalLossesCarried, "capitalLossesCarried"),
-            AlternateCustody: body.AlternateCustody, SingleParent: body.SingleParent, DisabledDependents: body.DisabledDependents, AlternateUnder6: body.AlternateUnder6);
+            AlternateCustody: body.AlternateCustody, SingleParent: body.SingleParent, DisabledDependents: body.DisabledDependents, AlternateUnder6: body.AlternateUnder6,
+            RetirementCapWaived: body.RetirementCapWaived);
         return reader.Ok ? inputs : null;
     }
 

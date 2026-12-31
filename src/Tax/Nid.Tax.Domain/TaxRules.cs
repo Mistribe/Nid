@@ -9,6 +9,7 @@ public sealed record TaxBracket(decimal From, decimal Rate);
 /// <c>Provisional</c>: the year's figures come from the finance bill, not yet the law.
 /// <c>RentalDeficitEnergyCap</c>: the cap the energy renovation works raise the deficit's to (null outside the period);
 /// <c>DonationAidEarlyCap</c>: the sub-cap of the aid donations made before 14 October 2025 (null after 2025).
+/// <c>RetirementAllowanceMax</c>: the most the household's retirement pensions take of the pensions' allowance (null before the 2026 revenues).
 /// </summary>
 public sealed record TaxRules(
     int RevenueYear, int RulesYear, IReadOnlyList<TaxBracket> Brackets,
@@ -20,7 +21,8 @@ public sealed record TaxRules(
     decimal HomeEmploymentRate, decimal DonationAidCap, decimal? DonationAidEarlyCap, decimal DonationAidRate, decimal DonationRate, decimal DonationIncomeShare, decimal NicheCap,
     decimal PensionAllowanceMin, decimal PensionAllowanceMax, decimal AlimonyAdultChildCap,
     decimal FamilyCapPerQuarterShare, decimal SingleParentCap, decimal DisabilityHalfShareCap,
-    decimal AgeDisabilityLowIncome, decimal AgeDisabilityHighIncome, decimal AgeDisabilityAmount, bool Provisional = false)
+    decimal AgeDisabilityLowIncome, decimal AgeDisabilityHighIncome, decimal AgeDisabilityAmount, bool Provisional = false,
+    decimal? RetirementAllowanceMax = null)
 {
     public bool CarriedForward => RevenueYear > RulesYear;
 
@@ -85,18 +87,17 @@ public sealed record TaxRules(
             PensionAllowanceMin: 454m, PensionAllowanceMax: 4_439m, AlimonyAdultChildCap: 6_855m,
             QuarterShareCap: 903.5m, SingleParentCap: 4_262m, DisabilityHalfShareCap: 3_608m,
             AgeDisabilityLowIncome: 17_670m, AgeDisabilityHighIncome: 28_430m, AgeDisabilityAmount: 2_822m, DonationAidCap: 2_000m),
-        // Revenus 2026: projet de loi de finances pour 2027 n° 3210 du 1er octobre 2026, art. 2 (barème revalorisé de 2,1 %).
-        // Provisional until the law. The 10 % allowance follows the first bracket (CGI art. 83 3°), the décote thresholds are
-        // its bases over 45,25 %. The pensions' allowance, the adult child's alimony cap and the
-        // family quotient's caps follow it too (CGI art. 158 5 a, 196 B, 197 I 2), and the allowance of art. 157 bis, its incomes
-        // to the ten euros above, its amount to the euro above.
-        [2026] = new([new(0m, 0m), new(11_844m, 0.11m), new(30_200m, 0.30m), new(86_353m, 0.41m), new(185_737m, 0.45m)],
-            AllowanceMin: 520m, AllowanceMax: 14_861m, FamilyCap: 1_845m,
+        // Revenus 2026: loi n° 2026-1330 du 30 décembre 2026 (LF pour 2027), art. 2 (barème revalorisé de 2,2 %). It leaves the 10 %
+        // allowances' limits and the allowance of art. 157 bis to the first bracket's change (CGI art. 83 3°, 158 5 a, 157 bis), the
+        // latter's incomes to the ten euros above, its amount to the euro above. The décote thresholds are its bases over 45,25 %;
+        // a disabled declarant's half share is the common cap and its 1 841 € complementary reduction.
+        [2026] = new([new(0m, 0m), new(11_855m, 0.11m), new(30_230m, 0.30m), new(86_438m, 0.41m), new(185_919m, 0.45m)],
+            AllowanceMin: 520m, AllowanceMax: 14_875m, FamilyCap: 1_847m,
             DecoteSingleThreshold: 2_022m, DecoteSingleBase: 915m, DecoteCoupleThreshold: 3_344m, DecoteCoupleBase: 1_513m,
             ChildcareCap: 3_500m, HomeEmploymentBase: 12_000m, HomeEmploymentPerChild: 1_500m, HomeEmploymentMax: 15_000m,
-            PensionAllowanceMin: 464m, PensionAllowanceMax: 4_532m, AlimonyAdultChildCap: 6_999m,
-            QuarterShareCap: 922.5m, SingleParentCap: 4_352m, DisabilityHalfShareCap: 3_684m,
-            AgeDisabilityLowIncome: 18_050m, AgeDisabilityHighIncome: 29_030m, AgeDisabilityAmount: 2_882m, DonationAidCap: 2_000m, Provisional: true),
+            PensionAllowanceMin: 464m, PensionAllowanceMax: 4_537m, AlimonyAdultChildCap: 7_006m,
+            QuarterShareCap: 923.5m, SingleParentCap: 4_356m, DisabilityHalfShareCap: 3_688m,
+            AgeDisabilityLowIncome: 18_060m, AgeDisabilityHighIncome: 29_060m, AgeDisabilityAmount: 2_885m, DonationAidCap: 2_000m),
     };
 
     /// <summary>
@@ -125,7 +126,9 @@ public sealed record TaxRules(
             PensionAllowanceMin: s.PensionAllowanceMin, PensionAllowanceMax: s.PensionAllowanceMax, AlimonyAdultChildCap: s.AlimonyAdultChildCap,
             FamilyCapPerQuarterShare: s.QuarterShareCap, SingleParentCap: s.SingleParentCap, DisabilityHalfShareCap: s.DisabilityHalfShareCap,
             AgeDisabilityLowIncome: s.AgeDisabilityLowIncome, AgeDisabilityHighIncome: s.AgeDisabilityHighIncome, AgeDisabilityAmount: s.AgeDisabilityAmount,
-            Provisional: s.Provisional);
+            Provisional: s.Provisional,
+            // CGI art. 158 5 a, loi n° 2026-1330 art. 7.
+            RetirementAllowanceMax: revenueYear >= 2026 ? 1_000m : null);
     }
 
     /// <summary>The 10 % deduction on salaries: at least the minimum, at most the maximum, never more than the salaries themselves.</summary>
@@ -134,11 +137,15 @@ public sealed record TaxRules(
 
     /// <summary>
     /// The 10 % deduction on pensions (CGI art. 158-5 a): at least the minimum for each pensioner, never more than the pensions, and
-    /// at most the maximum for the whole household, shared in proportion to each one's.
+    /// at most the maximum for the whole household, shared in proportion to each one's. Within it, the part of the
+    /// <paramref name="retirement"/> pensions (each one's, among the pensions) is at most <c>RetirementAllowanceMax</c> for the household.
     /// </summary>
-    public IReadOnlyList<decimal> PensionAllowances(IReadOnlyList<decimal> pensions)
+    public IReadOnlyList<decimal> PensionAllowances(IReadOnlyList<decimal> pensions, IReadOnlyList<decimal> retirement)
     {
         var own = pensions.Select(p => Math.Min(Math.Max(0m, p), Math.Max(PensionAllowanceMin, PensionAllowanceRate * p))).ToList();
+        var retired = own.Select((a, i) => pensions[i] > 0m ? a * Math.Clamp(retirement[i], 0m, pensions[i]) / pensions[i] : 0m).ToList();
+        if (RetirementAllowanceMax is { } cap && retired.Sum() is var sum && sum > cap)
+            own = own.Select((a, i) => a - retired[i] + cap * retired[i] / sum).ToList();
         var total = own.Sum();
         return total > PensionAllowanceMax ? [.. own.Select(a => PensionAllowanceMax * a / total)] : own;
     }

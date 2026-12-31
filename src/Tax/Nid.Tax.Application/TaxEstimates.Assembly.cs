@@ -13,7 +13,7 @@ public sealed partial class TaxEstimates
     /// <summary>Rental 2044 spec §4: the estimate's rental figures are the form's columns, also returned for the form.</summary>
     public static (TaxInputs Inputs, IReadOnlyList<TaxNoticeView> Notices, IReadOnlyList<Rental2044Column> Columns) Assemble(
         int year, IReadOnlyList<TaxLine> lines, TaxProfile profile, IReadOnlyList<PersonInfo> people,
-        IReadOnlyDictionary<Guid, decimal>? previousYearIncome = null, (decimal N1, decimal N2)? referenceBefore = null)
+        IReadOnlyDictionary<Guid, decimal>? previousYearIncome = null, (decimal N1, decimal N2)? referenceBefore = null, bool retirementCapWaived = false)
     {
         var notices = new List<TaxNoticeView>();
         void Notice(string code, TaxLine line) => notices.Add(new TaxNoticeView(code, line.Item, line.Name, Amount(line.Amount)));
@@ -32,7 +32,8 @@ public sealed partial class TaxEstimates
                 Sum(TaxLineCodes.SalaryTaxable), PerCeiling: profile.PerCeilings?.TryGetValue(adult.Id.Value, out var ceiling) == true ? ceiling : null,
                 PreviousYearIncome: previousYearIncome?.GetValueOrDefault(adult.Id.Value) ?? 0m,
                 PerExpiring: profile.PerCeilingsExpiring?.GetValueOrDefault(adult.Id.Value) ?? 0m,
-                ExemptIncome: profile.ExemptIncomes?.GetValueOrDefault(adult.Id.Value) ?? 0m, Person: adult.Id.Value, Pensions: Sum(TaxLineCodes.Pension),
+                ExemptIncome: profile.ExemptIncomes?.GetValueOrDefault(adult.Id.Value) ?? 0m, Person: adult.Id.Value, Pensions: Sum(TaxLineCodes.Pension) + Sum(TaxLineCodes.AlimonyReceived),
+                RetirementPensions: Sum(TaxLineCodes.Pension),
                 Disabled: profile.DisabledAdults?.Contains(adult.Id.Value) == true,
                 // 65 or over on 31 December of the revenue year (CGI art. 157 bis).
                 Over65: adult.BirthDate is { } birth && birth.Year <= year - 65);
@@ -46,7 +47,7 @@ public sealed partial class TaxEstimates
         if (declarants.Count == 0)
             declarants.Add(new TaxDeclarant("", 0m, EmploymentStatus.NonExecutive, 0m, 0m));
 
-        string[] personal = [TaxLineCodes.SalaryTaxable, TaxLineCodes.SalaryGross, TaxLineCodes.SalaryNet, TaxLineCodes.SalaryOneOff, TaxLineCodes.OtherTaxable, TaxLineCodes.PerContribution, TaxLineCodes.Pension];
+        string[] personal = [TaxLineCodes.SalaryTaxable, TaxLineCodes.SalaryGross, TaxLineCodes.SalaryNet, TaxLineCodes.SalaryOneOff, TaxLineCodes.OtherTaxable, TaxLineCodes.PerContribution, TaxLineCodes.Pension, TaxLineCodes.AlimonyReceived];
         foreach (var line in lines.Where(l => !Informative.Contains(l.Code)))
         {
             if (personal.Contains(line.Code) && !adults.Any(a => a.Id == line.Person) && line.Amount != 0)
@@ -118,7 +119,8 @@ public sealed partial class TaxEstimates
             // Box T: a single declarant is taken to live alone with the children unless the profile says otherwise.
             AlternateCustody: Math.Min(profile.AlternateCustody, dependents), SingleParent: adults.Count == 1 && !profile.Cohabiting,
             DisabledDependents: Math.Min(profile.DisabledDependents, dependents),
-            AlternateUnder6: Math.Min(profile.AlternateUnder6, Math.Min(Math.Min(profile.ChildrenUnder6, profile.AlternateCustody), dependents)));
+            AlternateUnder6: Math.Min(profile.AlternateUnder6, Math.Min(Math.Min(profile.ChildrenUnder6, profile.AlternateCustody), dependents)),
+            RetirementCapWaived: retirementCapWaived);
         return (inputs, notices, columns);
     }
 

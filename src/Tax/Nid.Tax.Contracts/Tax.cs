@@ -33,8 +33,10 @@ public static class TaxLineCodes
     public const string SalaryRateTaxable = "salary_rate_taxable";
     public const string OtherTaxable = "other_taxable";
     public const string NonTaxable = "non_taxable";
-    /// <summary>A pension or alimony received, net taxable (the net paid where the phase has no taxable amount), under the pensions' allowance.</summary>
+    /// <summary>A retirement pension, net taxable (the net paid where the phase has no taxable amount), under the pensions' allowance.</summary>
     public const string Pension = "pension";
+    /// <summary>Alimony received, counted as <see cref="Pension"/> but outside the retirement pensions' own cap.</summary>
+    public const string AlimonyReceived = "alimony_received";
     /// <summary>An income the estimate does not compute (self-employment, other): shown, never counted.</summary>
     public const string Unsupported = "unsupported";
     /// <summary>Rental 2044 spec §3: a property's amount on a line of the form; <c>Item</c> is the property, a loan's interest included.</summary>

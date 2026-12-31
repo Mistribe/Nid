@@ -9,7 +9,7 @@ namespace Nid.Income.Application;
 
 /// <summary>
 /// Tax estimate spec §6: each visible source's occurrences in the revenue year (closed sources too: their months still count),
-/// the gross where the phase has it, and the one-offs of the year, as net amounts. Pensions and alimony received go to one line,
+/// the gross where the phase has it, and the one-offs of the year, as net amounts. Pensions and alimony received go to a line each,
 /// the phase's net taxable where entered.
 /// </summary>
 public sealed class IncomeSourcesTax(IVisibleItems visible, IItemRegistry items, ISourceStore sources, IPhaseStore phases, IFlows flows, IOneOffTaxableStore taxables) : ITaxContribution
@@ -80,8 +80,9 @@ public sealed class IncomeSourcesTax(IVisibleItems visible, IItemRegistry items,
                     break;
                 case IncomeKind.Pension or IncomeKind.Alimony:
                     // shortcut: a pension phase without its net taxable counts the net paid (its CSG left out); enter the taxable to be exact.
+                    // shortcut: a disability pension counts as a retirement one (the same kind), split the kind if a household has one.
                     var pensions = occurrences.Sum(o => o.Phase.TaxableAmount?.Amount ?? o.Amount.Amount) + extra;
-                    lines.AddRange(TaxLineCodes.Split(TaxLineCodes.Pension, item, pensions));
+                    lines.AddRange(TaxLineCodes.Split(source.Kind == IncomeKind.Pension ? TaxLineCodes.Pension : TaxLineCodes.AlimonyReceived, item, pensions));
                     break;
                 case IncomeKind.Unemployment:
                     lines.AddRange(TaxLineCodes.Split(TaxLineCodes.OtherTaxable, item, net + extra));
