@@ -25,7 +25,7 @@ internal static partial class EstateParsing
     private static readonly HashSet<string> Amounts = new(StringComparer.Ordinal)
     {
         "purchasePrice", "notaryFees", "agencyFees", "otherAcquisitionCosts", "amount", "rentMonthly", "chargesMonthly", "deposit",
-        "principal", "paymentOverride", "openingBalanceOverride", "monthlyAmount",
+        "principal", "houseValue", "loanBalance", "paymentOverride", "openingBalanceOverride", "monthlyAmount",
     };
 
     private static readonly Dictionary<string, DurationUnit> Units = new(StringComparer.Ordinal)

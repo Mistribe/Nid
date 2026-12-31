@@ -60,6 +60,8 @@ public class RealEstateRoundTripTests(PostgresFixture fixture) : IClassFixture<P
         await PostAsync(source, $"/api/v1/realestate/loans/{main}/repayments",
             new { onDate = "2024-03-15", amount = "5000", effect = "reduce_payment", penalty = "150" });
 
+        await CompanyApi.NewCompanyAsync(source, CompanyApi.Tilleuls(source)); // Paul, outside the household, is one of its partners
+
         var first = await new ExportClient(source).ExportAllAsync(source.AdultA);
 
         await using var target = await NidApp.StartAsync(fixture);
@@ -79,6 +81,9 @@ public class RealEstateRoundTripTests(PostgresFixture fixture) : IClassFixture<P
         Assert.Contains(first["tenancies"], t => t.GetProperty("tenant_names").GetString() == "Mme Martin"
             && t.GetProperty("landlord_name").GetString() == "Adulte 1" && t.GetProperty("landlord_address").GetString() == "1 rue A\n75001 Paris"
             && t.GetProperty("rents_tracked_from").GetString() == "2023-02-01");
+        var company = Assert.Single(first["companies"]);
+        Assert.Equal("Paul", company.GetProperty("partners")[2].GetProperty("name").GetString());
+        Assert.Equal("partner-1", company.GetProperty("statements")[0].GetProperty("owed")[0].GetProperty("partner").GetString());
         Assert.Contains(first["properties"], p => p.GetProperty("postal_address").GetString() == "2 rue B, 75002 Paris");
         Assert.Contains(first["loans"], l => l.GetProperty("id").GetString() == "loan-ptz" && l.GetProperty("property").GetString() == "prop-home");
     }

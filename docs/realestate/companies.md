@@ -49,6 +49,14 @@ Les détenteurs de l'`item` sont les associés du foyer. Leurs points de base so
 - Changer les associés, même les seules parts d'un associé hors du foyer, demande d'être détenteur ; le niveau de partage `edit` suffit pour une situation.
 - Le nom d'un associé hors du foyer ne sort jamais par les outils MCP (`list_companies`, `get_company`) : ils disent « Outside partner 1 ». Le nom de la SCI et les notes, saisis librement, sortent tels quels.
 
-## 6. Limites
+## 6. Dans le reste de Nid
+
+- **Patrimoine** : une ligne par SCI, pour la part du foyer ; la répartition par personne prend le total de chaque associé, pas ses points de base. L'argent prêté par un associé du foyer est un versement, pas un gain ; l'entrée et l'archivage d'une SCI non plus.
+- **Répartition** : immobilier, bloqué ; une dette quand la part est négative.
+- **Projection** : la maison croît au taux de l'immobilier, le crédit et les sommes dues restent constants. Une SCI ne finance jamais un achat.
+- **Engagements, biens, crédits, impôts** : rien, la SCI n'est ni un bien ni un crédit du foyer.
+- **Import et export** : la section `companies` (`../import-format.md` §5.11).
+
+## 7. Limites
 
 Une seule maison par SCI, des chiffres mis à jour à la main, l'euro seulement. Ni fiscalité, ni comptabilité, ni loyers, ni usufruit, ni estimation de succession (étapes 2 et 3 de la #932).

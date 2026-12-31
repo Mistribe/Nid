@@ -20,7 +20,7 @@ namespace Nid.RealEstate.Application.Import;
 /// after this section, find them through <see cref="ImportContext.Items"/> and their file ids through <see cref="ExportContext.NameItem"/>.
 /// </summary>
 public sealed partial class RealEstateImportSection(
-    IItemRegistry items, IPropertyStore properties, ILoanStore loans, IRealEstateImports imports, IAccessPolicy policy, IItemRules rules,
+    IItemRegistry items, IPropertyStore properties, ILoanStore loans, ICompanyStore companies, IRealEstateImports imports, IAccessPolicy policy, IItemRules rules,
     IHouseholdCalendar calendar, IVisibleItems visible, IPersonRegistry persons, IFinancedEnvelopes financed) : IImportSection
 {
     public const string PropertiesSection = "properties";
@@ -68,7 +68,7 @@ public sealed partial class RealEstateImportSection(
 
     public string Module => "realestate";
     public IReadOnlyList<string> Sections =>
-        [PropertiesSection, CostsSection, TenanciesSection, LoansSection, PhasesSection, InsurancesSection, FeesSection, EventsSection, BankScheduleSection];
+        [PropertiesSection, CostsSection, TenanciesSection, LoansSection, PhasesSection, InsurancesSection, FeesSection, EventsSection, BankScheduleSection, CompaniesSection];
     public int Order => 40;
 
     public IReadOnlyList<ImportIssue> ValidateBatch(string section, JsonElement entities, int firstIndex)
@@ -110,6 +110,9 @@ public sealed partial class RealEstateImportSection(
                 case BankScheduleSection:
                     Read(entity, RealEstateFileJson.Records.LoanBankScheduleRecord, path, issues, r => r.Id, r => EstateParsing.TryBankRow(r, path, issues, out _));
                     break;
+                case CompaniesSection:
+                    Read(entity, RealEstateFileJson.Records.CompanyRecord, path, issues, r => r.Id, r => EstateParsing.TryCompany(r, path, f => standIn(f), today: null, issues, out _));
+                    break;
             }
         }
         return issues;
@@ -126,6 +129,7 @@ public sealed partial class RealEstateImportSection(
 
         await ValidatePropertiesAsync(staged, issues, ct);
         await ValidateLoansAsync(staged, issues, ct); // after the properties: a loan names one of them
+        await ValidateCompaniesAsync(staged, issues, ct);
         return new SectionOutcome(issues, tally);
     }
 
@@ -135,6 +139,8 @@ public sealed partial class RealEstateImportSection(
         var applied = await ApplyPropertiesAsync(ct);
         if (applied.IsSuccess)
             applied = await ApplyLoansAsync(ct);
+        if (applied.IsSuccess)
+            applied = await ApplyCompaniesAsync(ct);
         return applied.IsSuccess ? Result.Success<IReadOnlyDictionary<string, SectionCounts>>(tally) : ImportSectionKit.FailureOf(applied);
     }
 
@@ -149,6 +155,7 @@ public sealed partial class RealEstateImportSection(
         var sections = new Dictionary<string, IReadOnlyList<JsonElement>>(StringComparer.Ordinal);
         var propertyFileIds = await ExportPropertiesAsync(context, ids, heads, sections, ct);
         await ExportLoansAsync(context, ids, heads, propertyFileIds, sections, ct);
+        await ExportCompaniesAsync(context, ids, heads, sections, ct);
         return sections;
     }
 
