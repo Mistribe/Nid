@@ -257,3 +257,45 @@ public sealed class IrlRunRow
     public int Rejected { get; set; }
     public string? Message { get; set; }
 }
+
+/// <summary>realestate.company (SCI spec, « Tables »): 1:1 with its Core item; <c>Version</c> is <c>xmin</c> and moves with every write of its partners and statements.</summary>
+public sealed class CompanyRow : IImportMarked
+{
+    public Guid ItemId { get; set; }
+    public string HouseLabel { get; set; } = "";
+    public string? Note { get; set; }
+    public string? ImportRef { get; set; }
+    public string? ImportHash { get; set; }
+    public Guid? ImportedBy { get; set; }
+    public uint Version { get; set; }
+}
+
+/// <summary>realestate.company_partner: a person of the household, or a relative outside it by <c>Name</c>.</summary>
+public sealed class CompanyPartnerRow
+{
+    public Guid Id { get; set; }
+    public Guid CompanyItemId { get; set; }
+    public int Seq { get; set; }
+    public Guid? PersonId { get; set; }
+    public string? Name { get; set; }
+    public int Shares { get; set; }
+}
+
+public sealed class CompanyStatementRow
+{
+    public Guid Id { get; set; }
+    public Guid CompanyItemId { get; set; }
+    public LocalDate AsOf { get; set; }
+    public decimal HouseValue { get; set; }
+    public decimal LoanBalance { get; set; }
+    public string? Note { get; set; }
+}
+
+/// <summary>realestate.company_partner_account: what the SCI owes a partner at a statement; <c>CompanyItemId</c> is the write log's.</summary>
+public sealed class CompanyPartnerAccountRow
+{
+    public Guid StatementId { get; set; }
+    public Guid PartnerId { get; set; }
+    public Guid CompanyItemId { get; set; }
+    public decimal Amount { get; set; }
+}

@@ -19,6 +19,28 @@ public sealed record StoredTenancy(Guid Id, Tenancy Tenancy, uint Version, Guid?
 public sealed record StoredProperty(
     ItemId ItemId, PropertyDetails Details, uint Version, IReadOnlyList<StoredRecurringCost> Costs, IReadOnlyList<StoredTenancy> Tenancies);
 
+/// <summary>SCI spec: an SCI with its partners and statements. Every write moves <see cref="StoredCompany.Version"/>, which guards them all.</summary>
+public interface ICompanyStore
+{
+    Task CreateAsync(ItemId item, string houseLabel, string? note, IReadOnlyList<CompanyPartner> partners, CompanyStatement first, CancellationToken ct);
+
+    /// <summary>Null when the item is not an SCI (or does not exist).</summary>
+    Task<StoredCompany?> FindAsync(ItemId item, CancellationToken ct);
+
+    Task<IReadOnlyList<StoredCompany>> FindManyAsync(IReadOnlyCollection<ItemId> items, CancellationToken ct);
+
+    /// <summary>Locks the SCI's row until the transaction ends, as a property's.</summary>
+    Task LockAsync(ItemId item, CancellationToken ct);
+
+    /// <summary>Partners are matched by id; one left out goes with the sums owed to them in every statement.</summary>
+    Task UpdateAsync(ItemId item, string houseLabel, string? note, IReadOnlyList<CompanyPartner> partners, CancellationToken ct);
+
+    /// <summary>Adds the statement, or replaces the one of the same id.</summary>
+    Task SaveStatementAsync(ItemId item, CompanyStatement statement, CancellationToken ct);
+
+    Task DeleteStatementAsync(ItemId item, Guid statement, CancellationToken ct);
+}
+
 public interface IPropertyStore
 {
     Task CreateAsync(ItemId item, PropertyDetails details, CancellationToken ct);
