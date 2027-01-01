@@ -148,6 +148,32 @@ describe('ScenarioDetailPage', () => {
     expect(within(figures()).getByText('Écart de patrimoine à l’horizon').nextSibling).toHaveTextContent('27 500,00 €');
   });
 
+  it('shows what the sale gives, and sends it back untouched with an edit', async () => {
+    const HOME = '0192f0aa-0000-7000-8000-0000000000f1';
+    const sale = { property: HOME, saleOn: '2027-02-01', price: '180000.00', agencyFees: '8000.00', penalties: '500.00' };
+    const { put } = serve({
+      ...view, document: { ...view.document, sale },
+      result: {
+        ...view.result,
+        sale: {
+          soldOn: '2027-02-01', price: eur('180000.00'), agencyFees: eur('8000.00'), tax: eur('1500.00'), loansRepaid: eur('60000.00'), penalties: eur('500.00'),
+          netSeller: eur('110000.00'), downPayment: eur('14000.00'), toSavings: eur('96000.00'),
+        },
+      },
+    });
+    const { user } = await renderApp(`/scenarios/${ID}`);
+
+    const section = within(await screen.findByRole('region', { name: /La vente du bien, au/ }));
+    expect(section.getByText('Net vendeur').nextSibling).toHaveTextContent('110 000,00 €');
+    expect(section.getByText('Part de la vente vers l’épargne').nextSibling).toHaveTextContent('96 000,00 €');
+
+    await user.click(screen.getByRole('tab', { name: 'Hypothèses' }));
+    await user.click(screen.getByRole('button', { name: 'Modifier' }));
+    await user.click(within(await screen.findByRole('dialog')).getByRole('button', { name: 'Enregistrer' }));
+    await waitFor(() => expect(put).toHaveLength(1));
+    expect(put[0]!.document.sale).toEqual(sale);
+  });
+
   it('reopens the whole form from the header', async () => {
     serve();
     const { user } = await renderApp(`/scenarios/${ID}`);

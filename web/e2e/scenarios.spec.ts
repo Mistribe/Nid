@@ -59,6 +59,58 @@ test('alice simulates a primary home purchase, reads its payment and projection,
   await expect(alice.getByRole('link', { name })).toHaveCount(0);
 });
 
+test('alice pays for a purchase with the sale of her home, reads what it gives, then deletes the scenario', async ({ browser }) => {
+  const stamp = Date.now();
+  const home = `Maison ${stamp}`;
+  const name = `Achat revente ${stamp}`;
+  const alice = await browser.newPage();
+  await signIn(alice, 'alice', '/scenarios');
+
+  const session = (await (await alice.request.get('/auth/session')).json()) as { csrf: string; person: { id: string } };
+  const headers = { 'X-Nid-Csrf': session.csrf };
+  const created = await alice.request.post('/api/v1/realestate/properties', {
+    headers, data: {
+      name: home, type: 'primary_residence', currency: 'EUR', visibility: 'private', owners: [{ personId: session.person.id, shareBp: 10000 }],
+      purchaseDate: '2020-01-01', purchasePrice: '200000',
+    },
+  });
+  expect(created.status()).toBe(201);
+  const { id } = (await created.json()) as { id: string };
+  const valued = await alice.request.post(`/api/v1/realestate/properties/${id}/valuations`, { headers, data: { asOf: '2026-01-01', amount: '250000' } });
+  expect(valued.ok()).toBe(true);
+
+  await alice.goto('/scenarios/new?scope=me');
+  await alice.getByLabel('Nom du scénario').fill(name);
+  await fillDate(alice, 'Date d’achat', `${new Date().getFullYear() + 1}-06-01`);
+  await alice.getByLabel('Prix', { exact: true }).fill('300000');
+  await alice.getByRole('button', { name: 'Continuer' }).click();
+
+  await alice.getByRole('button', { name: 'Ajouter la vente d’un bien' }).click();
+  await pick(alice, 'Bien vendu', home);
+  await expect(alice.getByLabel('Prix de vente')).toHaveValue(/^250000/);
+  await alice.getByLabel('Frais d’agence à votre charge').fill('10000');
+  await alice.getByRole('button', { name: 'Continuer' }).click();
+
+  await alice.getByLabel('Montant emprunté').fill('100000');
+  await alice.getByLabel('Taux (%)', { exact: true }).fill('3,5');
+  await alice.getByLabel('Durée (mois)').fill('240');
+  // 300 000 to pay, 100 000 borrowed: 200 000 of the 240 000 the sale leaves, the rest to the savings.
+  const summary = alice.getByRole('complementary', { name: 'Résumé' });
+  await expect(summary).toContainText(/Part de la vente dans l’achat\s*200\s000,00\s€/);
+  await expect(summary).toContainText(/Part de la vente vers l’épargne\s*40\s000,00\s€/);
+  await alice.getByRole('button', { name: 'Continuer' }).click();
+  await alice.getByRole('button', { name: 'Créer le scénario' }).click();
+
+  await expect(alice.getByRole('heading', { name, level: 1 })).toBeVisible();
+  await expect(alice.getByRole('region', { name: /La vente du bien, au/ })).toContainText(/Net vendeur\s*240\s000,00\s€/);
+
+  await alice.goto('/scenarios?scope=me');
+  await alice.getByRole('button', { name: `Actions pour ${name}` }).click();
+  await alice.getByRole('menuitem', { name: 'Supprimer' }).click();
+  await alice.getByRole('alertdialog').getByRole('button', { name: 'Confirmer' }).click();
+  await expect(alice.getByRole('link', { name })).toHaveCount(0);
+});
+
 test('alice simulates an early repayment in a projection scenario, reads the gap with the base, then deletes it', async ({ browser }) => {
   const stamp = Date.now();
   const loan = `Prêt ${stamp}`;

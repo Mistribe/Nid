@@ -19,8 +19,10 @@ export function warningText(t: TFunction, w: Warning, currency: string): string 
       const [year, month] = (w.value ?? '').split('-').map(Number);
       return t('scenarios.warning.savings_exhausted', { month: monthLabel(year ?? 0, month ?? 1) });
     }
+    case 'sale_net_negative': return t('scenarios.warning.sale_net_negative', { amount: formatMoney({ amount: w.value ?? '0', currency }) });
     case 'fx_missing': return t('scenarios.warning.fx_missing', { code: w.value ?? '' });
     case 'debt_ratio_above_hcsf': case 'no_income': case 'tax_estimate_unavailable': case 'purchase_in_past':
+    case 'sale_hidden': case 'sale_tax_unavailable': case 'sale_in_past':
       return t(`scenarios.warning.${w.code}`);
     default: return t('scenarios.warning.unknown', { code: w.code });
   }
@@ -40,6 +42,13 @@ export function CapacitySummary({ result }: { result: ScenarioResult }) {
   return (
     <div className="space-y-3 text-sm">
       <dl className="space-y-1">
+        {result.sale ? (
+          <>
+            {row(t('scenarios.sale.net_seller'), <Money value={result.sale.netSeller} tabular />)}
+            {row(t('scenarios.summary.sale_down_payment'), <Money value={result.sale.downPayment} tabular />)}
+            {row(t('scenarios.summary.sale_to_savings'), <Money value={result.sale.toSavings} tabular />)}
+          </>
+        ) : null}
         {row(t('scenarios.summary.new_payment'), <Money value={c.newPayment} tabular />)}
         {row(t('scenarios.summary.debt_before'), ratio(c.debtRatioBefore))}
         {row(t('scenarios.summary.debt_after'), ratio(c.debtRatioAfter))}

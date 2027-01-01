@@ -106,7 +106,7 @@ describe('NewScenarioPage', () => {
       document: {
         version: 1, use: 'primary', purchaseOn: '2027-03-01', price: '320000', notaryFees: '24000', agencyFees: '0', otherCosts: '0',
         monthlyCharges: '0', currentRent: '950', expectedRent: '0', vacancyMonths: 0, rentalRegime: null,
-        funding: [{ item: LIVRET, amount: '20000' }],
+        funding: [{ item: LIVRET, amount: '20000' }], sale: null,
         loans: [{
           name: 'Prêt 1', amount: '310000', rate: '3.6', months: 300, deferral: null,
           insurance: { kind: 'rate_on_initial', value: '0' }, fileFees: '0', guaranteeFees: '0',
@@ -116,6 +116,54 @@ describe('NewScenarioPage', () => {
         },
       },
     }]);
+  });
+
+  it('pays with the sale of a property: its date and price are offered, and it can be taken away', async () => {
+    const { simulated } = serve();
+    const HOME = '0192f0aa-0000-7000-8000-0000000000f1';
+    const ABROAD = '0192f0aa-0000-7000-8000-0000000000f2';
+    server.use(
+      http.get('*/api/v1/realestate/properties', () => HttpResponse.json({
+        items: [{ id: HOME, name: 'T2 Rennes', currency: 'EUR', value: '180000.00' }, { id: ABROAD, name: 'Studio Genève', currency: 'CHF', value: '90000.00' }],
+      })),
+      http.post('*/api/v1/scenarios/simulate', async ({ request }) => {
+        const body = await request.json() as { document: Record<string, unknown> };
+        simulated.push(body);
+        return HttpResponse.json(!body.document.sale ? result : {
+          ...result, warnings: [{ code: 'sale_net_negative', value: '-5000.00' }],
+          sale: {
+            soldOn: '2027-03-01', price: eur('180000.00'), agencyFees: eur('0.00'), tax: eur('0.00'), loansRepaid: eur('60000.00'), penalties: eur('0.00'),
+            netSeller: eur('120000.00'), downPayment: eur('34000.00'), toSavings: eur('86000.00'),
+          },
+        });
+      }),
+    );
+    const { user } = await renderApp('/scenarios/new');
+    await property(user);
+
+    // Without its property, the step says so and the summary goes on without the sale.
+    await user.click(screen.getByRole('button', { name: 'Ajouter la vente d’un bien' }));
+    expect(screen.getByLabelText('Date de vente')).toHaveValue('01/03/2027');
+    await next(user);
+    expect(step()).toHaveTextContent('Financement');
+    expect(screen.getByRole('combobox', { name: 'Bien vendu' })).toHaveAttribute('aria-invalid', 'true');
+
+    await pick(user, 'Bien vendu', 'T2 Rennes');
+    expect(screen.getByLabelText('Prix de vente')).toHaveValue('180000,00');
+    await waitFor(() => expect(simulated.at(-1)?.document.sale).toEqual(
+      { property: HOME, saleOn: '2027-03-01', price: '180000.00', agencyFees: '0', penalties: '0' }));
+    const summary = screen.getByRole('complementary', { name: 'Résumé' });
+    expect((await within(summary).findByText('Part de la vente dans l’achat')).nextSibling).toHaveTextContent('34 000,00 €');
+    expect(within(summary).getByText(/ne couvre pas ses frais et ses prêts \(-5 000,00 €\)/)).toBeInTheDocument();
+
+    // A value in another currency is not the scenario's: nothing is offered.
+    await pick(user, 'Bien vendu', 'Studio Genève');
+    expect(screen.getByLabelText('Prix de vente')).toHaveValue('');
+
+    await user.click(screen.getByRole('button', { name: 'Retirer la vente' }));
+    await next(user);
+    expect(step()).toHaveTextContent('Prêts');
+    await waitFor(() => expect(within(summary).queryByText('Part de la vente dans l’achat')).not.toBeInTheDocument());
   });
 
   it('lists a locked envelope with its reason, but it cannot be picked', async () => {
