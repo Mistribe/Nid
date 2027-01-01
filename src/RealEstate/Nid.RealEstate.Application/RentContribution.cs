@@ -8,10 +8,10 @@ namespace Nid.RealEstate.Application;
 
 /// <summary>
 /// Income dashboard spec §5: the visible properties' rents, rent only, dated on the first covered day. <see cref="IRentIncome"/>
-/// includes archived properties (so past months stay); <see cref="IIncomeContribution"/> (the home income) counts active ones only.
+/// includes archived properties, until their archive day (so past months stay); <see cref="IIncomeContribution"/> (the home income) counts active ones only.
 /// Batched reads as <see cref="PropertyCostCommitments"/>.
 /// </summary>
-public sealed class RealEstateRents(IVisibleItems visible, IItemRegistry items, IPropertyStore properties) : IRentIncome, IIncomeContribution
+public sealed class RealEstateRents(IVisibleItems visible, IItemRegistry items, IPropertyStore properties, IHouseholdCalendar calendar) : IRentIncome, IIncomeContribution
 {
     public async Task<Result<IReadOnlyList<RentSource>>> RentsAsync(
         PersonId reader, VisibilityScope scope, DateRange range, IReadOnlyList<LocalDate> at, LocalDate today, CancellationToken ct)
@@ -19,12 +19,13 @@ public sealed class RealEstateRents(IVisibleItems visible, IItemRegistry items, 
         var found = await properties.FindManyAsync(await visible.ForAsync(reader, scope, includeArchived: true, ct), ct);
         var accesses = await items.FindManyAsync(found.Select(p => p.ItemId).ToList(), ct);
         var last = range.EndBefore ?? today.With(DateAdjusters.StartOfMonth).PlusMonths(1);
+        var zone = await calendar.ZoneAsync(ct);
         var sources = new List<RentSource>();
         foreach (var property in found)
         {
             if (property.Tenancies.Count == 0 || !accesses.TryGetValue(property.ItemId, out var item))
                 continue;
-            var tenancies = property.Tenancies.Select(t => t.Tenancy).ToList();
+            var tenancies = property.Until(DashboardParts.ArchiveDay(item, zone)).Tenancies.Select(t => t.Tenancy).ToList();
             var dues = new List<RentDue>();
             for (var month = range.Start.With(DateAdjusters.StartOfMonth); month < last; month = month.PlusMonths(1))
                 foreach (var tenancy in tenancies)

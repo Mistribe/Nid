@@ -197,17 +197,17 @@ describe('Crédits › vue d’ensemble', () => {
     const { user, router } = await renderApp('/loans');
 
     expect(await screen.findByRole('heading', { name: 'Aucun crédit en cours' })).toBeInTheDocument();
-    await user.click(screen.getByRole('link', { name: 'Voir les crédits terminés' }));
+    await user.click(screen.getByRole('link', { name: 'Voir les crédits terminés ou archivés' }));
 
     await waitFor(() => expect(router.state.location.search).toMatchObject({ tab: 'list', ended: 1 }));
-    expect(screen.getByRole('switch', { name: 'Afficher les crédits terminés' })).toBeChecked();
+    expect(screen.getByRole('switch', { name: 'Afficher les crédits terminés ou archivés' })).toBeChecked();
   });
 
   it('opens the list from ?tab=list and back, the first tab staying out of the URL', async () => {
     serve(household());
     const { user, router } = await renderApp('/loans?tab=list');
 
-    expect(await screen.findByRole('switch', { name: 'Afficher les crédits terminés' })).toBeInTheDocument();
+    expect(await screen.findByRole('switch', { name: 'Afficher les crédits terminés ou archivés' })).toBeInTheDocument();
     await user.click(screen.getByRole('tab', { name: 'Vue d’ensemble' }));
 
     await waitFor(() => expect(router.state.location.search).not.toHaveProperty('tab'));

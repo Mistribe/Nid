@@ -883,6 +883,8 @@ public static class RequestCatalogue
         new(typeof(ReplaceLoanContractCommand), true, (_, item) => new ReplaceLoanContractCommand(item, BenchContract, 1)),
         new(typeof(LoanDeletionQuery), true, (_, item) => new LoanDeletionQuery(item)),
         new(typeof(DeleteLoanCommand), true, (_, item) => new DeleteLoanCommand(item, 1)),
+        new(typeof(ArchiveLoanCommand), true, (_, item) => new ArchiveLoanCommand(item, new LocalDate(2025, 9, 1))),
+        new(typeof(UnarchiveLoanCommand), true, (_, item) => new UnarchiveLoanCommand(item)),
 
         // A fee or repayment id is looked up in the route's loan only (StoredLoan's own lists), so an id alone can never
         // reach another item: no BuildNamingAnother, as the income phases.
@@ -903,7 +905,7 @@ public static class RequestCatalogue
         new(typeof(ReplaceBankRowsCommand), true, (_, item) => new ReplaceBankRowsCommand(item, [BenchRow], false)),
         new(typeof(DeleteBankScheduleCommand), true, (_, item) => new DeleteBankScheduleCommand(item, 1)),
 
-        new(typeof(ListPropertiesQuery), false, (_, _) => new ListPropertiesQuery(VisibilityScope.Me)),
+        new(typeof(ListPropertiesQuery), false, (_, _) => new ListPropertiesQuery(VisibilityScope.Me, IncludeArchived: true)),
         new(typeof(GetPropertiesOverviewQuery), false, (_, _) => new GetPropertiesOverviewQuery(VisibilityScope.Me, PropertiesSpan.All)),
         new(typeof(GetPropertiesRentalQuery), false, (_, _) => new GetPropertiesRentalQuery(VisibilityScope.Me, null)),
         new(typeof(GetPropertiesCostsQuery), false, (_, _) => new GetPropertiesCostsQuery(VisibilityScope.Me)),
@@ -919,6 +921,11 @@ public static class RequestCatalogue
         new(typeof(EditPropertyCommand), true, (_, item) => new EditPropertyCommand(item, null, new PropertyChange(Note: "bench"), 1)),
         new(typeof(PropertyDeletionQuery), true, (_, item) => new PropertyDeletionQuery(item)),
         new(typeof(DeletePropertyCommand), true, (_, item) => new DeletePropertyCommand(item, 1)),
+        new(typeof(ArchivePropertyCommand), true, (_, item) => new ArchivePropertyCommand(item, new LocalDate(2025, 9, 1), []))
+        {
+            BuildNamingAnother = (_, item, other) => Task.FromResult<object>(new ArchivePropertyCommand(item, new LocalDate(2025, 9, 1), [other])),
+        },
+        new(typeof(UnarchivePropertyCommand), true, (_, item) => new UnarchivePropertyCommand(item)),
 
         // An SCI's partners are persons or names, never items: no BuildNamingAnother. Version 1 is never a row's xmin.
         new(typeof(ListCompaniesQuery), false, (_, _) => new ListCompaniesQuery(VisibilityScope.Me)),

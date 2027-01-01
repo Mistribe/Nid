@@ -141,6 +141,8 @@ public sealed partial class RealEstateImportSection
             Applied(plan, id, PropertiesSection);
             await properties.CreateAsync(id, p.Details, ct);
             await imports.MarkAsync(EstateTable.Property, id.Value, plan.Mark, ct);
+            if (p.ArchivedOn is not null && await ArchiveAsAsync(id, p.ArchivedOn, ct) is { IsSuccess: false } refusal)
+                return refusal;
         }
 
         foreach (var plan in propertyPlans.Where(p => p.Mode == Mode.Replaced))
@@ -151,6 +153,8 @@ public sealed partial class RealEstateImportSection
                 return replaced;
             await properties.UpdateAsync(plan.Id, p.Details, ct);
             await imports.MarkAsync(EstateTable.Property, plan.Id.Value, plan.Mark, ct);
+            if (await ArchiveAsAsync(plan.Id, p.ArchivedOn, ct) is { IsSuccess: false } refusal)
+                return refusal;
         }
 
         // In place first, then added: a replaced tenancy may free the period a new one takes. Parent.Id is real by now.
@@ -179,6 +183,7 @@ public sealed partial class RealEstateImportSection
         var fileIds = FileIds.Assign("prop", stored.Select(p => Keyed(p.ItemId.Value, marks)).ToList(), export.Reader);
         var currencies = stored.ToDictionary(p => p.ItemId.Value, p => heads[p.ItemId].Currency!);
 
+        var zone = await calendar.ZoneAsync(ct);
         var records = new List<PropertyRecord>();
         foreach (var p in stored.OrderBy(p => heads[p.ItemId].DisplayName, StringComparer.Ordinal).ThenBy(p => fileIds[p.ItemId.Value], StringComparer.Ordinal))
         {
@@ -196,6 +201,7 @@ public sealed partial class RealEstateImportSection
                 SurfaceM2 = d.SurfaceM2 is { } surface ? decimal.Parse(LoanReading.Amount(surface), CultureInfo.InvariantCulture) : null,
                 LocationLabel = d.LocationLabel, ValuationCadence = LoanWire.Of(d.Cadence), StaleAfterDays = d.StaleAfterDays,
                 RentalStartsOn = Iso(d.RentalStartsOn), Note = d.Note, EnergyClass = d.EnergyClass, PostalAddress = d.PostalAddress, Ownership = Shares(export, head), Visibility = LoanViews.Wire(head.Visibility), ShareLevel = ImportSectionKit.ShareLevelText(head),
+                ArchivedOn = Iso(DashboardParts.ArchiveDay(head, zone)),
             });
         }
         sections[PropertiesSection] = Elements(records);

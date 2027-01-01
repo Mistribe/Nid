@@ -137,7 +137,7 @@ internal static class OverviewProperties
             var own = linked.Where(l => l.PropertyId == p.ItemId && loanItems.ContainsKey(l.ItemId)).ToList();
             return new OverviewProperty(accesses[p.ItemId], p, values![p.ItemId], flowLists![p.ItemId],
                 own.Where(l => ids.Contains(l.ItemId)).Select(l => (l, loanItems[l.ItemId])).ToList(),
-                own.Where(l => !ids.Contains(l.ItemId) && loanItems[l.ItemId].Visibility == Visibility.Private).Select(l => l.ItemId).ToList());
+                own.Where(l => !ids.Contains(l.ItemId) && loanItems[l.ItemId] is { Visibility: Visibility.Private, ArchivedAt: null }).Select(l => l.ItemId).ToList());
         }).ToList());
     }
 }

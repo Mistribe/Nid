@@ -12,7 +12,7 @@ namespace Nid.RealEstate.Application.Import;
 /// <summary>A loan record, parsed: its terms; the phases and insurances come with the whole loan.</summary>
 internal sealed record ParsedLoan(
     Currency Currency, Visibility Visibility, IReadOnlyList<Owner> Owners, LoanContract Terms, ScheduleSource Source,
-    ShareLevel ShareLevel = ShareLevel.View);
+    ShareLevel ShareLevel = ShareLevel.View, LocalDate? ArchivedOn = null);
 
 internal static partial class EstateParsing
 {
@@ -20,7 +20,7 @@ internal static partial class EstateParsing
     /// A loan's own rules: <see cref="LoanRules.Name"/>, <see cref="LoanRules.Details"/> and the terms' bounds
     /// (<see cref="LoanRules.Contract"/> without a phase). The whole loan is the engine's, at validation.
     /// </summary>
-    public static bool TryLoan(LoanRecord r, string path, Func<string, ResolvedPerson?> person, List<ImportIssue> issues, out ParsedLoan parsed)
+    public static bool TryLoan(LoanRecord r, string path, Func<string, ResolvedPerson?> person, LocalDate? today, List<ImportIssue> issues, out ParsedLoan parsed)
     {
         parsed = null!;
         var currency = TryCurrency(r.Currency, path, issues);
@@ -32,14 +32,15 @@ internal static partial class EstateParsing
                  & TryWire<FirstPeriod>(r.FirstPeriodMode, path + ".first_period_mode", issues, out var firstPeriod)
                  & TryDate(r.DisbursedOn, path + ".disbursed_on", issues, out var disbursedOn)
                  & TryDate(r.FirstPaymentDate, path + ".first_payment_date", issues, out var firstPayment)
+                 & TryDate(r.ArchivedOn, path + ".archived_on", issues, out var archivedOn)
                  & TryMoney(r.Principal, path + ".principal", currency, issues, out var principal)
                  & TrySource(r.ScheduleSource, path + ".schedule_source", issues, out var source);
         if (!ok)
             return false;
         var terms = new LoanContract(principal!.Value, disbursedOn!.Value, firstPayment!.Value, r.TotalPayments, rounding, firstPeriod, [], []);
-        if (!Check(LoanRules.Name(r.Name) ?? LoanRules.Details(r.Lender, r.Note) ?? LoanRules.Contract(terms), path, issues))
+        if (!Check(LoanRules.Name(r.Name) ?? LoanRules.Details(r.Lender, r.Note) ?? LoanRules.Contract(terms) ?? ArchiveRefusal(archivedOn, terms.DisbursedOn, today), path, issues))
             return false;
-        parsed = new ParsedLoan(currency!.Value, visibility, owners, terms, source, level);
+        parsed = new ParsedLoan(currency!.Value, visibility, owners, terms, source, level, archivedOn);
         return true;
     }
 

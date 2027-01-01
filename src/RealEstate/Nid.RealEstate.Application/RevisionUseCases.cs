@@ -140,7 +140,7 @@ public sealed class GetTenancyRevisionHandler(IPropertyStore properties, IItemRe
         loaded.TryGetValue(out var found);
         if (found.Property.Tenancies.FirstOrDefault(t => t.Id == query.Tenancy) is not { } tenancy)
             return Result.Failure<TenancyRevisionView>(new NotFoundFailure("tenancy", query.Tenancy.ToString()));
-        var today = await calendar.TodayAsync(ct);
+        var today = Archiving.AsOf(found.Item, await calendar.ZoneAsync(ct), await calendar.TodayAsync(ct));
         return Result.Success(RentRevisions.View(RentRevisions.Of(found.Property, tenancy, await irl.ListAsync(ct), today), await inflation.ReadAsync(ct)));
     }
 }

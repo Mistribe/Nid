@@ -53,7 +53,7 @@ Les **estimations** sont des valorisations du Core (une à deux fois par an, ave
 
 **Ajouté avec #11, PR 4** : le recalcul après chaque publication. Quand un passage de `dvf-weekly` a remplacé les données d'un département (premier chargement ou fichier data.gouv plus récent), chaque bien inscrit, situé et éligible dont le département ou un voisin a été rafraîchi est recalculé. Une suggestion n'est proposée que si le bien n'a aucune estimation enregistrée ou si la valeur a bougé de plus de `Dvf:Threshold` (3 %) par rapport à la dernière, et jamais deux fois pour le même montant en attente (`IProposalSubmitter.PendingAsync`, lecture seule, dans le processus). Elle est soumise au nom de la personne qui a inscrit le bien si elle peut encore le modifier et s'est déjà connectée, sinon par le premier adulte connecté qui peut écrire le bien ; si personne ne le peut, le bien est ignoré et compté « No one can review: N » ; les suggestions déposées sont comptées « Suggested: N ». L'échec d'un bien ne fait jamais échouer le passage. Si le passage est arrêté ou interrompu après le remplacement des données, ces biens attendent la publication suivante ou « Recalculer ».
 
-**Livré en 3C1** (2026-10-13, `superpowers/specs/2026-10-13-properties-server-design.md`) : table `realestate.property` (1:1 avec l’élément du Core `realestate` / `property`) et colonne `loan.property_item_id` (`loans.md` §3) ; un bien n’est ni vendu, ni supprimé, ni archivé à cette étape. Ses estimations et ses flux sont ceux du Core ; un flux de bien est `expense` ou `income` et porte une catégorie **obligatoire** de la convention du §4 (`realestate.invalid_category` sinon). API `/api/v1/realestate` :
+**Livré en 3C1** (2026-10-13, `superpowers/specs/2026-10-13-properties-server-design.md`) : table `realestate.property` (1:1 avec l’élément du Core `realestate` / `property`) et colonne `loan.property_item_id` (`loans.md` §3) ; un bien n’est ni vendu, ni supprimé, ni archivé à cette étape (l'archivage est venu ensuite, §3.1). Ses estimations et ses flux sont ceux du Core ; un flux de bien est `expense` ou `income` et porte une catégorie **obligatoire** de la convention du §4 (`realestate.invalid_category` sinon). API `/api/v1/realestate` :
 
 - `GET /properties?scope=` : par bien, le type, la devise, la visibilité (depuis 3D1), la valeur du jour (dernière estimation, sa date, périmée ou non) et la valeur nette (`null` sans estimation) ;
 - `GET /properties/{id}` : les champs du bien et sa `version`, les propriétaires, la visibilité, les indicateurs du jour (§7 : valeur, prix de revient, plus-value latente brute, capital restant dû des prêts liés, valeur nette, coût réel et ses composantes, coût net des loyers), les avertissements, toutes les estimations et tous les flux par date, et les prêts liés **que la personne peut lire**, avec leur capital restant dû et sa conversion dans la devise du bien ;
@@ -61,6 +61,18 @@ Les **estimations** sont des valorisations du Core (une à deux fois par an, ave
 - `POST` et `DELETE` sur `/properties/{id}/valuations`, `POST`, `PUT` et `DELETE` sur `/properties/{id}/flows`.
 
 Un prêt lié que la personne ne peut pas lire n’apparaît nulle part : ni son identifiant, ni son montant, ni leur nombre ; il ne compte ni dans la valeur nette ni dans le coût réel qu’elle voit. Un prêt dans une autre devise est converti au taux du jour (`loan_other_currency`) ; sans taux, il est laissé de côté (`fx_missing`). Composantes du coût réel : `acquisition`, `loan_interest`, `loan_insurance`, `loan_fees`, puis une ligne par catégorie de dépense. Avertissements : `no_valuation`, `valuation_stale` (400 jours en cadence `yearly`, jamais en `manual`, sauf `stale_after_days`), `loan_other_currency`, `fx_missing`, `visibility_mismatch`. Montants en chaînes décimales invariantes (`"290000.00"`), deux décimales au plus, sous 10¹² ; les montants des estimations et des flux sont eux aussi des chaînes décimales invariantes, dans la devise du bien (pas d’objet `{ amount, currency }`) ; chaque refus nomme son champ (`realestate.invalid_property_field`, `realestate.invalid_category`). Charges récurrentes, baux, loyer attendu, impayés, vacance et rendements sont livrés en 3C2 (§5 à §7).
+
+### 3.1 Archiver un bien ou un crédit
+
+Un bien vendu, ou passé dans une SCI, s'archive à une date choisie au lieu d'être supprimé : **le premier jour où il ne compte plus**. Un crédit aussi, seul ou avec son bien.
+
+- **Routes** : `POST /properties/{id}/archive` `{ on, loans? }`, `POST /loans/{id}/archive` `{ on }`, et `…/unarchive` sans corps. `loans` nomme les crédits du bien archivés avec lui, le même jour, tous ou aucun ; un crédit laissé de côté continue de compter. Il faut le droit d'écriture sur chaque élément.
+- **Date** : après l'achat du bien, ou le déblocage du crédit (`realestate.archive_too_early`), au plus tard aujourd'hui (`core.date_in_future`). Le refus d'un crédit est à `loans[i]` ; un crédit illisible, non modifiable, d'un autre bien ou déjà archivé répond `realestate.invalid_loan`, sans dire lequel de ces cas. Changer la date : désarchiver, puis archiver.
+- **Stockage** : `core.item.archived_at`, à midi ce jour-là dans le fuseau du foyer. Rien d'autre n'est écrit : la coupure se fait à la lecture (`Archiving`), donc désarchiver rend tout, courbes comprises.
+- **Avant ce jour**, rien ne change : historique du patrimoine, bilans, loyers reçus, 2044. **À partir de ce jour**, plus rien ne compte : patrimoine, projection, scénarios, charges attendues, loyers, impôt. Un bail ou une charge en cours s'arrête la veille, le dernier loyer au prorata. L'archivage n'est **ni un gain ni une perte** : la valeur sortie est un mouvement.
+- **Lecture** : la fiche d'un élément archivé porte `archivedOn`, et ses chiffres sont ceux de la veille. Les listes ne le montrent que sur demande (`GET /properties?archived=true`, `GET /loans?ended=true`), hors des sommes.
+- **Écriture** : tout autre changement répond `409 realestate.archived` tant qu'il est archivé ; la suppression reste possible.
+- **Limites** : la courbe de la valeur nette dans la vue d'ensemble des biens retire un crédit archivé aussi pour le passé, quand son bien compte encore (l'historique du patrimoine, lui, le garde). Une assurance du bien suivie en abonnement continue de compter. Aucun prix de vente n'est enregistré.
 
 ## 4. Catégories de flux
 
@@ -196,6 +208,7 @@ Sections de `../import-format.md` définies par ce module (les `valuations` et `
 | `surface_m2`, `location_label`, `note` | | |
 | `valuation_cadence`, `stale_after_days`, `rental_starts_on`, `energy_class?`, `postal_address?` | | |
 | `ownership`, `visibility` | | Comme pour les abonnements |
+| `archived_on` | date? | Premier jour où il ne compte plus (§3.1), omis s'il compte encore ; avec `replace`, présent il archive ou change la date, absent il désarchive |
 
 **`property_recurring_costs`** : `id`, `property` (référence), `category`, `amount` (montant), `every`, `starts_on`, `ends_on?`, `note?`.
 

@@ -163,7 +163,7 @@ public sealed class OptInPropertyDvfHandler(
     {
         if (!(await household.ReadAsync(ct)).DvfEnabled)
             return Result.Failure<PropertyDvfView>(new Failure(DvfCodes.Disabled, "Public sales data is turned off for the household.", null));
-        var loaded = await PropertyCheck.LoadAsync(properties, items, command.ItemId, ct);
+        var loaded = await PropertyCheck.LoadWritableAsync(properties, items, command.ItemId, ct);
         if (loaded.TryGetFailure(out var failure))
             return Result.Failure<PropertyDvfView>(failure!);
         loaded.TryGetValue(out var found);
@@ -183,7 +183,7 @@ public sealed class OptOutPropertyDvfHandler(IPropertyStore properties, IItemReg
 {
     public async ValueTask<Result<PropertyDvfView>> HandleAsync(OptOutPropertyDvfCommand command, CancellationToken ct = default)
     {
-        var loaded = await PropertyCheck.LoadAsync(properties, items, command.ItemId, ct);
+        var loaded = await PropertyCheck.LoadWritableAsync(properties, items, command.ItemId, ct);
         if (loaded.TryGetFailure(out var failure))
             return Result.Failure<PropertyDvfView>(failure!);
         loaded.TryGetValue(out var found);

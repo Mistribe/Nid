@@ -20,7 +20,7 @@ public sealed class DvfSuggestions(IPropertyStore properties, IItemRegistry item
     {
         if (!(await household.ReadAsync(ct)).DvfEnabled)
             return Refuse(DvfCodes.Disabled, "Public sales data is turned off for the household.");
-        var loaded = await PropertyCheck.LoadAsync(properties, items, item, ct);
+        var loaded = await PropertyCheck.LoadWritableAsync(properties, items, item, ct);
         if (!loaded.TryGetValue(out var found))
             return Result.Failure<DvfSuggestion>(loaded.TryGetFailure(out var missing) ? missing! : throw new InvalidOperationException());
         var (property, access) = found;

@@ -48,7 +48,7 @@ public sealed class GetPropertyArrearsHandler(IPropertyStore properties, IItemRe
             return Result.Failure<PropertyArrearsView>(failure!);
         listed.TryGetValue(out var all);
         var stored = found.Property.Tenancies;
-        var today = await calendar.TodayAsync(ct);
+        var today = Archiving.AsOf(found.Item, await calendar.ZoneAsync(ct), await calendar.TodayAsync(ct));
         var months = RentArrears.Of(stored.Select(t => (t.Id, t.RevisedFrom, t.Tenancy)).ToList(), all!, today);
         var overdue = months.Where(m => m.Overdue).ToList();
 

@@ -9,7 +9,7 @@ using UnambitiousFx.Synapse.Abstractions;
 
 namespace Nid.RealEstate.Application;
 
-/// <summary>Spec 3A2 §4: <c>scope</c> is the Foyer / Moi selector; ended loans only when asked for; #180: <c>Envelope</c>, the loans financing it; #188: <c>Unfinanced</c>, only the loans financing no item; <c>Writable</c>, only those the reader may edit.</summary>
+/// <summary>Spec 3A2 §4: <c>scope</c> is the Foyer / Moi selector; ended and archived loans only when asked for; #180: <c>Envelope</c>, the loans financing it; #188: <c>Unfinanced</c>, only the loans financing no item; <c>Writable</c>, only those the reader may edit.</summary>
 public sealed record ListLoansQuery(VisibilityScope Scope, bool IncludeEnded, ItemId? Envelope = null, bool Unfinanced = false, bool Writable = false) : IQuery<LoanList>;
 
 public sealed record GetLoanQuery(ItemId ItemId) : IQuery<LoanDetail>, IItemScoped
@@ -40,7 +40,7 @@ public sealed class ListLoansHandler(
     public async ValueTask<Result<LoanList>> HandleAsync(ListLoansQuery query, CancellationToken ct = default)
     {
         var person = actor.Current!.PersonId!.Value;
-        IEnumerable<ItemId> ids = await visible.ForAsync(person, query.Scope, ct);
+        IEnumerable<ItemId> ids = await visible.ForAsync(person, query.Scope, includeArchived: query.IncludeEnded, ct);
         if (query.Envelope is { } envelope)
             ids = ids.Intersect(await loans.FinancingAsync(envelope, ct));
         if (query.Unfinanced)
@@ -48,6 +48,7 @@ public sealed class ListLoansHandler(
         if (query.Writable)
             ids = await policy.CheckManyAsync(person, ids.ToList(), AccessKind.Write, ct);
         var today = await calendar.TodayAsync(ct);
+        var zone = await calendar.ZoneAsync(ct);
 
         // Batched reads spec §3: the items, the write checks and the linked properties' names, each read once for the list.
         var found = await loans.FindManyAsync(ids.ToList(), ct);
@@ -67,7 +68,8 @@ public sealed class ListLoansHandler(
             var propertyName = loan.PropertyId is { } property && properties.TryGetValue(property, out var linked) ? linked.DisplayName : null;
             var envelopeName = loan.EnvelopeId is { } financed && properties.TryGetValue(financed, out var scpi) ? scpi.DisplayName : null;
             var assetName = loan.AssetId is { } financedAsset && properties.TryGetValue(financedAsset, out var asset) ? asset.DisplayName : null;
-            var row = LoanViews.Summary(item, loan, today, writable.Contains(loan.ItemId), propertyName, envelopeName, assetName);
+            var row = LoanViews.Summary(item, loan, Archiving.AsOf(item, zone, today), writable.Contains(loan.ItemId), propertyName, envelopeName, assetName,
+                DashboardParts.ArchiveDay(item, zone));
             if (query.IncludeEnded || !row.Ended)
                 rows.Add(row);
         }
@@ -78,7 +80,8 @@ public sealed class ListLoansHandler(
         var money = (string? amount) => amount is null ? null : new LoanMoneyView(amount, sums.Reference.Code);
         var groups = OwnerGroups.Of(ordered, r => r.Owners)
             .Select(g => new LoanGroupView(g.First().Owners, g.Select(r => r.Id.Value).ToList(),
-                money(sums.Sum(g.Select(r => ((string?)r.RemainingBalance, r.Currency)))), money(sums.Sum(g.Select(r => (r.NextPaymentTotal, r.Currency))))))
+                money(sums.Sum(g.Where(r => r.ArchivedOn is null).Select(r => ((string?)r.RemainingBalance, r.Currency)))),
+                money(sums.Sum(g.Where(r => r.ArchivedOn is null).Select(r => (r.NextPaymentTotal, r.Currency))))))
             .ToList();
         return Result.Success(new LoanList(ordered, groups));
     }
@@ -99,7 +102,9 @@ public sealed class GetLoanHandler(ILoanStore loans, IItemRegistry items, IHouse
         var propertyName = await LoanCheck.PropertyNameAsync(policy, items, person, found.Loan.PropertyId, ct);
         var envelopeName = await LoanCheck.PropertyNameAsync(policy, items, person, found.Loan.EnvelopeId, ct);
         var assetName = await LoanCheck.PropertyNameAsync(policy, items, person, found.Loan.AssetId, ct);
-        return Result.Success(LoanViews.Detail(found.Item, found.Loan, await calendar.TodayAsync(ct), canWrite, propertyName, envelopeName, assetName));
+        var zone = await calendar.ZoneAsync(ct);
+        return Result.Success(LoanViews.Detail(found.Item, found.Loan, Archiving.AsOf(found.Item, zone, await calendar.TodayAsync(ct)), canWrite,
+            propertyName, envelopeName, assetName, DashboardParts.ArchiveDay(found.Item, zone)));
     }
 }
 

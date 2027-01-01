@@ -42,6 +42,7 @@ public sealed class PropertySeries(
 
         if (await items.FindAsync(id, ct) is not { } item) return null;
         var today = await calendar.TodayAsync(ct);
+        var zone = await calendar.ZoneAsync(ct);
         var currency = LoanReading.CurrencyOf(item);
         IEnumerable<SeriesPoint> points;
         if (suffix == Net)
@@ -63,7 +64,7 @@ public sealed class PropertySeries(
                 : row.CostSteps.Select(c => new SeriesPoint(c.On, Parse(c.CostPrice)));
         }
 
-        return new SeriesPoints(Info(item, suffix), SeriesWindow.Within(points, from, to));
+        return new SeriesPoints(Info(item, suffix), SeriesWindow.Within(points.Where(p => Archiving.CountsOn(item, zone, p.Date)), from, to));
     }
 
     private static decimal Parse(string amount) => decimal.Parse(amount, CultureInfo.InvariantCulture);

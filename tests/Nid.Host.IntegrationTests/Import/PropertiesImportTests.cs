@@ -313,4 +313,58 @@ public class PropertiesImportTests(PostgresFixture fixture) : IClassFixture<Post
         var forB = await new ExportClient(app).ExportAllAsync(app.AdultB);
         Assert.Contains(forB["properties"], p => S(p, "name") == "Hidden house" && S(p, "id").StartsWith("prop-", StringComparison.Ordinal));
     }
+
+    [Fact]
+    public async Task The_archive_date_goes_out_and_comes_back_and_the_file_decides()
+    {
+        await using var app = await NidApp.StartAsync(fixture);
+        await RoundTripTests.PrepareAsync(app, "Zoé"); // the same adult names on both sides
+        var client = new ImportClient(app);
+        static string Archived(string entity, string on) => entity.TrimEnd().TrimEnd('}') + $",\"archived_on\":\"{on}\"}}";
+        var file = Loans(loans: List(Archived(MainLoan, "2025-09-01"), ZeroLoan));
+        file["properties"] = List(Archived(Home, "2025-09-01"), Flat);
+        await CommitAsync(client, app, app.AdultA, file);
+
+        var export = await new ExportClient(app).ExportAllAsync(app.AdultA);
+        foreach (var section in new[] { "properties", "loans" })
+        {
+            var row = Assert.Single(export[section], e => e.TryGetProperty("archived_on", out _)); // left out of a running one
+            Assert.Equal("2025-09-01", S(row, "archived_on"));
+        }
+        await using (var copy = await NidApp.StartAsync(fixture))
+        {
+            await RoundTripTests.PrepareAsync(copy, "Zoé");
+            await CommitAsync(new ImportClient(copy), copy, copy.AdultA, RoundTripTests.AsFile(export));
+            var again = await new ExportClient(copy).ExportAllAsync(copy.AdultA);
+            Assert.Equal("2025-09-01", S(Assert.Single(again["properties"], e => e.TryGetProperty("archived_on", out _)), "archived_on"));
+        }
+
+        file["properties"] = List(Archived(Home, "2025-08-01"), Flat);
+        file["loans"] = List(MainLoan, ZeroLoan);
+        await CommitAsync(client, app, app.AdultA, file, replace: true);
+
+        export = await new ExportClient(app).ExportAllAsync(app.AdultA);
+        Assert.Equal("2025-08-01", S(Assert.Single(export["properties"], e => e.TryGetProperty("archived_on", out _)), "archived_on"));
+        Assert.DoesNotContain(export["loans"], e => e.TryGetProperty("archived_on", out _));
+    }
+
+    [Theory]
+    [InlineData("2020-06-15", "realestate.archive_too_early")]
+    [InlineData("2025-10-16", "core.date_in_future")]
+    public async Task An_archive_date_out_of_bounds_is_an_error(string on, string code)
+    {
+        await using var app = await NidApp.StartAsync(fixture);
+        var home = Home.TrimEnd().TrimEnd('}') + $",\"archived_on\":\"{on}\"}}";
+
+        // Too early shows in the row alone, so the batch already refuses it; the future needs the household's day.
+        var session = await new ImportClient(app).StartAsync(app.AdultA, EnvelopesImportTests.Adults(app));
+        var client = new ImportClient(app);
+        await client.PutAsync(app.AdultA, session.Id, "persons", 0, GoldenFile.Persons);
+        var batch = await client.PutAsync(app.AdultA, session.Id, "properties", 0, List(home));
+        var found = batch.Accepted
+            ? ErrorsOf(await client.ValidateAsync(app.AdultA, session.Id, false))
+            : batch.Issues.Select(i => (i.Code, i.Path)).ToList();
+
+        Assert.Contains((code, "properties[0].archived_on"), found);
+    }
 }

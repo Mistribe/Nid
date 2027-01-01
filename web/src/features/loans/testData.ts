@@ -31,7 +31,7 @@ export const loanDetail = (over: Partial<LoanDetail> = {}): LoanDetail => ({
     endDate: '2045-10-15', totalCost: '78380.66', costPaid: '6323.35', costRemaining: '72057.31', capitalToRepay: '200000.00',
     capitalisedInterest: null,
   },
-  warnings: [], canWrite: true, ended: false, scheduleSource: 'computed', bankSchedule: null, comparison: null, ...over,
+  warnings: [], canWrite: true, canArchive: over.canWrite ?? true, ended: false, scheduleSource: 'computed', bankSchedule: null, comparison: null, ...over,
 });
 
 /** `count` monthly rows from `first` (a 15th), every figure alike: the tests read dates, numbers and marks, not sums. */

@@ -10,7 +10,11 @@ namespace Nid.RealEstate.Application;
 /// <summary>A row of <c>GET /properties</c> (spec 3C1 §4): the value today and the net value, both null without an estimate.</summary>
 public sealed record PropertySummary(
     ItemId Id, string Name, string Type, string Currency, string Visibility, string? Value, LocalDate? ValueOn, bool Stale,
-    string? NetValue, string? GrossYield, string? VacancyRate, bool CanWrite, IReadOnlyList<ItemOwnerView> Owners);
+    string? NetValue, string? GrossYield, string? VacancyRate, bool CanWrite, IReadOnlyList<ItemOwnerView> Owners)
+{
+    /// <summary>The first day it no longer counts; its figures are then the day before's, and no total adds them.</summary>
+    public LocalDate? ArchivedOn { get; init; }
+}
 
 /// <summary>
 /// #799: the listed properties of the same owners and shares. <paramref name="Value"/> and <paramref name="NetValue"/> add up theirs in
@@ -75,6 +79,12 @@ public sealed record PropertyDetail(
     IReadOnlyList<PropertyFlowView> Flows, IReadOnlyList<PropertyRecurringCostView> RecurringCosts, IReadOnlyList<PropertyTenancyView> Tenancies,
     IReadOnlyList<PropertyLoanView> Loans, bool CanWrite, string ShareLevel, bool CanChangeOwners) : IExposesItems, IExposesDocuments
 {
+    /// <summary>The first day it no longer counts; its figures are then the day before's, and <c>CanWrite</c> is false.</summary>
+    public LocalDate? ArchivedOn { get; init; }
+
+    /// <summary>The reader may archive, unarchive and delete it, whether archived or not.</summary>
+    public bool CanArchive { get; init; }
+
     /// <summary>The property and its readable linked loans; every warning's loan is one of them.</summary>
     public IEnumerable<ItemId> ExposedItems() => [Id, .. Loans.Select(l => l.Id)];
 
@@ -90,14 +100,15 @@ public sealed record PropertyDetail(
 /// <summary>Pure builders of the views; every amount written once, two decimals, invariant (precision 7).</summary>
 internal static class PropertyViews
 {
-    public static PropertySummary Summary(ItemAccess item, StoredProperty property, PropertyFigures f, bool canWrite)
+    public static PropertySummary Summary(ItemAccess item, StoredProperty property, PropertyFigures f, bool canWrite, LocalDate? archivedOn = null)
         => new(property.ItemId, item.DisplayName, LoanWire.Of(property.Details.Type), LoanReading.CurrencyOf(item).Code,
             LoanViews.Wire(item.Visibility), Amount(f.Value), f.ValueOn, f.Stale, Amount(f.NetValue), Fraction(f.Rental.GrossYield),
-            Fraction(f.Rental.VacancyRate), canWrite, item.OwnerViews());
+            Fraction(f.Rental.VacancyRate), canWrite && archivedOn is null, item.OwnerViews())
+        { ArchivedOn = archivedOn };
 
     public static PropertyDetail Detail(
         ItemAccess item, StoredProperty property, PropertyRead read, bool canWrite, bool canChangeOwners, LocalDate today, IReadOnlyList<IrlValue> irl,
-        InflationSeries inflation)
+        InflationSeries inflation, LocalDate? archivedOn = null)
     {
         var revisions = RentRevisions.Of(property, irl, today).ToDictionary(c => c.Last.Id, c => RentRevisions.View(c, inflation));
         var d = property.Details;
@@ -119,14 +130,16 @@ internal static class PropertyViews
             read.Flows.Select(x => new PropertyFlowView(x.Id, x.OccurredOn, LoanWire.Of(x.Kind), Amount(x.Amount.Amount), x.Category, x.Note, x.DocumentId)).ToList(),
             property.Costs.Select(c => new PropertyRecurringCostView(c.Id, c.Version, c.Cost.Category, Amount(c.Cost.Amount),
                 new PropertyEveryView(c.Cost.Every.Count, LoanWire.Of(c.Cost.Every.Unit)), c.Cost.StartsOn, c.Cost.EndsOn, c.Cost.Note,
-                Amount(PropertyMath.MonthlyEquivalent(c.Cost)), PropertyMath.NextDueOn(c.Cost, today))).ToList(),
+                Amount(PropertyMath.MonthlyEquivalent(c.Cost)), archivedOn is null ? PropertyMath.NextDueOn(c.Cost, today) : null)).ToList(),
             property.Tenancies.Select(t => new PropertyTenancyView(t.Id, t.Version, t.Tenancy.Label, t.Tenancy.StartsOn, t.Tenancy.EndsOn,
                 Amount(t.Tenancy.RentMonthly), Amount(t.Tenancy.ChargesMonthly), Amount(t.Tenancy.Deposit), t.Tenancy.Note,
                 PropertyMath.Covers(t.Tenancy, today), t.Tenancy.Indexed, t.Tenancy.IrlReferenceQuarter, t.RevisedFrom,
                 revisions.GetValueOrDefault(t.Id), t.Tenancy.TenantNames, t.Tenancy.LandlordName, t.Tenancy.LandlordAddress,
                 t.Tenancy.RentsTrackedFrom is { } m ? $"{m.Year:0000}-{m.Month:00}" : null)).ToList(),
             read.Loans.Zip(f.Loans, (l, b) => new PropertyLoanView(l.Id, l.DisplayName, LoanReading.CurrencyOf(l).Code, Amount(b.Balance), Amount(b.Converted))).ToList(),
-            canWrite, item.Visibility == Visibility.Shared && item.ShareLevel == ShareLevel.Edit ? "edit" : "view", canChangeOwners);
+            canWrite && archivedOn is null, item.Visibility == Visibility.Shared && item.ShareLevel == ShareLevel.Edit ? "edit" : "view",
+            canChangeOwners && archivedOn is null)
+        { ArchivedOn = archivedOn, CanArchive = canWrite };
     }
 
     /// <summary>Spec 3C2 §4: a rate on the wire, a fraction with four decimals, invariant (<c>"0.0384"</c>), rounded once here.</summary>

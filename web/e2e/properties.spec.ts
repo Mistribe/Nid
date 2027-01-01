@@ -205,3 +205,30 @@ test('alice confirms her property’s tax and rent in the routine and reads the 
   const figure = (term: string) => page.getByRole('region', { name: 'Location', exact: true }).locator(`dt:text-is("${term}") + dd`);
   await expect(figure('Loyers perçus sur 12 mois')).toContainText('900,00 €');
 });
+
+test('alice archives a house on a past day: it leaves the list, its page is read only, and it comes back when undone', async ({ page }) => {
+  const home = `Vendue ${Date.now()}`;
+  await signIn(page, 'alice', '/properties');
+  const url = await createProperty(page, home, 'Non, privé');
+
+  await page.getByRole('button', { name: 'Autres actions' }).click();
+  await page.getByRole('menuitem', { name: 'Archiver…' }).click();
+  const dialog = page.getByRole('dialog', { name: `Archiver ${home}` });
+  await fillDate(dialog, 'Ne compte plus à partir du', '2024-09-01');
+  await dialog.getByRole('button', { name: 'Archiver' }).click();
+  await expect(toasts(page)).toContainText('Bien archivé.');
+  await expect(page.getByText('Archivé le 1 septembre 2024')).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Ajouter une estimation' })).toHaveCount(0);
+
+  await page.goto('/properties?tab=list&flat=1&scope=me');
+  const shown = page.getByRole('switch', { name: 'Afficher les biens archivés' });
+  await expect(shown).toBeVisible();
+  await expect(page.getByRole('link', { name: home })).toHaveCount(0);
+  await shown.click();
+  await expect(page.getByRole('row').filter({ hasText: home })).toContainText('Archivé');
+
+  await page.goto(url);
+  await page.getByRole('button', { name: 'Autres actions' }).click();
+  await page.getByRole('menuitem', { name: 'Désarchiver' }).click();
+  await expect(page.getByRole('button', { name: 'Ajouter une estimation' })).toBeVisible();
+});

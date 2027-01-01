@@ -40,7 +40,7 @@ describe('NewCompany', () => {
     server.use(http.post('*/api/v1/realestate/companies', async ({ request }) => { body = (await request.json()) as Body; return HttpResponse.json({ id: COMPANY }, { status: 201 }); }));
     const { user, container, router } = await renderApp('/companies/new');
 
-    expect(await screen.findByText(/N’enregistrez pas cette maison ni son crédit dans Biens ou Crédits/)).toHaveTextContent(/supprimez-les.*leur historique sera perdu/);
+    expect(await screen.findByText(/N’enregistrez pas cette maison ni son crédit dans Biens ou Crédits/)).toHaveTextContent(/archivez-les à la date de la première situation.*leur historique est gardé/);
     await user.type(screen.getByLabelText('Nom de la SCI'), 'SCI Les Tilleuls');
     await user.type(screen.getByLabelText('Nom de la maison'), 'Maison de famille');
     await user.click(screen.getByRole('radio', { name: 'Partagé' }));

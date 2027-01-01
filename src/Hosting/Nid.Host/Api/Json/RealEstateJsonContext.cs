@@ -13,6 +13,8 @@ namespace Nid.Host.Api.Json;
 [JsonSerializable(typeof(CompanyEndpoints.EditCompanyBody))]
 [JsonSerializable(typeof(CompanyDetail))]
 [JsonSerializable(typeof(CompanyList))]
+[JsonSerializable(typeof(RealEstateEndpoints.ArchiveLoanBody))]
+[JsonSerializable(typeof(RealEstateEndpoints.ArchivePropertyBody))]
 [JsonSerializable(typeof(RealEstateEndpoints.BankScheduleBody))]
 [JsonSerializable(typeof(RealEstateEndpoints.BankSchedulePreviewBody))]
 [JsonSerializable(typeof(RealEstateEndpoints.CreateLoanBody))]

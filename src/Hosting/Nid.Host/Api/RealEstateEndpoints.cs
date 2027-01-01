@@ -78,6 +78,14 @@ public static class RealEstateEndpoints
             => (await invoker.InvokeAsync(new GetLoanQuery(new ItemId(id)), ct)).ToHttp(detail => detail))
             .Returns<LoanDetail>();
 
+        api.MapPost("/loans/{id:guid}/archive", async (Guid id, ArchiveLoanBody body, IInvoker invoker, CancellationToken ct)
+            => await FieldReader.Run(invoker, r => new ArchiveLoanCommand(new ItemId(id), r.RequiredDate(body.On, "on")), x => new IdResponse(x.Value), ct))
+            .Returns<IdResponse>();
+
+        api.MapPost("/loans/{id:guid}/unarchive", async (Guid id, IInvoker invoker, CancellationToken ct)
+            => (await invoker.InvokeAsync(new UnarchiveLoanCommand(new ItemId(id)), ct)).ToHttp(x => new IdResponse(x.Value)))
+            .Returns<IdResponse>();
+
         api.MapGet("/loans/{id:guid}/deletion", async (Guid id, IInvoker invoker, CancellationToken ct)
             => (await invoker.InvokeAsync(new LoanDeletionQuery(new ItemId(id)), ct)).ToHttp(preview => preview))
             .Returns<ItemDeletionPreview>();
@@ -245,8 +253,8 @@ public static class RealEstateEndpoints
             })
             .ReturnsNoContent();
 
-        api.MapGet("/properties", async (string? scope, IInvoker invoker, CancellationToken ct)
-            => await FieldReader.Run(invoker, r => new ListPropertiesQuery(r.Scope(scope)), list => list, ct))
+        api.MapGet("/properties", async (string? scope, bool? archived, IInvoker invoker, CancellationToken ct)
+            => await FieldReader.Run(invoker, r => new ListPropertiesQuery(r.Scope(scope), archived ?? false), list => list, ct))
             .Returns<PropertyList>();
 
         api.MapGet("/properties/overview", async (string? scope, string? span, IInvoker invoker, CancellationToken ct)
@@ -268,6 +276,15 @@ public static class RealEstateEndpoints
         api.MapGet("/properties/{id:guid}", async (Guid id, IInvoker invoker, CancellationToken ct)
             => (await invoker.InvokeAsync(new GetPropertyQuery(new ItemId(id)), ct)).ToHttp(detail => detail))
             .Returns<PropertyDetail>();
+
+        api.MapPost("/properties/{id:guid}/archive", async (Guid id, ArchivePropertyBody body, IInvoker invoker, CancellationToken ct)
+            => await FieldReader.Run(invoker, r => new ArchivePropertyCommand(new ItemId(id), r.RequiredDate(body.On, "on"),
+                (body.Loans ?? []).Select(l => new ItemId(l)).ToList()), x => new IdResponse(x.Value), ct))
+            .Returns<IdResponse>();
+
+        api.MapPost("/properties/{id:guid}/unarchive", async (Guid id, IInvoker invoker, CancellationToken ct)
+            => (await invoker.InvokeAsync(new UnarchivePropertyCommand(new ItemId(id)), ct)).ToHttp(x => new IdResponse(x.Value)))
+            .Returns<IdResponse>();
 
         api.MapGet("/properties/{id:guid}/deletion", async (Guid id, IInvoker invoker, CancellationToken ct)
             => (await invoker.InvokeAsync(new PropertyDeletionQuery(new ItemId(id)), ct)).ToHttp(preview => preview))
@@ -811,6 +828,11 @@ public static class RealEstateEndpoints
     }
 
     /// <summary>Spec 3C1 §4: an estimate, under the envelopes' member names; the amount an invariant decimal string (precision 1).</summary>
+    /// <summary><c>On</c>: the first day it no longer counts. <c>Loans</c>: the loans financing it, archived with it.</summary>
+    public sealed record ArchivePropertyBody(string? On, IReadOnlyList<Guid>? Loans = null);
+
+    public sealed record ArchiveLoanBody(string? On);
+
     public sealed record PropertyValuationBody(string? AsOf, string? Amount, string? Note);
 
     /// <summary><c>Dwelling</c>: <c>flat</c> or <c>house</c>.</summary>

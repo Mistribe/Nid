@@ -43,6 +43,10 @@ public static class PropertyCodes
     public const string InvalidPropertyField = "realestate.invalid_property_field";
     public const string InvalidCategory = "realestate.invalid_category";
     public const string PropertyConflict = "realestate.property_conflict";
+
+    /// <summary>A write on an archived property or loan; an archive date on or before its first day.</summary>
+    public const string Archived = "realestate.archived";
+    public const string ArchiveTooEarly = "realestate.archive_too_early";
     public const string RecurringCostConflict = "realestate.recurring_cost_conflict";
     public const string TenancyOverlap = "realestate.tenancy_overlap";
     public const string TenancyConflict = "realestate.tenancy_conflict";

@@ -61,7 +61,7 @@
     "name": "Nom de la SCI",
     "house_label": "Nom de la maison",
     "note": "Note",
-    "twice": "N’enregistrez pas cette maison ni son crédit dans Biens ou Crédits : ils seraient comptés deux fois. S’ils y sont déjà, supprimez-les d’abord : leur historique sera perdu, car Nid ne sait pas encore archiver un bien ou un crédit.",
+    "twice": "N’enregistrez pas cette maison ni son crédit dans Biens ou Crédits : ils seraient comptés deux fois. S’ils y sont déjà, archivez-les à la date de la première situation (menu « ⋯ » de leur fiche, « Archiver… ») : leur historique est gardé.",
     "private_partners": "Une SCI privée n’a qu’une seule personne du foyer parmi ses associés.",
     "private_effect": "Visible de vous seulement, avec une seule personne du foyer parmi les associés.",
     "partner": "Associé {{n}}",
