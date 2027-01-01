@@ -19,11 +19,11 @@ public class EstateMathTests
     private static readonly FamilyRelative AliceWife = Relative(FamilyLink.Partner) with { Person = Alice.Person, Name = null };
     private static readonly FamilyRelative Lea = Relative(FamilyLink.Child, "Léa") with { OfCouple = true };
 
-    private static readonly FamilySituation Single = new(FamilyUnion.None, null, false, false, false, [], [], null, null, null);
+    private static readonly FamilySituation Single = new(FamilyUnion.None, null, false, false, false, [], null);
 
     private static CompanyPartner Member(int shares) => new(Guid.NewGuid(), new PersonId(Guid.NewGuid()), null, shares);
 
-    private static FamilyRelative Relative(FamilyLink link, string name = "Jeanne") => new(Guid.NewGuid(), link, null, null, name, null, false);
+    private static FamilyRelative Relative(FamilyLink link, string name = "Jeanne") => new(Guid.NewGuid(), link, null, null, name, null, false, [], null);
 
     private static EstateOutcome Of(CompanyPartner deceased, FamilySituation situation, decimal other, decimal house = 300_000m, CompanyPartner[]? partners = null)
     {
@@ -34,6 +34,9 @@ public class EstateMathTests
     }
 
     private static FamilySituation Parent(params FamilyRelative[] relatives) => Single with { Relatives = relatives };
+
+    private static FamilyRelative Given(FamilyRelative to, LocalDate on, decimal amount, bool exempt = false)
+        => to with { Gifts = [new(on, amount, exempt)] };
 
     private static FamilySituation Married(params FamilyRelative[] others)
         => Single with { Union = FamilyUnion.Married, Regime = MarriageRegime.Community, SharesOfCouple = true, Relatives = [AliceWife, .. others] };
@@ -77,7 +80,7 @@ public class EstateMathTests
     [Fact]
     public void A_gift_of_five_years_ago_uses_the_allowance()
     {
-        var outcome = Of(Paul, Parent(AliceChild, Marc) with { Gifts = [new(AliceChild.Id, On.PlusYears(-5), 60_000m, false)] }, 350_000m);
+        var outcome = Of(Paul, Parent(Given(AliceChild, On.PlusYears(-5), 60_000m), Marc), 350_000m);
 
         Assert.Equal((60_000m, 162_950m, 30_784m),
             (Heir(Only(outcome), AliceChild).GiftsCounted, Heir(Only(outcome), AliceChild).Taxable, Heir(Only(outcome), AliceChild).Duties));
@@ -88,7 +91,7 @@ public class EstateMathTests
     [Fact]
     public void A_gift_above_the_allowance_uses_the_low_brackets()
     {
-        var outcome = Of(Paul, Parent(AliceChild) with { Gifts = [new(AliceChild.Id, On.PlusYears(-5), 115_932m, false)] }, 0m);
+        var outcome = Of(Paul, Parent(Given(AliceChild, On.PlusYears(-5), 115_932m)), 0m);
 
         // 38 000 + 1 900 - 1 500 = 38 400, all at 20 %: the gift has used the brackets below.
         Assert.Equal((38_400m, 7_680m), (Only(outcome).Heirs[0].Taxable, Only(outcome).Heirs[0].Duties));
@@ -98,7 +101,7 @@ public class EstateMathTests
     public void A_gift_counts_until_its_fifteenth_year()
     {
         decimal Counted(LocalDate on, bool exempt = false)
-            => Only(Of(Paul, Parent(AliceChild) with { Gifts = [new(AliceChild.Id, on, 60_000m, exempt)] }, 0m)).Heirs[0].GiftsCounted;
+            => Only(Of(Paul, Parent(Given(AliceChild, on, 60_000m, exempt)), 0m)).Heirs[0].GiftsCounted;
 
         Assert.Equal(0m, Counted(On.PlusYears(-15)));
         Assert.Equal(60_000m, Counted(On.PlusYears(-15).PlusDays(1)));
@@ -107,7 +110,7 @@ public class EstateMathTests
 
     [Fact]
     public void A_gift_made_in_2027_is_flagged()
-        => Assert.Contains("gift_2027", Of(Paul, Parent(AliceChild) with { Gifts = [new(AliceChild.Id, On, 1_000m, true)] }, 0m).Warnings);
+        => Assert.Contains("gift_2027", Of(Paul, Parent(Given(AliceChild, On, 1_000m, exempt: true)), 0m).Warnings);
 
     [Fact]
     public void Bob_usufruct()
@@ -210,7 +213,7 @@ public class EstateMathTests
         var jeanne = Relative(FamilyLink.Partner);
         var pacs = Single with { Union = FamilyUnion.Pacs, Relatives = [jeanne, Marc] };
         var without = Of(Paul, pacs, 0m);
-        var with = Of(Paul, pacs with { WillTo = jeanne.Id, WillPercent = 30m }, 1_000_000m);
+        var with = Of(Paul, pacs with { Relatives = [jeanne with { WillPercent = 30m }, Marc] }, 1_000_000m);
 
         Assert.Equal(["pacs_no_will"], without.Warnings);
         Assert.Equal([Marc.Id], Only(without).Heirs.Select(h => h.Relative));
@@ -223,7 +226,7 @@ public class EstateMathTests
     public void A_will_is_capped()
     {
         var friend = Relative(FamilyLink.Other);
-        var outcome = Of(Paul, Parent(AliceChild, Marc, friend) with { WillTo = friend.Id, WillPercent = 60m }, 101_500m / 1.05m - 38_000m);
+        var outcome = Of(Paul, Parent(AliceChild, Marc, friend with { WillPercent = 60m }), 101_500m / 1.05m - 38_000m);
 
         Assert.Equal(1m / 3, Heir(Only(outcome), friend).Full);
         Assert.Equal(19_044m, Heir(Only(outcome), friend).Duties);
@@ -233,7 +236,7 @@ public class EstateMathTests
     [Fact]
     public void A_child_named_in_the_will_gets_one_line()
     {
-        var outcome = Of(Bob, Married(Lea) with { WillTo = Lea.Id, WillPercent = 50m }, 0m);
+        var outcome = Of(Bob, Married(Lea with { WillPercent = 50m }), 0m);
         var usufruct = outcome.Scenarios[0];
 
         Assert.Equal((0.5m, 0.5m), (Heir(usufruct, Lea).Full, Heir(usufruct, Lea).Bare));
@@ -246,7 +249,7 @@ public class EstateMathTests
     {
         var friend = Relative(FamilyLink.Other);
 
-        Assert.Equal([1m], Only(Of(Paul, Parent(friend) with { WillTo = friend.Id, WillPercent = 100m }, 0m)).Heirs.Select(h => h.Full));
+        Assert.Equal([1m], Only(Of(Paul, Parent(friend with { WillPercent = 100m }), 0m)).Heirs.Select(h => h.Full));
     }
 
     [Fact]

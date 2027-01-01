@@ -32,13 +32,21 @@ public interface ICompanyStore
     /// <summary>Locks the SCI's row until the transaction ends, as a property's.</summary>
     Task LockAsync(ItemId item, CancellationToken ct);
 
-    /// <summary>Partners are matched by id; one left out goes with the sums owed to them in every statement.</summary>
+    /// <summary>Partners are matched by id; one left out goes with the sums owed to them in every statement and with their family situation, and stays a name in the others'.</summary>
     Task UpdateAsync(ItemId item, string houseLabel, string? note, IReadOnlyList<CompanyPartner> partners, CancellationToken ct);
 
     /// <summary>Adds the statement, or replaces the one of the same id.</summary>
     Task SaveStatementAsync(ItemId item, CompanyStatement statement, CancellationToken ct);
 
     Task DeleteStatementAsync(ItemId item, Guid statement, CancellationToken ct);
+
+    /// <summary>The partner's family situation; null when none is recorded, or when the partner is not one of this SCI.</summary>
+    Task<FamilySituation?> FindFamilyAsync(ItemId item, Guid partner, CancellationToken ct);
+
+    /// <summary>Replaces the situation whole: each relative's row under the id it is given, which no other row may have.</summary>
+    Task SaveFamilyAsync(ItemId item, Guid partner, FamilySituation situation, CancellationToken ct);
+
+    Task DeleteFamilyAsync(ItemId item, Guid partner, CancellationToken ct);
 }
 
 public interface IPropertyStore

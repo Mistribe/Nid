@@ -532,6 +532,7 @@ public static class NidServiceCollectionExtensions
         services.AddScoped<IPropertyCostCategories, PropertyCostCategories>();
         services.AddScoped<IPropertyStore, PropertyStore>();
         services.AddScoped<ICompanyStore, CompanyStore>();
+        services.AddScoped<IPersonUsePart, RealEstatePersonUsePart>();
         services.AddScoped<IItemDeletionPart, RealEstateDeletionPart>();
         services.AddScoped<IIrlStore, IrlStore>();
         services.AddScoped<ISeriesContribution, Nid.RealEstate.Application.Irl.IrlSeries>();

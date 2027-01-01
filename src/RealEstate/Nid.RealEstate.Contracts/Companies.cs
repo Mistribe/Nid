@@ -24,6 +24,7 @@ public sealed record CompanyFigures(
 public static class CompanyCodes
 {
     public const string InvalidField = "realestate.invalid_company_field";
+    public const string InvalidFamilyField = "realestate.invalid_family_field";
     public const string Conflict = "realestate.company_conflict";
     public const string StatementExists = "realestate.statement_exists";
     public const string LastStatement = "realestate.last_statement";

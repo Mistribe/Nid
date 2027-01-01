@@ -299,3 +299,43 @@ public sealed class CompanyPartnerAccountRow
     public Guid CompanyItemId { get; set; }
     public decimal Amount { get; set; }
 }
+
+/// <summary>realestate.partner_family (succession spec): an SCI partner's family situation, at most one each; <c>CompanyItemId</c> is the write log's, as on the two tables below.</summary>
+public sealed class PartnerFamilyRow
+{
+    public Guid PartnerId { get; set; }
+    public Guid CompanyItemId { get; set; }
+    public string FamilyUnion { get; set; } = "";
+    public string? Regime { get; set; }
+    public bool SharesOfCouple { get; set; }
+    public bool PartnerSharesOfCouple { get; set; }
+    public bool GiftBetweenSpouses { get; set; }
+    public decimal? OtherAssets { get; set; }
+}
+
+/// <summary>realestate.partner_relative: a person of the household, an outside partner of the SCI (<c>LinkedPartnerId</c>), or a name.</summary>
+public sealed class PartnerRelativeRow
+{
+    public Guid Id { get; set; }
+    public Guid PartnerId { get; set; }
+    public Guid CompanyItemId { get; set; }
+    public int Seq { get; set; }
+    public string Link { get; set; } = "";
+    public Guid? PersonId { get; set; }
+    public Guid? LinkedPartnerId { get; set; }
+    public string? Name { get; set; }
+    public LocalDate? BirthDate { get; set; }
+    public bool OfCouple { get; set; }
+    public decimal? WillPercent { get; set; }
+}
+
+public sealed class PartnerGiftRow
+{
+    public Guid Id { get; set; }
+    public Guid RelativeId { get; set; }
+    public Guid CompanyItemId { get; set; }
+    public int Seq { get; set; }
+    public LocalDate GivenOn { get; set; }
+    public decimal Amount { get; set; }
+    public bool Exempt { get; set; }
+}

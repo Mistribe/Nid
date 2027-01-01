@@ -5,7 +5,7 @@ namespace Nid.RealEstate.Infrastructure.Persistence;
 
 /// <summary>
 /// #23: Real estate's share of an item delete. A property goes with its tenancies and recurring costs, a loan with its phases, insurances,
-/// fees, early repayments and bank table, an SCI with its partners and statements; their valuations and flows are Core facts (Core's part). A loan financing a property blocks it.
+/// fees, early repayments and bank table, an SCI with its partners, their family situations and its statements; their valuations and flows are Core facts (Core's part). A loan financing a property blocks it.
 /// </summary>
 public sealed class RealEstateDeletionPart(RealEstateDbContext db, IItemRegistry items) : IItemDeletionPart
 {
@@ -28,6 +28,7 @@ public sealed class RealEstateDeletionPart(RealEstateDbContext db, IItemRegistry
             return
             [
                 new("company_partners", await db.CompanyPartners.CountAsync(p => p.CompanyItemId == id, ct)),
+                new("partner_families", await db.PartnerFamilies.CountAsync(f => f.CompanyItemId == id, ct)),
                 new("company_statements", await db.CompanyStatements.CountAsync(s => s.CompanyItemId == id, ct)),
             ];
         return !IsLoan(item) ? []
@@ -77,6 +78,9 @@ public sealed class RealEstateDeletionPart(RealEstateDbContext db, IItemRegistry
         }
         else if (IsCompany(item))
         {
+            db.PartnerGifts.RemoveRange(await db.PartnerGifts.Where(g => g.CompanyItemId == id).ToListAsync(ct));
+            db.PartnerRelatives.RemoveRange(await db.PartnerRelatives.Where(r => r.CompanyItemId == id).ToListAsync(ct));
+            db.PartnerFamilies.RemoveRange(await db.PartnerFamilies.Where(f => f.CompanyItemId == id).ToListAsync(ct));
             db.CompanyPartnerAccounts.RemoveRange(await db.CompanyPartnerAccounts.Where(a => a.CompanyItemId == id).ToListAsync(ct));
             db.CompanyStatements.RemoveRange(await db.CompanyStatements.Where(s => s.CompanyItemId == id).ToListAsync(ct));
             db.CompanyPartners.RemoveRange(await db.CompanyPartners.Where(p => p.CompanyItemId == id).ToListAsync(ct));

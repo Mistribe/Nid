@@ -53,8 +53,9 @@ public static class EstateMath
 
         var children = s.Relatives.Where(r => r.Link == FamilyLink.Child).ToList();
         var free = EstateRules.Free(children.Count, spouse is not null);
-        var will = s.WillTo is null ? 0m : Math.Min(free, (s.WillPercent ?? 0m) / 100m);
-        if (s.WillTo is not null && s.WillPercent / 100m > free)
+        var wished = (s.Relatives.FirstOrDefault(r => r.WillPercent is not null)?.WillPercent ?? 0m) / 100m;
+        var will = Math.Min(free, wished);
+        if (wished > free)
             warnings.Add("will_capped");
 
         var options = Law(s, spouse, children, 1m - will);
@@ -67,7 +68,7 @@ public static class EstateMath
         var scenarios = options.Select(o =>
         {
             var parts = Merge(s, o.Parts, will);
-            var heirs = parts.Select(p => Heir(p, s, input.On, year, net, bareRate)).ToList();
+            var heirs = parts.Select(p => Heir(p, input.On, year, net, bareRate)).ToList();
             return new EstateScenario(o.Option, heirs, Split(input, spouse, kept, left, parts), heirs.Sum(h => h.Duties));
         }).ToList();
         warnings.AddRange(About(input, spouse, children.Count));
@@ -120,14 +121,14 @@ public static class EstateMath
         => s.Relatives.Select(r =>
         {
             var law = parts.FirstOrDefault(p => p.Relative == r) ?? new Part(r);
-            return law with { Full = law.Full + (r.Id == s.WillTo ? will : 0m) };
+            return law with { Full = law.Full + (r.WillPercent is not null ? will : 0m) };
         }).Where(p => p.Full + p.Bare + p.Use > 0m).ToList();
 
-    private static EstateHeir Heir(Part part, FamilySituation s, LocalDate on, EstateYear year, decimal net, decimal bareRate)
+    private static EstateHeir Heir(Part part, LocalDate on, EstateYear year, decimal net, decimal bareRate)
     {
         var link = part.Relative.Link;
         var received = net * (part.Full + part.Bare * bareRate + part.Use * (1m - bareRate));
-        var gifts = s.Gifts.Where(g => g.Relative == part.Relative.Id && !g.Exempt && g.On > on.PlusYears(-EstateRules.GiftYears) && g.On <= on).Sum(g => g.Amount);
+        var gifts = part.Relative.Gifts.Where(g => !g.Exempt && g.On > on.PlusYears(-EstateRules.GiftYears) && g.On <= on).Sum(g => g.Amount);
         var allowance = year.Allowance(link);
         var before = Math.Max(0m, gifts - allowance);
         var after = Math.Max(0m, gifts + received - allowance);
@@ -160,17 +161,17 @@ public static class EstateMath
     private static IEnumerable<string> About(EstateInput input, FamilyRelative? spouse, int children)
     {
         var s = input.Situation;
-        if (s.Gifts.Count > 0)
+        if (s.Relatives.Any(r => r.Gifts.Count > 0))
             yield return "gifts_unequal";
-        if (s.Gifts.Any(g => g.On.Year == 2027))
+        if (s.Relatives.Any(r => r.Gifts.Any(g => g.On.Year == 2027)))
             yield return "gift_2027";
         if (spouse is not null && children == 0)
             yield return "family_return";
-        if (spouse is not null && (s.WillTo is not null || s.GiftBetweenSpouses))
+        if (spouse is not null && (s.GiftBetweenSpouses || s.Relatives.Any(r => r.WillPercent is not null)))
             yield return "partner_part_may_differ";
         if (spouse is not null && input.Partners.Single(p => p.Id == input.Deceased).Person is not null)
             yield return "couple_assets";
-        if (s.Union == FamilyUnion.Pacs && s.Relatives.All(r => r.Link != FamilyLink.Partner || r.Id != s.WillTo))
+        if (s.Union == FamilyUnion.Pacs && !s.Relatives.Any(r => r is { Link: FamilyLink.Partner, WillPercent: not null }))
             yield return "pacs_no_will";
     }
 }
