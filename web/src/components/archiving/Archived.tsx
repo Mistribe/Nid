@@ -6,7 +6,7 @@ import { useApi } from '@/api/ApiProvider';
 import { invalidateLoans } from '@/api/loans';
 import { invalidateProperties } from '@/api/properties';
 import { formatLocalDate } from '@/components/LocalDate';
-import { presentRefusal } from '@/features/loans/refusal';
+import { presentConflict } from '@/components/form/fieldErrors';
 import '@/locales/archiving';
 
 export const PROPERTY_ARCHIVE = '/api/v1/realestate/properties/{id}/archive' as const;
@@ -23,7 +23,7 @@ export function useUnarchive(kind: 'property' | 'loan', id: string) {
   const queryClient = useQueryClient();
   const outcome = {
     onSuccess: () => { void invalidateArchived(queryClient); toast.success(t(kind === 'loan' ? 'archiving.undone_loan' : 'archiving.undone')); },
-    onError: (error: unknown) => { toast.error(presentRefusal(t, error).detail ?? t('archiving.undo_failed')); },
+    onError: (error: unknown) => { toast.error(presentConflict(t, error).detail ?? t('archiving.undo_failed')); },
   };
   const property = $api.useMutation('post', PROPERTY_UNARCHIVE, outcome);
   const loan = $api.useMutation('post', LOAN_UNARCHIVE, outcome);

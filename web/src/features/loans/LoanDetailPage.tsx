@@ -19,7 +19,7 @@ import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@
 import { Section } from '@/components/page/Section';
 import { SeriesLink } from '@/components/page/SeriesLink';
 import { LOAN, SCHEDULE, type LoanDetail } from '@/api/loans';
-import { ArchivedMark, ArchivedNote, useUnarchive } from '@/features/archiving/Archived';
+import { ArchivedMark, ArchivedNote, useUnarchive } from '@/components/archiving/Archived';
 import { LoanContract } from './detail/LoanContract';
 import { LoanCost, LoanProgress, LoanStats } from './detail/LoanFigures';
 import { ScheduleTable } from './detail/ScheduleTable';
@@ -34,6 +34,7 @@ import { SimulationSection } from './simulation/SimulationSection';
 import { InsuranceQuoteSection } from './simulation/InsuranceQuoteSection';
 import { RenegotiationSection } from './simulation/RenegotiationSection';
 import '@/locales/loans';
+import '@/locales/archiving';
 import '@/locales/deletion';
 import { ItemDocuments } from '@/features/documents/ItemDocuments';
 import '@/locales/documents';
@@ -45,7 +46,7 @@ const ScheduleChart = lazy(() => import('./chart/ScheduleChart').then((m) => ({ 
 const BankScheduleSection = lazy(() => import('./bank/BankScheduleSection').then((m) => ({ default: m.BankScheduleSection })));
 
 const DeleteItemFlow = lazy(() => import('@/components/DeleteItemFlow'));
-const ArchiveDialog = lazy(() => import('@/features/archiving/ArchiveDialog').then((m) => ({ default: m.ArchiveDialog })));
+const ArchiveDialog = lazy(() => import('@/components/archiving/ArchiveDialog').then((m) => ({ default: m.ArchiveDialog })));
 const TABS = ['overview', 'schedule', 'operations', 'contract', 'documents'] as const;
 
 /**

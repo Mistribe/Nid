@@ -17,7 +17,7 @@ import { ErrorPage } from '@/components/ErrorPage';
 import { Button } from '@/components/ui/button';
 import { Section } from '@/components/page/Section';
 import { PROPERTY } from '@/api/properties';
-import { ArchivedMark, ArchivedNote, useUnarchive } from '@/features/archiving/Archived';
+import { ArchivedMark, ArchivedNote, useUnarchive } from '@/components/archiving/Archived';
 import { CostsSection } from './costs/CostsSection';
 import { LinkedLoans } from './detail/LinkedLoans';
 import { PropertyCostDetail, PropertyStats } from './detail/PropertyFigures';
@@ -29,13 +29,14 @@ import { ValuationDialog } from './valuations/ValuationForm';
 import { ValuationsSection } from './valuations/ValuationsSection';
 import { SaleTaxSection } from '@/features/tax/SaleTaxSection';
 import '@/locales/properties';
+import '@/locales/archiving';
 import '@/locales/deletion';
 import { ItemDocuments } from '@/features/documents/ItemDocuments';
 import '@/locales/documents';
 import { PageSkeleton } from '@/components/page/skeletons';
 
 const DeleteItemFlow = lazy(() => import('@/components/DeleteItemFlow'));
-const ArchiveDialog = lazy(() => import('@/features/archiving/ArchiveDialog').then((m) => ({ default: m.ArchiveDialog })));
+const ArchiveDialog = lazy(() => import('@/components/archiving/ArchiveDialog').then((m) => ({ default: m.ArchiveDialog })));
 const TABS = ['overview', 'rental', 'return', 'expenses', 'valuations', 'documents', 'settings'] as const;
 
 // Property return spec §6: loaded with its tab.

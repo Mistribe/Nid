@@ -627,6 +627,10 @@ public sealed class MixedDataset
     public ItemId PropertyTwinOf(ItemId loan)
         => Loans.Where(kv => kv.Value == loan).Select(kv => (ItemId?)Properties[kv.Key]).FirstOrDefault() ?? loan;
 
+    /// <summary>The loan twin of a property twin's row; any other id as it is (an unknown id stays unknown).</summary>
+    public ItemId LoanTwinOfProperty(ItemId property)
+        => Properties.Where(kv => kv.Value == property).Select(kv => (ItemId?)Loans[kv.Key]).FirstOrDefault() ?? property;
+
     /// <summary>The property twin of a subscription twin's row; any other id as it is (an unknown id stays unknown).</summary>
     public ItemId PropertyTwinOfSubscription(ItemId subscription)
         => Items.Where(kv => kv.Value == subscription).Select(kv => (ItemId?)Properties[kv.Key]).FirstOrDefault() ?? subscription;

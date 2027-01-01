@@ -4,7 +4,7 @@ import { LOANS } from '@/api/loans';
 import { tileOf } from '@/components/nav';
 import { GroupedList, GroupedRow } from '@/components/page/GroupedList';
 import { Section } from '@/components/page/Section';
-import { ArchivedMark } from '../../archiving/Archived';
+import { ArchivedMark } from '@/components/archiving/Archived';
 import { money } from '../../loans/format';
 import '@/locales/investments';
 

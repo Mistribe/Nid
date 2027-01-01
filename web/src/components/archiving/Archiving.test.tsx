@@ -8,8 +8,8 @@ import { renderApp } from '@/test/renderApp';
 import { server } from '@/test/server';
 import { toasts } from '@/test/toasts';
 import { todayIso } from '@/lib/today';
-import { list, LOAN, loanDetail, schedule, summary } from '../loans/testData';
-import { PROPERTY, propertyDetail, propertyList, propertySummary } from '../properties/testData';
+import { list, LOAN, loanDetail, schedule, summary } from '@/features/loans/testData';
+import { PROPERTY, propertyDetail, propertyList, propertySummary } from '@/features/properties/testData';
 
 const OTHER = '0192f0aa-0000-7000-8000-00000000d009';
 const GARAGE = '0192f0bb-0000-7000-8000-00000000e009';
@@ -40,7 +40,7 @@ async function menu(user: User, entry: string) {
 }
 
 describe('archiving a property or a loan', () => {
-  beforeAll(async () => { await Promise.all([import('../properties/PropertyDetailPage'), import('../loans/LoanDetailPage'), import('../properties/PropertiesPage'), import('./ArchiveDialog')]); }, 30_000);
+  beforeAll(async () => { await Promise.all([import('@/features/properties/PropertyDetailPage'), import('@/features/loans/LoanDetailPage'), import('@/features/properties/PropertiesPage'), import('./ArchiveDialog')]); }, 30_000);
 
   it('archives a property on a chosen day with the loans left ticked, then brings it back', async () => {
     const sent: Body[] = [];

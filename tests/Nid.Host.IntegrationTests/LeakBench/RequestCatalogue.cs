@@ -923,7 +923,22 @@ public static class RequestCatalogue
         new(typeof(DeletePropertyCommand), true, (_, item) => new DeletePropertyCommand(item, 1)),
         new(typeof(ArchivePropertyCommand), true, (_, item) => new ArchivePropertyCommand(item, new LocalDate(2025, 9, 1), []))
         {
-            BuildNamingAnother = (_, item, other) => Task.FromResult<object>(new ArchivePropertyCommand(item, new LocalDate(2025, 9, 1), [other])),
+            // The bench names the loan twin of the other row. Only a running loan of a running property can go with it, so each request
+            // starts from both unarchived and linked, whatever the one before left.
+            BuildNamingAnother = async (d, target, other) =>
+            {
+                var loan = d.LoanTwinOfProperty(other);
+                await using var scope = d.App.Services.CreateAsyncScope();
+                scope.ServiceProvider.GetRequiredService<IActorAccessor>().Current = Actor.System;
+                var items = scope.ServiceProvider.GetRequiredService<IItemRegistry>();
+                await items.UnarchiveAsync(target, default);
+                if (d.Loans.Values.Contains(loan))
+                {
+                    await items.UnarchiveAsync(loan, default);
+                    await scope.ServiceProvider.GetRequiredService<ILoanStore>().UpdateDetailsAsync(loan, new LoanDetailsChange(PropertyId: target), default);
+                }
+                return new ArchivePropertyCommand(target, new LocalDate(2025, 9, 1), [loan]);
+            },
         },
         new(typeof(UnarchivePropertyCommand), true, (_, item) => new UnarchivePropertyCommand(item)),
 

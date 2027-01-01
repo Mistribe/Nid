@@ -19,7 +19,7 @@ import { SwitchField } from '@/components/page/SwitchField';
 import { ProblemMessage } from '@/components/ProblemMessage';
 import { buttonVariants } from '@/components/ui/button';
 import { LOANS, OVERVIEW, type LoanList, type LoanSummary } from '@/api/loans';
-import { ArchivedMark } from '../archiving/Archived';
+import { ArchivedMark } from '@/components/archiving/Archived';
 import { money, percent } from './format';
 import '@/locales/loans';
 import '@/locales/forms';

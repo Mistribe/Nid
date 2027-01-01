@@ -19,7 +19,7 @@ import { SortableTable } from '@/components/page/SortableTable';
 import { amountKey } from '@/components/page/sortKey';
 import { ProblemMessage } from '@/components/ProblemMessage';
 import { buttonVariants } from '@/components/ui/button';
-import { ArchivedMark } from '../archiving/Archived';
+import { ArchivedMark } from '@/components/archiving/Archived';
 import { money, percent } from '../loans/format';
 import { PROPERTIES, PROPERTIES_RENTAL, type PropertyList, type PropertySummary } from '@/api/properties';
 import { typeText } from './format';

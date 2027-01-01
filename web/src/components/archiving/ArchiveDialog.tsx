@@ -12,7 +12,7 @@ import { FormDialog } from '@/components/FormDialog';
 import { ProblemMessage } from '@/components/ProblemMessage';
 import { Button } from '@/components/ui/button';
 import { Checkbox } from '@/components/ui/checkbox';
-import { presentRefusal } from '@/features/loans/refusal';
+import { presentConflict } from '@/components/form/fieldErrors';
 import { todayIso } from '@/lib/today';
 import { invalidateArchived, LOAN_ARCHIVE, PROPERTY_ARCHIVE } from './Archived';
 import '@/locales/archiving';
@@ -67,7 +67,7 @@ function Form({ item, titleId, done }: { item: Item; titleId: string; done: (mes
 
   return (
     <form aria-labelledby={titleId} noValidate onSubmit={(ev) => { ev.stopPropagation(); void submit(ev); }} className="space-y-4">
-      {errors.problem ? <ProblemMessage problem={presentRefusal(t, active.error)} /> : null}
+      {errors.problem ? <ProblemMessage problem={presentConflict(t, active.error)} /> : null}
       <p className="text-sm text-muted-foreground">{t('archiving.explain')}</p>
       <Controller control={form.control} name="on" render={({ field }) => (
         <Field label={t('archiving.on')} hint={t('archiving.on_hint')} error={shown.on?.message}>
