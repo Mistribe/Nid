@@ -112,7 +112,16 @@ public sealed class MixedDataset
     public IReadOnlyDictionary<string, ItemId> Properties { get; }
 
     /// <summary>The SCI twins, each with one outside partner named after the row's label.</summary>
-    public IReadOnlyDictionary<string, ItemId> Companies { get; private init; } = new Dictionary<string, ItemId>();
+    public IReadOnlyDictionary<string, ItemId> Companies
+    {
+        get;
+        private init
+        {
+            field = value;
+            foreach (var (name, company) in value)
+                names[company] = name + " (company)";
+        }
+    } = new Dictionary<string, ItemId>();
 
     /// <summary>The scenario twin of each row (property purchase spec §5): same §2 name, label, owners and visibility. The scenario requests run against these.</summary>
     public IReadOnlyDictionary<string, ItemId> Scenarios { get; }
