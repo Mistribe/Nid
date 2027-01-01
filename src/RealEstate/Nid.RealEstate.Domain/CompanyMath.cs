@@ -18,7 +18,7 @@ public static class CompanyMath
         var owedTotal = statement.Owed.Values.Sum();
         var value = statement.HouseValue - statement.LoanBalance - owedTotal;
         // In cents, on the absolute value: a negative value splits as its opposite.
-        var cents = Split(Math.Abs(value) * 100m, partners.Select(p => p.Shares).ToList());
+        var cents = Split(Math.Abs(value) * 100m, partners.Select(p => (decimal)p.Shares).ToList());
         var figures = partners.Select((p, i) =>
         {
             var shares = Math.Sign(value) * cents[i] / 100m;
@@ -35,7 +35,7 @@ public static class CompanyMath
         var members = partners.Where(p => p.Person is not null).ToList();
         if (members.Count == 0)
             return [];
-        var points = Split(FullShareBp, members.Select(p => p.Shares).ToList()).Select(p => (int)p).ToList();
+        var points = Split(FullShareBp, members.Select(p => (decimal)p.Shares).ToList()).Select(p => (int)p).ToList();
         for (var i = 0; i < points.Count; i++)
             if (points[i] == 0)
             {
@@ -46,12 +46,13 @@ public static class CompanyMath
     }
 
     /// <summary>A whole number split by weight, largest remainder first (the first of the list on a tie): the parts always add up to it.</summary>
-    private static decimal[] Split(decimal whole, IReadOnlyList<int> weights)
+    internal static decimal[] Split(decimal whole, IReadOnlyList<decimal> weights)
     {
-        var total = weights.Sum(w => (decimal)w);
+        var total = weights.Sum();
         var parts = weights.Select(w => decimal.Floor(whole * w / total)).ToArray();
         var left = (int)(whole - parts.Sum());
-        foreach (var i in Enumerable.Range(0, parts.Length).OrderByDescending(i => whole * weights[i] / total - parts[i]).Take(left))
+        // Rounded, so that two thirds of different sizes tie in spite of their last decimal.
+        foreach (var i in Enumerable.Range(0, parts.Length).OrderByDescending(i => Math.Round(whole * weights[i] / total - parts[i], 9)).Take(left))
             parts[i]++;
         return parts;
     }
