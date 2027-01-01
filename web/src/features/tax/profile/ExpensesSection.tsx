@@ -2,6 +2,7 @@ import { useTranslation } from 'react-i18next';
 import { Section } from '@/components/page/Section';
 import { Field } from '@/components/form/Field';
 import { Input } from '@/components/ui/input';
+import { eur } from '../ResultTable';
 import { AmountField, errorText, type SectionProps } from './fields';
 import '@/locales/tax';
 
@@ -14,11 +15,20 @@ export const aidCap = (year: number) => (year < SPLIT_AID_YEAR ? '1 000' : '2 00
 export function ExpensesSection({ estimate, draft }: SectionProps) {
   const split = estimate.year === SPLIT_AID_YEAR;
   const { t } = useTranslation();
+  // The months tracked in Nid replace these two fields: the hint says what the estimate counts instead (the server's figure).
+  const hint = (text: string, codes: readonly string[], counted: string) => {
+    const tracked = estimate.notices.filter((n) => codes.includes(n.code));
+    if (!tracked.length) return text;
+    const key = tracked.some((n) => n.monthsEstimated) ? 'tax.profile.tracked_estimated' : 'tax.profile.tracked';
+    return `${text} ${t(key, { amount: eur(counted) })}`;
+  };
   return (
     <Section id="depenses" title={t('tax.profile.expenses')}>
       <div className="grid gap-3 sm:grid-cols-2">
-        <AmountField draft={draft} name="childcareOutsideHome" hint={t('tax.profile.childcare_hint')} badge="7GA" />
-        <AmountField draft={draft} name="homeEmployment" hint={t('tax.profile.home_hint')} badge="7DB" />
+        <AmountField draft={draft} name="childcareOutsideHome"
+          hint={hint(t('tax.profile.childcare_hint'), ['childcare_from_statements', 'childcare_estimated'], estimate.inputs.childcareOutsideHome)} badge="7GA" />
+        <AmountField draft={draft} name="homeEmployment"
+          hint={hint(t('tax.profile.home_hint'), ['home_employment_from_months'], estimate.inputs.homeEmployment)} badge="7DB" />
         <AmountField draft={draft} name="donations" badge="7UF" />
         <AmountField draft={draft} name="donationsAid" hint={split ? t('tax.profile.aid_hint_early') : t('tax.profile.aid_hint', { cap: aidCap(estimate.year) })} badge="7UD" />
         {split && <AmountField draft={draft} name="donationsAidLate" hint={t('tax.profile.aid_hint_late')} badge="7UQ" />}
