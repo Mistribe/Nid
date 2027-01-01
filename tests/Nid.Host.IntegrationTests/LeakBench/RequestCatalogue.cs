@@ -954,6 +954,11 @@ public static class RequestCatalogue
         new(typeof(UnarchiveCompanyCommand), true, (_, item) => new UnarchiveCompanyCommand(item)),
         new(typeof(CompanyDeletionQuery), true, (_, item) => new CompanyDeletionQuery(item)),
         new(typeof(DeleteCompanyCommand), true, (_, item) => new DeleteCompanyCommand(item, 1)),
+        new(typeof(GetCompanyFamilyQuery), true, (_, item) => new GetCompanyFamilyQuery(item, Guid.NewGuid())),
+        new(typeof(SaveCompanyFamilyCommand), true, (_, item) => new SaveCompanyFamilyCommand(item, Guid.NewGuid(),
+            new FamilySituation(FamilyUnion.None, null, false, false, false, [], 0m), 1)),
+        new(typeof(DeleteCompanyFamilyCommand), true, (_, item) => new DeleteCompanyFamilyCommand(item, Guid.NewGuid(), 1)),
+        new(typeof(GetCompanySuccessionQuery), true, (_, item) => new GetCompanySuccessionQuery(item, Guid.NewGuid())),
 
         // A fact id is looked up by (id, item_id) in the Core (2A), as the envelopes': no BuildNamingAnother.
         new(typeof(RecordPropertyValuationCommand), true, (_, item) => new RecordPropertyValuationCommand(item, new LocalDate(2025, 1, 1), 1m, null)),

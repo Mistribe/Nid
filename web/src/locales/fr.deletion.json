@@ -56,6 +56,8 @@
       "funding_other": "{{count}} financements",
       "company_partners_one": "{{count}} associé",
       "company_partners_other": "{{count}} associés",
+      "partner_families_one": "{{count}} situation familiale d’associé",
+      "partner_families_other": "{{count}} situations familiales d’associés",
       "company_statements_one": "{{count}} situation",
       "company_statements_other": "{{count}} situations",
       "tenancies_one": "{{count}} bail",

@@ -36,6 +36,12 @@ public sealed class RealEstateDbContext(DbContextOptions<RealEstateDbContext> op
 
     public DbSet<CompanyPartnerAccountRow> CompanyPartnerAccounts => Set<CompanyPartnerAccountRow>();
 
+    public DbSet<PartnerFamilyRow> PartnerFamilies => Set<PartnerFamilyRow>();
+
+    public DbSet<PartnerRelativeRow> PartnerRelatives => Set<PartnerRelativeRow>();
+
+    public DbSet<PartnerGiftRow> PartnerGifts => Set<PartnerGiftRow>();
+
     public DbSet<IrlRow> Irl => Set<IrlRow>();
 
     public DbSet<IrlRunRow> IrlRuns => Set<IrlRunRow>();
@@ -269,6 +275,49 @@ public sealed class RealEstateDbContext(DbContextOptions<RealEstateDbContext> op
             e.Property(x => x.Amount).HasColumnType("numeric(19,4)");
             e.HasOne<CompanyStatementRow>().WithMany().HasForeignKey(x => x.StatementId).OnDelete(DeleteBehavior.Cascade);
             e.HasOne<CompanyPartnerRow>().WithMany().HasForeignKey(x => x.PartnerId).OnDelete(DeleteBehavior.Cascade);
+            e.HasIndex(x => x.CompanyItemId);
+        });
+
+        modelBuilder.Entity<PartnerFamilyRow>(e =>
+        {
+            e.ToTable("partner_family", t =>
+            {
+                t.HasCheckConstraint("ck_partner_family_union", "family_union in ('none','pacs','married')");
+                t.HasCheckConstraint("ck_partner_family_regime", "(family_union = 'married') = (regime is not null) and regime in ('community','separation','other')");
+                t.HasCheckConstraint("ck_partner_family_other_assets", "other_assets >= 0");
+            });
+            e.HasKey(x => x.PartnerId);
+            e.Property(x => x.PartnerId).ValueGeneratedNever();
+            e.Property(x => x.OtherAssets).HasColumnType("numeric(19,4)");
+            e.HasOne<CompanyPartnerRow>().WithOne().HasForeignKey<PartnerFamilyRow>(x => x.PartnerId).OnDelete(DeleteBehavior.Cascade);
+            e.HasIndex(x => x.CompanyItemId);
+        });
+
+        modelBuilder.Entity<PartnerRelativeRow>(e =>
+        {
+            e.ToTable("partner_relative", t =>
+            {
+                t.HasCheckConstraint("ck_partner_relative_link", "link in ('partner','child','parent','sibling','nephew_niece','relative','other')");
+                t.HasCheckConstraint("ck_partner_relative_identity", "num_nonnulls(person_id, linked_partner_id, name) = 1");
+                t.HasCheckConstraint("ck_partner_relative_will", "will_percent > 0 and will_percent <= 100");
+            });
+            e.HasKey(x => x.Id);
+            e.Property(x => x.Id).ValueGeneratedNever();
+            e.Property(x => x.WillPercent).HasColumnType("numeric(5,2)");
+            e.HasOne<PartnerFamilyRow>().WithMany().HasForeignKey(x => x.PartnerId).OnDelete(DeleteBehavior.Cascade);
+            // A partner who leaves is turned into a name first (CompanyStore.UpdateAsync).
+            e.HasOne<CompanyPartnerRow>().WithMany().HasForeignKey(x => x.LinkedPartnerId).OnDelete(DeleteBehavior.NoAction);
+            e.HasIndex(x => x.CompanyItemId);
+            e.HasIndex(x => x.PersonId);
+        });
+
+        modelBuilder.Entity<PartnerGiftRow>(e =>
+        {
+            e.ToTable("partner_gift", t => t.HasCheckConstraint("ck_partner_gift_amount", "amount > 0"));
+            e.HasKey(x => x.Id);
+            e.Property(x => x.Id).ValueGeneratedNever();
+            e.Property(x => x.Amount).HasColumnType("numeric(19,4)");
+            e.HasOne<PartnerRelativeRow>().WithMany().HasForeignKey(x => x.RelativeId).OnDelete(DeleteBehavior.Cascade);
             e.HasIndex(x => x.CompanyItemId);
         });
 

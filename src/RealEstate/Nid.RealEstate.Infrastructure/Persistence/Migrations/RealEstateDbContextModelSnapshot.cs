@@ -17,7 +17,7 @@ partial class RealEstateDbContextModelSnapshot : ModelSnapshot
     // If you encounter a merge conflict in the line below, it means you need to
     // discard one of the migration branches and recreate its migrations on top of
     // the other branch. See https://aka.ms/efcore-docs-migrations-conflicts for more info.
-    public override string LastMigrationId => "20261231191414_Company";
+    public override string LastMigrationId => "20270101151354_Family";
 
     protected override void BuildModel(ModelBuilder modelBuilder)
     {
@@ -994,6 +994,174 @@ partial class RealEstateDbContextModelSnapshot : ModelSnapshot
                     });
             });
 
+        modelBuilder.Entity("Nid.RealEstate.Infrastructure.Persistence.PartnerFamilyRow", b =>
+            {
+                b.Property<Guid>("PartnerId")
+                    .HasColumnType("uuid")
+                    .HasColumnName("partner_id");
+
+                b.Property<Guid>("CompanyItemId")
+                    .HasColumnType("uuid")
+                    .HasColumnName("company_item_id");
+
+                b.Property<string>("FamilyUnion")
+                    .IsRequired()
+                    .HasColumnType("text")
+                    .HasColumnName("family_union");
+
+                b.Property<bool>("GiftBetweenSpouses")
+                    .HasColumnType("boolean")
+                    .HasColumnName("gift_between_spouses");
+
+                b.Property<decimal?>("OtherAssets")
+                    .HasColumnType("numeric(19,4)")
+                    .HasColumnName("other_assets");
+
+                b.Property<bool>("PartnerSharesOfCouple")
+                    .HasColumnType("boolean")
+                    .HasColumnName("partner_shares_of_couple");
+
+                b.Property<string>("Regime")
+                    .HasColumnType("text")
+                    .HasColumnName("regime");
+
+                b.Property<bool>("SharesOfCouple")
+                    .HasColumnType("boolean")
+                    .HasColumnName("shares_of_couple");
+
+                b.HasKey("PartnerId")
+                    .HasName("pk_partner_family");
+
+                b.HasIndex("CompanyItemId")
+                    .HasDatabaseName("ix_partner_family_company_item_id");
+
+                b.ToTable("partner_family", "realestate", t =>
+                    {
+                        t.HasCheckConstraint("ck_partner_family_other_assets", "other_assets >= 0");
+
+                        t.HasCheckConstraint("ck_partner_family_regime", "(family_union = 'married') = (regime is not null) and regime in ('community','separation','other')");
+
+                        t.HasCheckConstraint("ck_partner_family_union", "family_union in ('none','pacs','married')");
+                    });
+            });
+
+        modelBuilder.Entity("Nid.RealEstate.Infrastructure.Persistence.PartnerGiftRow", b =>
+            {
+                b.Property<Guid>("Id")
+                    .HasColumnType("uuid")
+                    .HasColumnName("id");
+
+                b.Property<decimal>("Amount")
+                    .HasColumnType("numeric(19,4)")
+                    .HasColumnName("amount");
+
+                b.Property<Guid>("CompanyItemId")
+                    .HasColumnType("uuid")
+                    .HasColumnName("company_item_id");
+
+                b.Property<bool>("Exempt")
+                    .HasColumnType("boolean")
+                    .HasColumnName("exempt");
+
+                b.Property<LocalDate>("GivenOn")
+                    .HasColumnType("date")
+                    .HasColumnName("given_on");
+
+                b.Property<Guid>("RelativeId")
+                    .HasColumnType("uuid")
+                    .HasColumnName("relative_id");
+
+                b.Property<int>("Seq")
+                    .HasColumnType("integer")
+                    .HasColumnName("seq");
+
+                b.HasKey("Id")
+                    .HasName("pk_partner_gift");
+
+                b.HasIndex("CompanyItemId")
+                    .HasDatabaseName("ix_partner_gift_company_item_id");
+
+                b.HasIndex("RelativeId")
+                    .HasDatabaseName("ix_partner_gift_relative_id");
+
+                b.ToTable("partner_gift", "realestate", t =>
+                    {
+                        t.HasCheckConstraint("ck_partner_gift_amount", "amount > 0");
+                    });
+            });
+
+        modelBuilder.Entity("Nid.RealEstate.Infrastructure.Persistence.PartnerRelativeRow", b =>
+            {
+                b.Property<Guid>("Id")
+                    .HasColumnType("uuid")
+                    .HasColumnName("id");
+
+                b.Property<LocalDate?>("BirthDate")
+                    .HasColumnType("date")
+                    .HasColumnName("birth_date");
+
+                b.Property<Guid>("CompanyItemId")
+                    .HasColumnType("uuid")
+                    .HasColumnName("company_item_id");
+
+                b.Property<string>("Link")
+                    .IsRequired()
+                    .HasColumnType("text")
+                    .HasColumnName("link");
+
+                b.Property<Guid?>("LinkedPartnerId")
+                    .HasColumnType("uuid")
+                    .HasColumnName("linked_partner_id");
+
+                b.Property<string>("Name")
+                    .HasColumnType("text")
+                    .HasColumnName("name");
+
+                b.Property<bool>("OfCouple")
+                    .HasColumnType("boolean")
+                    .HasColumnName("of_couple");
+
+                b.Property<Guid>("PartnerId")
+                    .HasColumnType("uuid")
+                    .HasColumnName("partner_id");
+
+                b.Property<Guid?>("PersonId")
+                    .HasColumnType("uuid")
+                    .HasColumnName("person_id");
+
+                b.Property<int>("Seq")
+                    .HasColumnType("integer")
+                    .HasColumnName("seq");
+
+                b.Property<decimal?>("WillPercent")
+                    .HasColumnType("numeric(5,2)")
+                    .HasColumnName("will_percent");
+
+                b.HasKey("Id")
+                    .HasName("pk_partner_relative");
+
+                b.HasIndex("CompanyItemId")
+                    .HasDatabaseName("ix_partner_relative_company_item_id");
+
+                b.HasIndex("LinkedPartnerId")
+                    .HasDatabaseName("ix_partner_relative_linked_partner_id");
+
+                b.HasIndex("PartnerId")
+                    .HasDatabaseName("ix_partner_relative_partner_id");
+
+                b.HasIndex("PersonId")
+                    .HasDatabaseName("ix_partner_relative_person_id");
+
+                b.ToTable("partner_relative", "realestate", t =>
+                    {
+                        t.HasCheckConstraint("ck_partner_relative_identity", "num_nonnulls(person_id, linked_partner_id, name) = 1");
+
+                        t.HasCheckConstraint("ck_partner_relative_link", "link in ('partner','child','parent','sibling','nephew_niece','relative','other')");
+
+                        t.HasCheckConstraint("ck_partner_relative_will", "will_percent > 0 and will_percent <= 100");
+                    });
+            });
+
         modelBuilder.Entity("Nid.RealEstate.Infrastructure.Persistence.PropertyRecurringCostRow", b =>
             {
                 b.Property<Guid>("Id")
@@ -1389,6 +1557,42 @@ partial class RealEstateDbContextModelSnapshot : ModelSnapshot
                     .OnDelete(DeleteBehavior.Cascade)
                     .IsRequired()
                     .HasConstraintName("fk_company_statement_company_company_item_id");
+            });
+
+        modelBuilder.Entity("Nid.RealEstate.Infrastructure.Persistence.PartnerFamilyRow", b =>
+            {
+                b.HasOne("Nid.RealEstate.Infrastructure.Persistence.CompanyPartnerRow", null)
+                    .WithOne()
+                    .HasForeignKey("Nid.RealEstate.Infrastructure.Persistence.PartnerFamilyRow", "PartnerId")
+                    .OnDelete(DeleteBehavior.Cascade)
+                    .IsRequired()
+                    .HasConstraintName("fk_partner_family_company_partner_partner_id");
+            });
+
+        modelBuilder.Entity("Nid.RealEstate.Infrastructure.Persistence.PartnerGiftRow", b =>
+            {
+                b.HasOne("Nid.RealEstate.Infrastructure.Persistence.PartnerRelativeRow", null)
+                    .WithMany()
+                    .HasForeignKey("RelativeId")
+                    .OnDelete(DeleteBehavior.Cascade)
+                    .IsRequired()
+                    .HasConstraintName("fk_partner_gift_partner_relative_relative_id");
+            });
+
+        modelBuilder.Entity("Nid.RealEstate.Infrastructure.Persistence.PartnerRelativeRow", b =>
+            {
+                b.HasOne("Nid.RealEstate.Infrastructure.Persistence.CompanyPartnerRow", null)
+                    .WithMany()
+                    .HasForeignKey("LinkedPartnerId")
+                    .OnDelete(DeleteBehavior.NoAction)
+                    .HasConstraintName("fk_partner_relative_company_partner_linked_partner_id");
+
+                b.HasOne("Nid.RealEstate.Infrastructure.Persistence.PartnerFamilyRow", null)
+                    .WithMany()
+                    .HasForeignKey("PartnerId")
+                    .OnDelete(DeleteBehavior.Cascade)
+                    .IsRequired()
+                    .HasConstraintName("fk_partner_relative_partner_family_partner_id");
             });
 
         modelBuilder.Entity("Nid.RealEstate.Infrastructure.Persistence.PropertyTenancyRow", b =>

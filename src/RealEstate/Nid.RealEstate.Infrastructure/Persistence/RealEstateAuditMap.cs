@@ -20,6 +20,9 @@ public sealed class RealEstateAuditMap : IAuditMap
         [typeof(CompanyPartnerRow)] = new(e => AuditItems.Of(e, nameof(CompanyPartnerRow.CompanyItemId))),
         [typeof(CompanyStatementRow)] = new(e => AuditItems.Of(e, nameof(CompanyStatementRow.CompanyItemId))),
         [typeof(CompanyPartnerAccountRow)] = new(e => AuditItems.Of(e, nameof(CompanyPartnerAccountRow.CompanyItemId))),
+        [typeof(PartnerFamilyRow)] = new(e => AuditItems.Of(e, nameof(PartnerFamilyRow.CompanyItemId))),
+        [typeof(PartnerRelativeRow)] = new(e => AuditItems.Of(e, nameof(PartnerRelativeRow.CompanyItemId))),
+        [typeof(PartnerGiftRow)] = new(e => AuditItems.Of(e, nameof(PartnerGiftRow.CompanyItemId))),
     };
 
     public IReadOnlySet<Type> Excluded { get; } = new HashSet<Type> { typeof(AuditEntryRow), typeof(IrlRow), typeof(IrlRunRow), typeof(DvfSaleRow), typeof(DvfLoadRow), typeof(DvfRunRow) };

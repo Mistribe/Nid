@@ -32862,6 +32862,346 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/realestate/companies/{id}/partners/{partnerId}/family": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    id: string;
+                    partnerId: string;
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["FamilyView"];
+                    };
+                };
+                /** @description Bad Request */
+                400: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/problem+json": components["schemas"]["ProblemDetails"];
+                    };
+                };
+                /** @description Unauthorized */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/problem+json": components["schemas"]["ProblemDetails"];
+                    };
+                };
+                /** @description Forbidden */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/problem+json": components["schemas"]["ProblemDetails"];
+                    };
+                };
+                /** @description Not Found */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/problem+json": components["schemas"]["ProblemDetails"];
+                    };
+                };
+                /** @description Conflict */
+                409: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/problem+json": components["schemas"]["ProblemDetails"];
+                    };
+                };
+                /** @description Unprocessable Entity */
+                422: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/problem+json": components["schemas"]["ProblemDetails"];
+                    };
+                };
+            };
+        };
+        put: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    id: string;
+                    partnerId: string;
+                };
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": components["schemas"]["SaveFamilyBody"];
+                };
+            };
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["IdResponse"];
+                    };
+                };
+                /** @description Bad Request */
+                400: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/problem+json": components["schemas"]["ProblemDetails"];
+                    };
+                };
+                /** @description Unauthorized */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/problem+json": components["schemas"]["ProblemDetails"];
+                    };
+                };
+                /** @description Forbidden */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/problem+json": components["schemas"]["ProblemDetails"];
+                    };
+                };
+                /** @description Not Found */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/problem+json": components["schemas"]["ProblemDetails"];
+                    };
+                };
+                /** @description Conflict */
+                409: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/problem+json": components["schemas"]["ProblemDetails"];
+                    };
+                };
+                /** @description Unprocessable Entity */
+                422: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/problem+json": components["schemas"]["ProblemDetails"];
+                    };
+                };
+            };
+        };
+        post?: never;
+        delete: {
+            parameters: {
+                query?: {
+                    version?: number;
+                };
+                header?: never;
+                path: {
+                    id: string;
+                    partnerId: string;
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description No Content */
+                204: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+                /** @description Bad Request */
+                400: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/problem+json": components["schemas"]["ProblemDetails"];
+                    };
+                };
+                /** @description Unauthorized */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/problem+json": components["schemas"]["ProblemDetails"];
+                    };
+                };
+                /** @description Forbidden */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/problem+json": components["schemas"]["ProblemDetails"];
+                    };
+                };
+                /** @description Not Found */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/problem+json": components["schemas"]["ProblemDetails"];
+                    };
+                };
+                /** @description Conflict */
+                409: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/problem+json": components["schemas"]["ProblemDetails"];
+                    };
+                };
+                /** @description Unprocessable Entity */
+                422: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/problem+json": components["schemas"]["ProblemDetails"];
+                    };
+                };
+            };
+        };
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/realestate/companies/{id}/partners/{partnerId}/succession": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    id: string;
+                    partnerId: string;
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["SuccessionView"];
+                    };
+                };
+                /** @description Bad Request */
+                400: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/problem+json": components["schemas"]["ProblemDetails"];
+                    };
+                };
+                /** @description Unauthorized */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/problem+json": components["schemas"]["ProblemDetails"];
+                    };
+                };
+                /** @description Forbidden */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/problem+json": components["schemas"]["ProblemDetails"];
+                    };
+                };
+                /** @description Not Found */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/problem+json": components["schemas"]["ProblemDetails"];
+                    };
+                };
+                /** @description Conflict */
+                409: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/problem+json": components["schemas"]["ProblemDetails"];
+                    };
+                };
+                /** @description Unprocessable Entity */
+                422: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/problem+json": components["schemas"]["ProblemDetails"];
+                    };
+                };
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/dashboard": {
         parameters: {
             query?: never;
@@ -44675,6 +45015,56 @@ export interface components {
             at: string;
             error: string;
         };
+        FamilyGiftBody: {
+            on?: null | string;
+            amount?: null | string;
+            exempt?: null | boolean;
+        };
+        FamilyGiftView: {
+            /** Format: date */
+            on: string;
+            amount: string;
+            exempt: boolean;
+        };
+        FamilyRelativeBody: {
+            link?: null | string;
+            /** Format: uuid */
+            personId?: null | string;
+            /** Format: uuid */
+            partnerId?: null | string;
+            name?: null | string;
+            birthDate?: null | string;
+            ofCouple?: null | boolean;
+            gifts?: null | components["schemas"]["FamilyGiftBody"][];
+            willPercent?: null | string;
+        };
+        FamilyRelativeView: {
+            link: string;
+            /** Format: uuid */
+            personId?: null | string;
+            /** Format: uuid */
+            partnerId?: null | string;
+            name?: null | string;
+            /** Format: date */
+            birthDate?: null | string;
+            ofCouple: boolean;
+            gifts: components["schemas"]["FamilyGiftView"][];
+            willPercent?: null | string;
+        };
+        FamilyView: {
+            set: boolean;
+            canEdit: boolean;
+            /** Format: uint32 */
+            version: number;
+            union: string;
+            regime?: null | string;
+            sharesOfCouple: boolean;
+            partnerSharesOfCouple: boolean;
+            giftBetweenSpouses: boolean;
+            relatives: components["schemas"]["FamilyRelativeView"][];
+            otherAssets?: null | string;
+            knownAssets?: null | string;
+        };
         FeeReferences: {
             /** Format: double */
             assumedReturnPct: number;
@@ -48674,6 +49064,17 @@ export interface components {
             every: components["schemas"]["DurationView"];
             partial: boolean;
         };
+        SaveFamilyBody: {
+            /** Format: uint32 */
+            version?: null | number;
+            union?: null | string;
+            regime?: null | string;
+            sharesOfCouple?: null | boolean;
+            partnerSharesOfCouple?: null | boolean;
+            giftBetweenSpouses?: null | boolean;
+            relatives?: null | components["schemas"]["FamilyRelativeBody"][];
+            otherAssets?: null | string;
+        };
         SavingsView: {
             last12Months?: null | components["schemas"]["MoneyView"];
             partial: boolean;
@@ -49354,6 +49755,71 @@ export interface components {
             annualCostConverted?: null | components["schemas"]["MoneyView"];
             spent?: null | components["schemas"]["SpentView"];
             monthlyCostConverted?: null | components["schemas"]["MoneyView"];
+        };
+        SuccessionAssetView: {
+            /** Format: uuid */
+            id: string;
+            module: string;
+            name: string;
+            amount?: null | string;
+        };
+        SuccessionBracketView: {
+            ratePercent: string;
+            amount: string;
+            duties: string;
+        };
+        SuccessionEstateView: {
+            sharesValue: string;
+            owed: string;
+            otherAssets: string;
+            furniture: string;
+            funeral: string;
+            net: string;
+        };
+        SuccessionHeirView: {
+            link: string;
+            /** Format: uuid */
+            personId?: null | string;
+            name?: null | string;
+            full?: null | string;
+            bare?: null | string;
+            use?: null | string;
+            received: string;
+            allowance: string;
+            giftsCounted: string;
+            taxable: string;
+            duties: string;
+            brackets: components["schemas"]["SuccessionBracketView"][];
+        };
+        SuccessionScenarioView: {
+            option: string;
+            heirs: components["schemas"]["SuccessionHeirView"][];
+            split: components["schemas"]["SuccessionSplitView"][];
+            duties: string;
+        };
+        SuccessionSplitView: {
+            /** Format: uuid */
+            personId?: null | string;
+            name?: null | string;
+            /** Format: int32 */
+            shares: number;
+            /** Format: int32 */
+            bare: number;
+            /** Format: int32 */
+            useOf: number;
+        };
+        SuccessionView: {
+            /** Format: uuid */
+            id: string;
+            reason?: null | string;
+            estate?: null | components["schemas"]["SuccessionEstateView"];
+            assets: components["schemas"]["SuccessionAssetView"][];
+            lifeInsurance?: null | string;
+            /** Format: int32 */
+            partnerAge?: null | number;
+            usufructPercent?: null | string;
+            scenarios: components["schemas"]["SuccessionScenarioView"][];
+            warnings: string[];
         };
         SuggestionDismissalBody: {
             pattern?: null | string;

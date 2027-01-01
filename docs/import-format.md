@@ -387,15 +387,25 @@ Une entité par SCI, ses associés et ses situations dedans : un remplacement la
 | `id` | string | |
 | `name`, `house_label` | string | 1 à 100 caractères |
 | `note` | string? | |
-| `partners` | tableau | `{ id, person? ou name?, shares }`, au moins une personne du foyer. `id` ne sert qu'à relier les sommes dues, dans cette SCI ; `person` est une `ref` de `persons` ; `name` est le nom d'un associé hors du foyer ; `shares` est un entier ≥ 1 |
+| `partners` | tableau | `{ id, person? ou name?, shares, family? }`, au moins une personne du foyer. `id` ne sert qu'à relier les sommes dues, dans cette SCI ; `person` est une `ref` de `persons` ; `name` est le nom d'un associé hors du foyer ; `shares` est un entier ≥ 1 |
 | `statements` | tableau | `{ as_of, house_value, loan_balance, owed?, note? }`, au moins une, une par date (`realestate.statement_exists`), non future. `owed` : `[{ partner, amount }]`, `partner` étant l'`id` d'un associé (sinon `import.unresolved_reference`) |
 | `visibility`, `share_level` | | Comme `goals` |
 
-Les montants sont `{ amount, currency }`, en `EUR` seulement (`core.currency_mismatch` sinon). Les autres règles sont celles des écrans (`realestate.invalid_company_field`, au champ).
+`family`, la situation familiale d'un associé (`realestate/companies.md` §8), manque quand rien n'est renseigné :
 
-**Détenteurs** : pas de champ `ownership`, ils sont déduits des associés du foyer. Avec `replace`, changer les associés demande d'en être un ; le niveau de partage `edit` suffit pour les situations.
+| Champ | Type | Remarques |
+|---|---|---|
+| `union` | string | `none`, `pacs` ou `married` |
+| `regime` | string? | `community`, `separation` ou `other`, avec `married` seulement |
+| `shares_of_couple`, `partner_shares_of_couple`, `gift_between_spouses` | bool | `false` par défaut |
+| `relatives` | tableau | `{ link, person? ou partner? ou name?, birth_date?, of_couple, gifts?, will_percent? }`. `link` : `partner`, `child`, `parent`, `sibling`, `nephew_niece`, `relative` ou `other` ; `partner` est l'`id` d'un autre associé hors du foyer ; `gifts` : `[{ on, amount, exempt }]` ; `will_percent` est une chaîne décimale |
+| `other_assets` | montant? | Obligatoire pour un associé hors du foyer |
 
-**Export** : les SCI que la personne lit, archivées comprises, par nom puis `id` (dérivé `sci-`) ; les associés dans leur ordre, sous `partner-1`, `partner-2`… Le nom d'un associé hors du foyer est dans le fichier. Aucune autre section ne nomme une SCI.
+Les montants sont `{ amount, currency }`, en `EUR` seulement (`core.currency_mismatch` sinon). Les autres règles sont celles des écrans (`realestate.invalid_company_field` et `realestate.invalid_family_field`, au champ).
+
+**Détenteurs** : pas de champ `ownership`, ils sont déduits des associés du foyer. Avec `replace`, changer les associés ou une situation familiale demande d'être un associé, et un fichier sans `family` retire la situation enregistrée ; le niveau de partage `edit` suffit pour les situations.
+
+**Export** : les SCI que la personne lit, archivées comprises, par nom puis `id` (dérivé `sci-`) ; les associés dans leur ordre, sous `partner-1`, `partner-2`… Le nom d'un associé hors du foyer et les situations familiales sont dans le fichier. Aucune autre section ne nomme une SCI.
 
 ## 6. Résolution des personnes
 

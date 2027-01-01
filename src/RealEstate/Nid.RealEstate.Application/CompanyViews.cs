@@ -41,7 +41,7 @@ public sealed record CompanyDetail(
 internal static class CompanyViews
 {
     /// <summary>The figures today; the first statement's when none is on or before today (the household's time zone moved back a day).</summary>
-    private static CompanyFigures Today(StoredCompany c, LocalDate today)
+    public static CompanyFigures Today(StoredCompany c, LocalDate today)
         => CompanyMath.At(c.Partners, c.Statements, today) ?? CompanyMath.Of(c.Partners, c.Statements[0], today);
 
     public static CompanySummary Summary(ItemAccess item, StoredCompany company, LocalDate today)

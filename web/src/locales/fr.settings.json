@@ -53,7 +53,8 @@
         "scenarios": "un scénario de projection",
         "childcare": "un contrat de garde",
         "subscriptions": "un abonnement",
-        "documents": "des documents"
+        "documents": "des documents",
+        "family_situations": "la situation familiale d’un associé de SCI"
       },
       "tip": {
         "child_birth_date": "Elle donne l’âge de l’enfant. Un scénario de projection peut s’en servir, par exemple pour ses études à 18 ans."
