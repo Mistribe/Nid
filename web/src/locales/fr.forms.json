@@ -88,6 +88,7 @@
     "realestate_bank_schedule_missing": "Enregistrez d’abord le tableau de la banque pour le choisir comme référence.",
     "realestate_invalid_property_field": "Cette valeur n’est pas acceptée.",
     "realestate_invalid_company_field": "Cette valeur n’est pas acceptée.",
+    "realestate_invalid_family_field": "Cette valeur n’est pas acceptée.",
     "realestate_company_conflict": "Cette SCI a changé entre-temps : rechargez-la.",
     "realestate_statement_exists": "Une situation existe déjà à cette date : modifiez-la dans l’onglet Historique, ou choisissez une autre date.",
     "realestate_last_statement": "Une SCI garde au moins une situation.",

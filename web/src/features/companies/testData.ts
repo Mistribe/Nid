@@ -1,4 +1,4 @@
-import type { CompanyDetail, CompanySummary } from '@/api/companies';
+import type { CompanyDetail, CompanySummary, FamilyView } from '@/api/companies';
 
 export const COMPANY = '0192f0bb-0000-7000-8000-00000000f001';
 export const ALICE = '01926b9e-0000-7000-8000-00000000000a';
@@ -32,3 +32,14 @@ export const companyDetail = (over: Partial<CompanyDetail> = {}): CompanyDetail 
   ],
   warnings: [], ...over,
 });
+
+/** Paul's situation before anything is recorded; the succession spec's first example is `PAULS_RELATIVES` with 150 000 € of other assets. */
+export const familyView = (over: Partial<FamilyView> = {}): FamilyView => ({
+  set: false, canEdit: true, version: 7, union: 'none', regime: null, sharesOfCouple: false, partnerSharesOfCouple: false, giftBetweenSpouses: false,
+  relatives: [], otherAssets: null, knownAssets: null, ...over,
+});
+const relative = { partnerId: null, birthDate: null, ofCouple: false, gifts: [], willPercent: null };
+export const PAULS_RELATIVES: FamilyView['relatives'] = [
+  { ...relative, link: 'child', personId: ALICE, name: null },
+  { ...relative, link: 'child', personId: null, name: 'Marc', gifts: [{ on: '2020-01-15', amount: '5000.00', exempt: false }] },
+];

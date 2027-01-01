@@ -1,6 +1,6 @@
 # Modèle de données du module RealEstate : la SCI
 
-> Statut : étape 1 de la #932, et le calcul de la succession (étapes 2 et 3), pas encore à l'écran. Décrit une SCI qui détient une maison, ses associés, ses situations, la valeur des parts et ce qu'elles deviennent au décès d'un associé.
+> Statut : étape 1 de la #932, et la succession d'un associé (étapes 2 et 3). Décrit une SCI qui détient une maison, ses associés, ses situations, la valeur des parts et ce qu'elles deviennent au décès d'un associé.
 > Références : `../core-data-model.md` §4 (détenteurs, accès), `README.md` (les biens du foyer), `loans.md` (ses crédits).
 
 ## 1. Vue d'ensemble
@@ -103,4 +103,4 @@ Un testament est servi d'abord, dans la limite de ce que la loi laisse libre : 1
 
 **À savoir** (`warnings`) : `negative_shares`, `will_capped`, `gifts_unequal`, `gift_2027` (un don d'argent de 2027, dont le rappel n'est pas confirmé), `family_return`, `partner_part_may_differ`, `couple_assets`, `pacs_no_will`, `per_in_estate`, `value_missing`, `valuation_stale`.
 
-**Non compté** : l'abattement de 20 % sur la résidence principale, une décote sur les parts, un handicap, un frère ou une sœur qui vivait avec l'associé, les droits sur l'assurance-vie, les petits-enfants qui remplacent un enfant décédé, les clauses d'agrément des statuts.
+**Non compté** : l'abattement de 20 % sur la résidence principale, une décote sur les parts, un handicap, un frère ou une sœur qui vivait avec l'associé, les droits sur l'assurance-vie, les petits-enfants qui remplacent un enfant décédé, un petit-enfant ou un grand-parent cité dans un testament (le formulaire dit de ne pas les indiquer), les clauses d'agrément des statuts.

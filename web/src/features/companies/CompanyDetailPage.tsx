@@ -33,7 +33,8 @@ const DeleteItemFlow = lazy(() => import('@/components/DeleteItemFlow'));
 const StatementDialog = lazy(() => import('./StatementDialog').then((m) => ({ default: m.StatementDialog })));
 const PartnersDialog = lazy(() => import('./PartnersDialog').then((m) => ({ default: m.PartnersDialog })));
 const SettingsDialog = lazy(() => import('./SettingsDialog').then((m) => ({ default: m.SettingsDialog })));
-const TABS = ['partners', 'history'] as const;
+const SuccessionTab = lazy(() => import('./SuccessionTab').then((m) => ({ default: m.SuccessionTab })));
+const TABS = ['partners', 'history', 'succession'] as const;
 
 /** SCI spec: the last statement's figures, what each partner's shares are worth, and the part counted in the household's net worth. */
 export function CompanyDetailPage() {
@@ -101,6 +102,7 @@ export function CompanyDetailPage() {
       <DetailTabs value={tab} onChange={setTab} tabs={[
         { id: 'partners', label: t('companies.tab_partners'), content: <PartnersTab company={company} /> },
         { id: 'history', label: t('companies.tab_history'), content: <StatementsSection company={company} /> },
+        { id: 'succession', label: t('companies.tab_succession'), content: <Suspense fallback={null}><SuccessionTab company={company} /></Suspense> },
       ]} />
     </article>
   );
