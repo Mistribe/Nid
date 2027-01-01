@@ -21,11 +21,12 @@ public sealed record NetWorthPart(
 /// Holding prices spec §5.4: <c>Estimated</c> when <c>Value</c> and <c>AsOf</c> are an estimate; <c>Stale</c> still follows the valuation
 /// (D17), dated by <c>ValuedOn</c>, the latest valuation's date (null: <c>AsOf</c>).
 /// <c>ByPerson</c> (SCI): each person's own amount, in <c>Value</c>'s currency and adding up to it; null splits by the owners' shares.
+/// <c>LifeInsurance</c>: left to its beneficiaries, outside a succession.
 /// </summary>
 public sealed record Holding(
     ItemId Item, string Module, string Name, Money? Value, LocalDate? AsOf, bool Stale, IReadOnlyList<OwnerShare> Owners,
     IReadOnlyList<AllocationSlice>? Slices = null, bool Estimated = false, LocalDate? ValuedOn = null,
-    bool UnlocksAtRetirement = false, IReadOnlyDictionary<PersonId, decimal>? ByPerson = null);
+    bool UnlocksAtRetirement = false, IReadOnlyDictionary<PersonId, decimal>? ByPerson = null, bool LifeInsurance = false);
 
 /// <summary>
 /// Issue #104: a part of a holding's value, in its currency; <c>Approximate</c> when the class is guessed from a kind.

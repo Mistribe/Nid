@@ -16,17 +16,18 @@ public enum EstateOption { Only, Usufruct, Quarter }
 /// <c>Taxable</c>: what is left above the allowance, past gifts counted.
 /// </summary>
 public sealed record EstateHeir(
-    Guid Relative, decimal Full, decimal Bare, decimal Use, decimal Received, decimal Allowance, decimal GiftsCounted, decimal Taxable, decimal Duties);
+    Guid Relative, decimal Full, decimal Bare, decimal Use, decimal Received, decimal Allowance, decimal GiftsCounted, decimal Taxable, decimal Duties,
+    IReadOnlyList<EstateSlice> Brackets);
 
 /// <summary>A holder of the SCI afterwards: a partner, a relative, or a relative who is a partner. Among <c>Shares</c>, <c>Bare</c> are in bare ownership; <c>UseOf</c>: others' shares they use.</summary>
 public sealed record EstateSplitLine(Guid? Partner, Guid? Relative, int Shares, int Bare, int UseOf);
 
 public sealed record EstateScenario(EstateOption Option, IReadOnlyList<EstateHeir> Heirs, IReadOnlyList<EstateSplitLine> Split, decimal Duties);
 
-/// <summary>A <c>Reason</c> means no estimate, and no scenario.</summary>
+/// <summary>A <c>Reason</c> means no estimate, and no scenario. <c>PartnerAge</c> and <c>UsufructRate</c>: set when the spouse may choose the usufruct.</summary>
 public sealed record EstateOutcome(
     string? Reason, decimal SharesValue, decimal Owed, decimal OtherAssets, decimal Furniture, decimal Funeral, decimal Net,
-    IReadOnlyList<EstateScenario> Scenarios, IReadOnlyList<string> Warnings);
+    IReadOnlyList<EstateScenario> Scenarios, IReadOnlyList<string> Warnings, int? PartnerAge = null, decimal? UsufructRate = null);
 
 /// <summary>Succession spec, « Rules »: the only place an SCI partner's succession is computed. Pure, in euros; an estimate, never a notary's work.</summary>
 public static class EstateMath
@@ -61,18 +62,23 @@ public static class EstateMath
         var options = Law(s, spouse, children, 1m - will);
         if (will < 1m && options[0].Parts.Count == 0)
             return None("estate.no_heir");
-        if (options.Any(o => o.Option == EstateOption.Usufruct) && input.PartnerBirthDate is null)
-            return None("estate.partner_birth_date_missing");
-        var bareRate = input.PartnerBirthDate is { } birth ? 1m - EstateRules.UsufructRate(Period.Between(birth, input.On, PeriodUnits.Years).Years) : 1m;
+        int? age = null;
+        if (options.Any(o => o.Option == EstateOption.Usufruct))
+        {
+            if (input.PartnerBirthDate is not { } birth)
+                return None("estate.partner_birth_date_missing");
+            age = Period.Between(birth, input.On, PeriodUnits.Years).Years;
+        }
+        decimal? usufruct = age is { } years ? EstateRules.UsufructRate(years) : null;
 
         var scenarios = options.Select(o =>
         {
             var parts = Merge(s, o.Parts, will);
-            var heirs = parts.Select(p => Heir(p, input.On, year, net, bareRate)).ToList();
+            var heirs = parts.Select(p => Heir(p, input.On, year, net, usufruct ?? 0m)).ToList();
             return new EstateScenario(o.Option, heirs, Split(input, spouse, kept, left, parts), heirs.Sum(h => h.Duties));
         }).ToList();
         warnings.AddRange(About(input, spouse, children.Count));
-        return new EstateOutcome(null, sharesValue, owed, input.OtherAssets, furniture, year.Funeral, net, scenarios, warnings);
+        return new EstateOutcome(null, sharesValue, owed, input.OtherAssets, furniture, year.Funeral, net, scenarios, warnings, age, usufruct);
     }
 
     private static EstateOutcome None(string reason) => new(reason, 0m, 0m, 0m, 0m, 0m, 0m, [], []);
@@ -124,16 +130,17 @@ public static class EstateMath
             return law with { Full = law.Full + (r.WillPercent is not null ? will : 0m) };
         }).Where(p => p.Full + p.Bare + p.Use > 0m).ToList();
 
-    private static EstateHeir Heir(Part part, LocalDate on, EstateYear year, decimal net, decimal bareRate)
+    private static EstateHeir Heir(Part part, LocalDate on, EstateYear year, decimal net, decimal usufruct)
     {
         var link = part.Relative.Link;
-        var received = net * (part.Full + part.Bare * bareRate + part.Use * (1m - bareRate));
+        var received = net * (part.Full + part.Bare * (1m - usufruct) + part.Use * usufruct);
         var gifts = part.Relative.Gifts.Where(g => !g.Exempt && g.On > on.PlusYears(-EstateRules.GiftYears) && g.On <= on).Sum(g => g.Amount);
         var allowance = year.Allowance(link);
         var before = Math.Max(0m, gifts - allowance);
         var after = Math.Max(0m, gifts + received - allowance);
+        var brackets = EstateRules.Slices(year, link, before, after);
         return new EstateHeir(part.Relative.Id, part.Full, part.Bare, part.Use, Euro(received), allowance, gifts,
-            link == FamilyLink.Partner ? 0m : Euro(after - before), Euro(EstateRules.Scale(year, link, after) - EstateRules.Scale(year, link, before)));
+            link == FamilyLink.Partner ? 0m : Euro(after - before), Euro(brackets.Sum(b => b.Duties)), brackets);
     }
 
     private static decimal Euro(decimal amount) => Math.Round(amount, MidpointRounding.AwayFromZero);

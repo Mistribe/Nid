@@ -6,6 +6,12 @@ namespace Nid.RealEstate.Domain;
 /// <summary>One bracket of a duties scale: <c>Rate</c> applies from <c>From</c> up to the next bracket.</summary>
 public sealed record EstateBracket(decimal From, decimal Rate);
 
+/// <summary>The part of a taxable amount that falls in one bracket.</summary>
+public sealed record EstateSlice(decimal Rate, decimal Amount)
+{
+    public decimal Duties => Rate * Amount;
+}
+
 /// <summary>Succession spec, « Duties »: the figures of the successions opened from a date on.</summary>
 public sealed record EstateYear(
     LocalDate From, decimal DirectAllowance, decimal SiblingAllowance, decimal NephewAllowance, decimal OtherAllowance,
@@ -41,14 +47,22 @@ public static class EstateRules
     public static EstateYear For(LocalDate death) => Years.LastOrDefault(y => y.From <= death) ?? Years[0];
 
     /// <summary>The duties on a taxable share, allowance already off.</summary>
-    public static decimal Scale(EstateYear y, FamilyLink link, decimal taxable) => link switch
+    public static decimal Scale(EstateYear y, FamilyLink link, decimal taxable) => Slices(y, link, 0m, taxable).Sum(s => s.Duties);
+
+    /// <summary>The same scale between two taxable amounts: past gifts have used the brackets below <paramref name="from"/>.</summary>
+    public static IReadOnlyList<EstateSlice> Slices(EstateYear y, FamilyLink link, decimal from, decimal to)
     {
-        FamilyLink.Partner => 0m,
-        FamilyLink.Child or FamilyLink.Parent => Progressive(y.Direct, taxable),
-        FamilyLink.Sibling => Progressive(y.Sibling, taxable),
-        FamilyLink.NephewNiece or FamilyLink.Relative => taxable * y.RelativeRate,
-        _ => taxable * y.OtherRate,
-    };
+        IReadOnlyList<EstateBracket> brackets = link switch
+        {
+            FamilyLink.Partner => [],
+            FamilyLink.Child or FamilyLink.Parent => y.Direct,
+            FamilyLink.Sibling => y.Sibling,
+            FamilyLink.NephewNiece or FamilyLink.Relative => [new(0m, y.RelativeRate)],
+            _ => [new(0m, y.OtherRate)],
+        };
+        return brackets.Select((b, i) => new EstateSlice(b.Rate, Math.Min(to, i + 1 < brackets.Count ? brackets[i + 1].From : to) - Math.Max(from, b.From)))
+            .Where(s => s.Amount > 0m).ToList();
+    }
 
     /// <summary>The usufruct's part of the full value, by the age at the last birthday (CGI art. 669 I).</summary>
     public static decimal UsufructRate(int age) => age < 21 ? 0.9m : age >= 91 ? 0.1m : 0.8m - (age - 21) / 10 * 0.1m;
@@ -61,7 +75,4 @@ public static class EstateRules
         2 => 1m / 3,
         _ => 1m / 4,
     };
-
-    private static decimal Progressive(IReadOnlyList<EstateBracket> brackets, decimal taxable)
-        => brackets.Select((b, i) => b.Rate * Math.Max(0m, Math.Min(taxable, i + 1 < brackets.Count ? brackets[i + 1].From : taxable) - b.From)).Sum();
 }

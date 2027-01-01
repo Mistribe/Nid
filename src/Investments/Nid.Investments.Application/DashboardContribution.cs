@@ -51,14 +51,14 @@ public sealed class EnvelopesNetWorth(
             if (!facts.TryGetValue(envelope.ItemId, out var f))
             {
                 withoutValue++;
-                holdings.Add(new Holding(envelope.ItemId, "investments", name, null, null, false, owners, UnlocksAtRetirement: EnvelopeKinds.IsRetirement(envelope.Kind)));
+                holdings.Add(new Holding(envelope.ItemId, "investments", name, null, null, false, owners, UnlocksAtRetirement: EnvelopeKinds.IsRetirement(envelope.Kind), LifeInsurance: envelope.Kind == EnvelopeKind.LifeInsurance));
                 continue;
             }
             var figures = EnvelopeMath.At(f!.Envelope.Kind, f.Values, f.Flows, f.Currency, f.Envelope.Cadence, f.Envelope.StaleAfterDays, today);
             if (figures.Value is null)
             {
                 withoutValue++;
-                holdings.Add(new Holding(envelope.ItemId, "investments", name, null, null, false, owners, UnlocksAtRetirement: EnvelopeKinds.IsRetirement(f.Envelope.Kind)));
+                holdings.Add(new Holding(envelope.ItemId, "investments", name, null, null, false, owners, UnlocksAtRetirement: EnvelopeKinds.IsRetirement(f.Envelope.Kind), LifeInsurance: f.Envelope.Kind == EnvelopeKind.LifeInsurance));
                 continue;
             }
             var (value, asOf, estimated, lines) = TodayValue.Pick(figures, estimates.GetValueOrDefault(envelope.ItemId));
@@ -70,7 +70,7 @@ public sealed class EnvelopesNetWorth(
                 EnvelopeAllocation.Release(
                     EnvelopeAllocation.Of(f.Envelope.Kind, value.Amount, EnvelopeAllocation.Latest(export.Snapshots, envelope.ItemId, today), holdingsOf, lines),
                     f.Envelope.Availability, today, f.Envelope.EarlyRelease),
-                estimated, figures.AsOf, EnvelopeKinds.IsRetirement(f.Envelope.Kind)));
+                estimated, figures.AsOf, EnvelopeKinds.IsRetirement(f.Envelope.Kind), LifeInsurance: f.Envelope.Kind == EnvelopeKind.LifeInsurance));
 
             if (SinceJanuary(f, today, estimated ? value : null) is { StartValue: { } start, NetContributions: { } net, Performance: { } gain })
             {

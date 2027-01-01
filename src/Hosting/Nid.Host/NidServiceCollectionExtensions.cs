@@ -119,6 +119,7 @@ public static class NidServiceCollectionExtensions
         services.AddScoped<IAccessPolicy, AccessPolicy>();
         services.AddScoped<IHouseholdCalendar, HouseholdCalendar>();
         services.AddScoped<Nid.Core.Application.Dashboard.DashboardReader>();
+        services.AddScoped<IPersonHoldings, Nid.Core.Application.Dashboard.PersonHoldingsReader>();
         services.AddScoped<IMonthBudget>(sp => sp.GetRequiredService<Nid.Core.Application.Dashboard.DashboardReader>());
         // Issue #514: every module's event kinds; each module registers its IUpcomingKinds below.
         services.AddSingleton<Nid.Core.Application.Dashboard.UpcomingCatalog>();

@@ -255,6 +255,7 @@ app.MapChildcareEndpoints();
 app.MapDocumentEndpoints();
 app.MapRealEstateEndpoints();
 app.MapCompanyEndpoints();
+app.MapFamilyEndpoints();
 app.MapDashboardEndpoints();
 app.MapReportEndpoints();
 app.MapProjectionEndpoints();

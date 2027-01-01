@@ -34866,6 +34866,409 @@
         }
       }
     },
+    "/api/v1/realestate/companies/{id}/partners/{partnerId}/family": {
+      "get": {
+        "tags": [
+          "Nid.Host"
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "partnerId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/FamilyView"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Unauthorized",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not Found",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Conflict",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Unprocessable Entity",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      },
+      "put": {
+        "tags": [
+          "Nid.Host"
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "partnerId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SaveFamilyBody"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/IdResponse"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Unauthorized",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not Found",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Conflict",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Unprocessable Entity",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      },
+      "delete": {
+        "tags": [
+          "Nid.Host"
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "partnerId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "version",
+            "in": "query",
+            "schema": {
+              "type": "integer",
+              "format": "uint32"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "No Content"
+          },
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Unauthorized",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not Found",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Conflict",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Unprocessable Entity",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/realestate/companies/{id}/partners/{partnerId}/succession": {
+      "get": {
+        "tags": [
+          "Nid.Host"
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "partnerId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SuccessionView"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Unauthorized",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not Found",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Conflict",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Unprocessable Entity",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/v1/dashboard": {
       "get": {
         "tags": [
@@ -55673,6 +56076,223 @@
           }
         }
       },
+      "FamilyGiftBody": {
+        "type": "object",
+        "properties": {
+          "on": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "amount": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "exempt": {
+            "type": [
+              "null",
+              "boolean"
+            ]
+          }
+        }
+      },
+      "FamilyGiftView": {
+        "required": [
+          "on",
+          "amount",
+          "exempt"
+        ],
+        "type": "object",
+        "properties": {
+          "on": {
+            "type": "string",
+            "format": "date"
+          },
+          "amount": {
+            "type": "string"
+          },
+          "exempt": {
+            "type": "boolean"
+          }
+        }
+      },
+      "FamilyRelativeBody": {
+        "type": "object",
+        "properties": {
+          "link": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "personId": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "format": "uuid"
+          },
+          "partnerId": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "format": "uuid"
+          },
+          "name": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "birthDate": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "ofCouple": {
+            "type": [
+              "null",
+              "boolean"
+            ]
+          },
+          "gifts": {
+            "type": [
+              "null",
+              "array"
+            ],
+            "items": {
+              "$ref": "#/components/schemas/FamilyGiftBody"
+            }
+          },
+          "willPercent": {
+            "type": [
+              "null",
+              "string"
+            ]
+          }
+        }
+      },
+      "FamilyRelativeView": {
+        "required": [
+          "link",
+          "ofCouple",
+          "gifts"
+        ],
+        "type": "object",
+        "properties": {
+          "link": {
+            "type": "string"
+          },
+          "personId": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "format": "uuid"
+          },
+          "partnerId": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "format": "uuid"
+          },
+          "name": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "birthDate": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "format": "date"
+          },
+          "ofCouple": {
+            "type": "boolean"
+          },
+          "gifts": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/FamilyGiftView"
+            }
+          },
+          "willPercent": {
+            "type": [
+              "null",
+              "string"
+            ]
+          }
+        }
+      },
+      "FamilyView": {
+        "required": [
+          "set",
+          "canEdit",
+          "version",
+          "union",
+          "sharesOfCouple",
+          "partnerSharesOfCouple",
+          "giftBetweenSpouses",
+          "relatives"
+        ],
+        "type": "object",
+        "properties": {
+          "set": {
+            "type": "boolean"
+          },
+          "canEdit": {
+            "type": "boolean"
+          },
+          "version": {
+            "type": "integer",
+            "format": "uint32"
+          },
+          "union": {
+            "type": "string"
+          },
+          "regime": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "sharesOfCouple": {
+            "type": "boolean"
+          },
+          "partnerSharesOfCouple": {
+            "type": "boolean"
+          },
+          "giftBetweenSpouses": {
+            "type": "boolean"
+          },
+          "relatives": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/FamilyRelativeView"
+            }
+          },
+          "otherAssets": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "knownAssets": {
+            "type": [
+              "null",
+              "string"
+            ]
+          }
+        }
+      },
       "FeeReferences": {
         "required": [
           "assumedReturnPct",
@@ -73107,6 +73727,63 @@
           }
         }
       },
+      "SaveFamilyBody": {
+        "type": "object",
+        "properties": {
+          "version": {
+            "type": [
+              "null",
+              "integer"
+            ],
+            "format": "uint32"
+          },
+          "union": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "regime": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "sharesOfCouple": {
+            "type": [
+              "null",
+              "boolean"
+            ]
+          },
+          "partnerSharesOfCouple": {
+            "type": [
+              "null",
+              "boolean"
+            ]
+          },
+          "giftBetweenSpouses": {
+            "type": [
+              "null",
+              "boolean"
+            ]
+          },
+          "relatives": {
+            "type": [
+              "null",
+              "array"
+            ],
+            "items": {
+              "$ref": "#/components/schemas/FamilyRelativeBody"
+            }
+          },
+          "otherAssets": {
+            "type": [
+              "null",
+              "string"
+            ]
+          }
+        }
+      },
       "SavingsView": {
         "required": [
           "partial",
@@ -76144,6 +76821,283 @@
                 "$ref": "#/components/schemas/MoneyView"
               }
             ]
+          }
+        }
+      },
+      "SuccessionAssetView": {
+        "required": [
+          "id",
+          "module",
+          "name"
+        ],
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "module": {
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          },
+          "amount": {
+            "type": [
+              "null",
+              "string"
+            ]
+          }
+        }
+      },
+      "SuccessionBracketView": {
+        "required": [
+          "ratePercent",
+          "amount",
+          "duties"
+        ],
+        "type": "object",
+        "properties": {
+          "ratePercent": {
+            "type": "string"
+          },
+          "amount": {
+            "type": "string"
+          },
+          "duties": {
+            "type": "string"
+          }
+        }
+      },
+      "SuccessionEstateView": {
+        "required": [
+          "sharesValue",
+          "owed",
+          "otherAssets",
+          "furniture",
+          "funeral",
+          "net"
+        ],
+        "type": "object",
+        "properties": {
+          "sharesValue": {
+            "type": "string"
+          },
+          "owed": {
+            "type": "string"
+          },
+          "otherAssets": {
+            "type": "string"
+          },
+          "furniture": {
+            "type": "string"
+          },
+          "funeral": {
+            "type": "string"
+          },
+          "net": {
+            "type": "string"
+          }
+        }
+      },
+      "SuccessionHeirView": {
+        "required": [
+          "link",
+          "received",
+          "allowance",
+          "giftsCounted",
+          "taxable",
+          "duties",
+          "brackets"
+        ],
+        "type": "object",
+        "properties": {
+          "link": {
+            "type": "string"
+          },
+          "personId": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "format": "uuid"
+          },
+          "name": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "full": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "bare": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "use": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "received": {
+            "type": "string"
+          },
+          "allowance": {
+            "type": "string"
+          },
+          "giftsCounted": {
+            "type": "string"
+          },
+          "taxable": {
+            "type": "string"
+          },
+          "duties": {
+            "type": "string"
+          },
+          "brackets": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/SuccessionBracketView"
+            }
+          }
+        }
+      },
+      "SuccessionScenarioView": {
+        "required": [
+          "option",
+          "heirs",
+          "split",
+          "duties"
+        ],
+        "type": "object",
+        "properties": {
+          "option": {
+            "type": "string"
+          },
+          "heirs": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/SuccessionHeirView"
+            }
+          },
+          "split": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/SuccessionSplitView"
+            }
+          },
+          "duties": {
+            "type": "string"
+          }
+        }
+      },
+      "SuccessionSplitView": {
+        "required": [
+          "shares",
+          "bare",
+          "useOf"
+        ],
+        "type": "object",
+        "properties": {
+          "personId": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "format": "uuid"
+          },
+          "name": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "shares": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "bare": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "useOf": {
+            "type": "integer",
+            "format": "int32"
+          }
+        }
+      },
+      "SuccessionView": {
+        "required": [
+          "id",
+          "assets",
+          "scenarios",
+          "warnings"
+        ],
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "reason": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "estate": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/SuccessionEstateView"
+              }
+            ]
+          },
+          "assets": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/SuccessionAssetView"
+            }
+          },
+          "lifeInsurance": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "partnerAge": {
+            "type": [
+              "null",
+              "integer"
+            ],
+            "format": "int32"
+          },
+          "usufructPercent": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "scenarios": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/SuccessionScenarioView"
+            }
+          },
+          "warnings": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
           }
         }
       },
