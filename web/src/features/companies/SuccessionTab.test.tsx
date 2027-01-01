@@ -100,6 +100,7 @@ describe('SuccessionTab', () => {
     expect(text(quarter)).not.toContain('À 45 ans');
     await waitFor(() => expect(within(within(use).getByRole('list', { name: 'La SCI après' })).getAllByRole('listitem').map(text)).toEqual(['Alice : 600 + l’usufruit de 200 parts', 'Léa : 200 parts en nue-propriété', 'Paul : 200']));
     expect(text(within(use).getByRole('table'))).toContain('usufruit de tout');
+    expect(text(within(use).getByRole('table'))).toContain('nue-propriété de tout');
     expect(text(within(use).getByRole('table'))).toContain('Exonération');
     expect(text(quarter)).toContain('Total des droits : 378,00 €');
     expect(screen.getByText(/^Assurances-vie : 40\s000,00\s€, hors succession/)).toBeInTheDocument();

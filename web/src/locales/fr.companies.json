@@ -257,6 +257,7 @@
     "col_duties": "Droits",
     "exempt": "Exonération",
     "bare": "{{part}} en nue-propriété",
+    "bare_all": "nue-propriété de tout",
     "use_all": "usufruit de tout",
     "use": "usufruit de {{part}}",
     "duties_line": "Droits : {{amount}}",
