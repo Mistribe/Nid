@@ -60,7 +60,7 @@ public sealed partial class AmortizationProposal(ILoanStore loans, IItemRegistry
         var parsed = Parse(payload, readMakeReference: edited);
         if (!parsed.TryGetValue(out var p))
             return Result.Failure<ProposalCheck>(FailureOf(parsed));
-        var loaded = await LoanCheck.LoadAsync(loans, items, target, ct);
+        var loaded = await LoanCheck.LoadWritableAsync(loans, items, target, ct);
         if (!loaded.TryGetValue(out var found))
             return Result.Failure<ProposalCheck>(FailureOf(loaded));
         var (terms, computed) = Computed(found);

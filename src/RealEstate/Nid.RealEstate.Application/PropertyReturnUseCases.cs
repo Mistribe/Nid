@@ -98,7 +98,7 @@ public sealed class GetPropertyReturnHandler(
         if (loaded.TryGetFailure(out var failure))
             return Result.Failure<PropertyReturnView>(failure!);
         loaded.TryGetValue(out var found);
-        var today = await calendar.TodayAsync(ct);
+        var today = Archiving.AsOf(found.Item, await calendar.ZoneAsync(ct), await calendar.TodayAsync(ct));
         var read = await reading.ReadAsync(found.Property, found.Item, actor.Current!.PersonId!.Value, today, ct);
         if (read.TryGetFailure(out failure))
             return Result.Failure<PropertyReturnView>(failure!);
@@ -145,7 +145,7 @@ public sealed class SavePropertyReturnAssumptionsHandler(IPropertyStore properti
     {
         if (PropertyRules.ReturnAssumptions(command.Assumptions) is { } refused)
             return Result.Failure<ItemId>(refused);
-        var loaded = await PropertyCheck.LoadAsync(properties, items, command.ItemId, ct);
+        var loaded = await PropertyCheck.LoadWritableAsync(properties, items, command.ItemId, ct);
         if (loaded.TryGetFailure(out var failure))
             return Result.Failure<ItemId>(failure!);
         await properties.SaveReturnAssumptionsAsync(command.ItemId, command.Assumptions, ct);
@@ -159,7 +159,7 @@ public sealed class ClearPropertyReturnAssumptionsHandler(IPropertyStore propert
 {
     public async ValueTask<Result<ItemId>> HandleAsync(ClearPropertyReturnAssumptionsCommand command, CancellationToken ct = default)
     {
-        var loaded = await PropertyCheck.LoadAsync(properties, items, command.ItemId, ct);
+        var loaded = await PropertyCheck.LoadWritableAsync(properties, items, command.ItemId, ct);
         if (loaded.TryGetFailure(out var failure))
             return Result.Failure<ItemId>(failure!);
         await properties.SaveReturnAssumptionsAsync(command.ItemId, null, ct);

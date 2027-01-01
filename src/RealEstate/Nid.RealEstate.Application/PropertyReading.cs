@@ -16,10 +16,12 @@ public sealed record LoanSource(ItemAccess Item, LoanTerms Terms, LoanSchedule S
 
 /// <summary>
 /// Spec 3C1 §5: a property's facts and figures today, read as the ambient actor, <c>reader</c>. Only the linked loans the
-/// reader can read are counted, listed or warned about (spec §1.7): nothing reveals the others.
+/// reader can read are counted, listed or warned about (spec §1.7): nothing reveals the others. An archived property is read on its
+/// last counted day, and a loan archived by the day read is left out.
 /// </summary>
 public sealed class PropertyReading(
-    IValuations valuations, IFlows flows, ILoanStore loans, IItemRegistry items, IAccessPolicy policy, IFxRates fx)
+    IValuations valuations, IFlows flows, ILoanStore loans, IItemRegistry items, IAccessPolicy policy, IFxRates fx,
+    IHouseholdCalendar calendar)
 {
     /// <summary>Every current fact, whenever dated.</summary>
     internal static readonly DateRange Everything = DateRange.Create(LocalDate.MinIsoValue, null).TryGetValue(out var r) ? r : throw new InvalidOperationException();
@@ -37,9 +39,12 @@ public sealed class PropertyReading(
         series.TryGetValue(out var values);
         listed.TryGetValue(out var flowList);
 
+        var zone = await calendar.ZoneAsync(ct);
+        today = Archiving.AsOf(item, zone, today);
         var readable = new List<(StoredLoan Loan, ItemAccess Item)>();
         foreach (var loan in await loans.FindLinkedAsync([property.ItemId], ct))
-            if ((await policy.CheckAsync(reader, loan.ItemId, AccessKind.Read, ct)).IsSuccess && await items.FindAsync(loan.ItemId, ct) is { } loanItem)
+            if ((await policy.CheckAsync(reader, loan.ItemId, AccessKind.Read, ct)).IsSuccess && await items.FindAsync(loan.ItemId, ct) is { } loanItem
+                && Archiving.CountsOn(loanItem, zone, today))
                 readable.Add((loan, loanItem));
 
         var currency = LoanReading.CurrencyOf(item);
@@ -74,6 +79,7 @@ public sealed class PropertyReading(
             .Where(l => loanItems.ContainsKey(l.ItemId))
             .ToLookup(l => l.PropertyId!.Value, l => (Loan: l, Item: loanItems[l.ItemId]));
 
+        var zone = await calendar.ZoneAsync(ct);
         // One load for the list: the quotes of every property with a loan in another currency, with that property's own.
         var quotes = new HashSet<Currency>();
         foreach (var (property, item) in properties)
@@ -87,7 +93,8 @@ public sealed class PropertyReading(
 
         return Result.Success<IReadOnlyDictionary<ItemId, PropertyRead>>(properties.ToDictionary(
             p => p.Property.ItemId,
-            p => Compose(p.Property, p.Item, values![p.Property.ItemId], flowLists![p.Property.ItemId], byProperty[p.Property.ItemId], rates, today)));
+            p => Compose(p.Property, p.Item, values![p.Property.ItemId], flowLists![p.Property.ItemId], byProperty[p.Property.ItemId].Where(l => Archiving.CountsOn(l.Item, zone, Archiving.AsOf(p.Item, zone, today))), rates,
+                Archiving.AsOf(p.Item, zone, today))));
     }
 
     /// <summary>The loans' currencies other than the property's: what its conversions need, besides its own quote.</summary>

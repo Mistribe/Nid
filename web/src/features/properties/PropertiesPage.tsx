@@ -19,6 +19,7 @@ import { SortableTable } from '@/components/page/SortableTable';
 import { amountKey } from '@/components/page/sortKey';
 import { ProblemMessage } from '@/components/ProblemMessage';
 import { buttonVariants } from '@/components/ui/button';
+import { ArchivedMark } from '@/components/archiving/Archived';
 import { money, percent } from '../loans/format';
 import { PROPERTIES, PROPERTIES_RENTAL, type PropertyList, type PropertySummary } from '@/api/properties';
 import { typeText } from './format';
@@ -80,14 +81,18 @@ function ListTab({ scope, add }: { scope: 'me' | 'household'; add: ReactNode }) 
   const search: RootSearch & PropertiesSearch = useSearch({ strict: false });
   const navigate = useNavigate();
   const flat = search.flat === 1;
-  const setFlat = (on: boolean) =>
-    void navigate({ to: '/properties', search: (prev: RootSearch & PropertiesSearch) => ({ ...prev, flat: on ? (1 as const) : undefined }), replace: true, resetScroll: false });
-  const answer = $api.useQuery('get', PROPERTIES, { params: { query: { scope } } });
+  const archived = search.archived === 1;
+  const set = (key: 'archived' | 'flat', on: boolean) =>
+    void navigate({ to: '/properties', search: (prev: RootSearch & PropertiesSearch) => ({ ...prev, [key]: on ? (1 as const) : undefined }), replace: true, resetScroll: false });
+  const answer = $api.useQuery('get', PROPERTIES, { params: { query: { scope, ...(archived ? { archived: true } : {}) } } });
 
   // One stable frame whatever the answer: the switch must survive the reload its own change causes (focus).
   return (
     <>
-      <SwitchField label={t('lists.group_by_owner')} checked={!flat} onCheckedChange={(on) => setFlat(!on)} />
+      <div className="flex flex-wrap gap-x-6 gap-y-2">
+        <SwitchField label={t('properties.show_archived')} checked={archived} onCheckedChange={(on) => set('archived', on)} />
+        <SwitchField label={t('lists.group_by_owner')} checked={!flat} onCheckedChange={(on) => set('flat', !on)} />
+      </div>
       <Body answer={answer} add={add} flat={flat} />
       <CompaniesSection scope={scope} />
     </>
@@ -107,7 +112,7 @@ function Body({ answer, add, flat }: { answer: { data?: PropertyList; error?: un
   if (items.length === 0) return <EmptyState module="/properties" title={t('properties.empty_title')} body={t('properties.empty_body')} action={add} />;
   const name = (r: Row) => r.parts
     ? <span className="font-medium">{t('properties.group', { count: r.parts.length })}</span>
-    : <span className="inline-flex flex-wrap items-center gap-2"><span className="font-medium">{r.name}</span><AccessBadge access={r.visibility === 'private' ? 'private' : 'shared'} /></span>;
+    : <span className="inline-flex flex-wrap items-center gap-2"><span className="font-medium">{r.name}</span>{r.archivedOn ? <ArchivedMark /> : null}<AccessBadge access={r.visibility === 'private' ? 'private' : 'shared'} /></span>;
   const total = (m: { amount: string; currency: string } | null | undefined) => (m ? <span className="tabular-nums">{money(m.currency, m.amount)}</span> : <Dash />);
   const value = (r: Row) => (r.group ? total(r.group.value) : <Value item={r} />);
   const net = (r: Row) => (r.group ? total(r.group.netValue) : r.netValue ? money(r.currency, r.netValue) : <Dash />);

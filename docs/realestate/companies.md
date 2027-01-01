@@ -59,4 +59,6 @@ Les détenteurs de l'`item` sont les associés du foyer. Leurs points de base so
 
 ## 7. Limites
 
+Une maison déjà suivie dans Biens, et son crédit, s'archivent à la date de la première situation de la SCI (`README.md` §3.1) : leur passé reste, et rien n'est compté deux fois.
+
 Une seule maison par SCI, des chiffres mis à jour à la main, l'euro seulement. Ni fiscalité, ni comptabilité, ni loyers, ni usufruit, ni estimation de succession (étapes 2 et 3 de la #932).

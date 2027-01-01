@@ -41,7 +41,7 @@ internal static class PropertyFacts
 {
     public static async Task<Result<Currency>> CurrencyAsync(IPropertyStore properties, IItemRegistry items, ItemId id, CancellationToken ct)
     {
-        var loaded = await PropertyCheck.LoadAsync(properties, items, id, ct);
+        var loaded = await PropertyCheck.LoadWritableAsync(properties, items, id, ct);
         return loaded.TryGetValue(out var found)
             ? Result.Success(LoanReading.CurrencyOf(found.Item))
             : Result.Failure<Currency>(loaded.TryGetFailure(out var failure) ? failure! : throw new InvalidOperationException());

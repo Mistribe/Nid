@@ -39,6 +39,10 @@ public sealed record LoanRecord
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
     public string? ShareLevel { get; set; }
     public string? Note { get; init; }
+
+    /// <summary>The first day it no longer counts; written only when archived, so older files keep their hash.</summary>
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public string? ArchivedOn { get; init; }
 }
 
 public sealed record LoanPhaseRecord

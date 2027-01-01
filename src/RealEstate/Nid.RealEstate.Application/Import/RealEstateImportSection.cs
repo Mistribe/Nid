@@ -93,7 +93,7 @@ public sealed partial class RealEstateImportSection(
                     break;
                 case LoansSection:
                     Read(entity, RealEstateFileJson.Records.LoanRecord, path, issues, r => r.Id, r => NoNullOwners(r.Ownership, path, issues)
-                        && EstateParsing.TryLoan(r, path, f => standIn(f), issues, out _));
+                        && EstateParsing.TryLoan(r, path, f => standIn(f), today: null, issues, out _));
                     break;
                 case PhasesSection:
                     Read(entity, RealEstateFileJson.Records.LoanPhaseRecord, path, issues, r => r.Id, r => EstateParsing.TryPhase(r, path, null, issues, out _));
@@ -292,6 +292,10 @@ public sealed partial class RealEstateImportSection(
         context.NewItems.Add(id);
         context.ItemCurrencies[id] = plan.Currency;
     }
+
+    /// <summary>The file decides: a date archives the item or moves its day, none brings an archived one back.</summary>
+    private async Task<Result> ArchiveAsAsync(ItemId id, LocalDate? on, CancellationToken ct)
+        => on is { } day ? await items.ArchiveAsync(id, Archiving.At(day, await calendar.ZoneAsync(ct)), ct) : await items.UnarchiveAsync(id, ct);
 
     private bool Refuse(List<ImportIssue> issues, ImportIssue issue, string section, string fileId)
     {

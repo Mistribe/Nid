@@ -11,8 +11,8 @@ using UnambitiousFx.Synapse.Abstractions;
 
 namespace Nid.RealEstate.Application;
 
-/// <summary>Spec 3C1 §4: <c>scope</c> is the Foyer / Moi selector.</summary>
-public sealed record ListPropertiesQuery(VisibilityScope Scope) : IQuery<PropertyList>;
+/// <summary>Spec 3C1 §4: <c>scope</c> is the Foyer / Moi selector; archived properties only when asked for, out of every total.</summary>
+public sealed record ListPropertiesQuery(VisibilityScope Scope, bool IncludeArchived = false) : IQuery<PropertyList>;
 
 public sealed record GetPropertyQuery(ItemId ItemId) : IQuery<PropertyDetail>, IItemScoped
 {
@@ -63,8 +63,9 @@ public sealed class ListPropertiesHandler(
     public async ValueTask<Result<PropertyList>> HandleAsync(ListPropertiesQuery query, CancellationToken ct = default)
     {
         var person = actor.Current!.PersonId!.Value;
-        var ids = await visible.ForAsync(person, query.Scope, ct);
+        var ids = await visible.ForAsync(person, query.Scope, query.IncludeArchived, ct);
         var today = await calendar.TodayAsync(ct);
+        var zone = await calendar.ZoneAsync(ct);
 
         // Batched reads spec §3: the items, the figures and the write checks, each read once for the list.
         var found = await properties.FindManyAsync(ids.ToList(), ct);
@@ -76,14 +77,16 @@ public sealed class ListPropertiesHandler(
         read.TryGetValue(out var reads);
         var writable = await policy.CheckManyAsync(person, listed.Select(l => l.Property.ItemId).ToList(), AccessKind.Write, ct);
 
-        var rows = listed.Select(l => PropertyViews.Summary(l.Item, l.Property, reads![l.Property.ItemId].Figures, writable.Contains(l.Property.ItemId)))
+        var rows = listed.Select(l => PropertyViews.Summary(l.Item, l.Property, reads![l.Property.ItemId].Figures, writable.Contains(l.Property.ItemId),
+                DashboardParts.ArchiveDay(l.Item, zone)))
             // A stable order: the name alone ties on a duplicate (as the loans' list).
             .OrderBy(r => r.Name, French).ThenBy(r => r.Id.Value).ToList();
         var sums = await OwnerGroups.LoadAsync(household, fx, rows.Select(r => r.Currency), today, ct);
         var money = (string? amount) => amount is null ? null : new PropertyMoneyView(amount, sums.Reference.Code);
         var groups = OwnerGroups.Of(rows, r => r.Owners)
             .Select(g => new PropertyGroupView(g.First().Owners, g.Select(r => r.Id.Value).ToList(),
-                money(sums.Sum(g.Select(r => (r.Value, r.Currency)))), money(sums.Sum(g.Select(r => (r.NetValue, r.Currency))))))
+                money(sums.Sum(g.Where(r => r.ArchivedOn is null).Select(r => (r.Value, r.Currency)))),
+                money(sums.Sum(g.Where(r => r.ArchivedOn is null).Select(r => (r.NetValue, r.Currency))))))
             .ToList();
         return Result.Success(new PropertyList(rows, groups));
     }
@@ -108,8 +111,9 @@ public sealed class GetPropertyHandler(
             return Result.Failure<PropertyDetail>(failure!);
         read.TryGetValue(out var r);
         var canWrite = (await policy.CheckAsync(person, query.ItemId, AccessKind.Write, ct)).IsSuccess;
-        return Result.Success(PropertyViews.Detail(found.Item, found.Property, r!, canWrite, canWrite && rules.CanCreate(person, found.Item.Owners), today,
-            await irl.ListAsync(ct), await inflation.ReadAsync(ct)));
+        var zone = await calendar.ZoneAsync(ct);
+        return Result.Success(PropertyViews.Detail(found.Item, found.Property, r!, canWrite, canWrite && rules.CanCreate(person, found.Item.Owners),
+            Archiving.AsOf(found.Item, zone, today), await irl.ListAsync(ct), await inflation.ReadAsync(ct), DashboardParts.ArchiveDay(found.Item, zone)));
     }
 }
 

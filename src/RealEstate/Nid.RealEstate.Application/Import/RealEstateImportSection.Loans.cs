@@ -69,7 +69,7 @@ public sealed partial class RealEstateImportSection
             if ((record.Property is { } propertyId && (property = Parent(propertyByFileId, PropertiesSection, propertyId, path + ".property", issues)) is null)
                 || !await FinancedAssetAsync(record, path, issues, ct)
                 || !await FinancedEnvelopeAsync(record, path, issues, ct)
-                || !EstateParsing.TryLoan(record, path, Person, issues, out var parsed) || !Owners(parsed.Visibility, parsed.Owners, path, issues))
+                || !EstateParsing.TryLoan(record, path, Person, today, issues, out var parsed) || !Owners(parsed.Visibility, parsed.Owners, path, issues))
             {
                 context.FailedItems.Add((LoansSection, record.Id)); // its parts and facts are not reported again
                 continue;
@@ -343,6 +343,8 @@ public sealed partial class RealEstateImportSection
             if (p.Source == ScheduleSource.Bank) // its table is written below, in the same transaction
                 await loans.UpdateDetailsAsync(id, new LoanDetailsChange(Source: p.Source), ct);
             await imports.MarkAsync(EstateTable.Loan, id.Value, plan.Mark, ct);
+            if (p.ArchivedOn is not null && await ArchiveAsAsync(id, p.ArchivedOn, ct) is { IsSuccess: false } refusal)
+                return refusal;
         }
 
         foreach (var plan in loanPlans.Where(l => l.Mode == Mode.Replaced))
@@ -357,6 +359,8 @@ public sealed partial class RealEstateImportSection
             await loans.UpdateDetailsAsync(plan.Id, new LoanDetailsChange(r.Lender, r.Lender is null, r.Note, r.Note is null,
                 plan.Property?.Id, plan.Property is null, p.Source, envelopeId, envelopeId is null, AssetOf(plan), AssetOf(plan) is null), ct);
             await imports.MarkAsync(EstateTable.Loan, plan.Id.Value, plan.Mark, ct);
+            if (await ArchiveAsAsync(plan.Id, p.ArchivedOn, ct) is { IsSuccess: false } refusal)
+                return refusal;
         }
 
         // The phases and insurances with their file ids (LoanPhaseEntry.Import), a replaced loan's terms with them.
@@ -396,6 +400,7 @@ public sealed partial class RealEstateImportSection
         var fileIds = FileIds.Assign("loan", stored.Select(l => Keyed(l.ItemId.Value, marks)).ToList(), export.Reader);
         var currencies = stored.ToDictionary(l => l.ItemId.Value, l => heads[l.ItemId].Currency!);
 
+        var zone = await calendar.ZoneAsync(ct);
         var records = new List<LoanRecord>();
         foreach (var l in stored.OrderBy(l => heads[l.ItemId].DisplayName, StringComparer.Ordinal).ThenBy(l => fileIds[l.ItemId.Value], StringComparer.Ordinal))
         {
@@ -414,6 +419,7 @@ public sealed partial class RealEstateImportSection
                 Asset = l.AssetId is { } financed && export.ItemFileIds.TryGetValue(financed, out var assetId) ? assetId : null,
                 ScheduleSource = LoanWire.Of(l.Source), RoundingMode = LoanWire.Of(c.Rounding), FirstPeriodMode = LoanWire.Of(c.FirstPeriod),
                 Ownership = Shares(export, head), Visibility = LoanViews.Wire(head.Visibility), ShareLevel = ImportSectionKit.ShareLevelText(head), Note = l.Note,
+                ArchivedOn = Iso(DashboardParts.ArchiveDay(head, zone)),
             });
         }
         sections[LoansSection] = Elements(records);

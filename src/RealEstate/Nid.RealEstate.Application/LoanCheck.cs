@@ -23,7 +23,17 @@ internal static class LoanCheck
         ILoanStore loans, IItemRegistry items, ItemId id, CancellationToken ct)
     {
         await loans.LockAsync(id, ct);
-        return await LoadAsync(loans, items, id, ct);
+        return await LoadWritableAsync(loans, items, id, ct);
+    }
+
+    /// <summary>As <see cref="LoadAsync"/>, for a write: an archived item is read-only until it is unarchived.</summary>
+    public static async Task<Result<(StoredLoan Loan, ItemAccess Item)>> LoadWritableAsync(
+        ILoanStore loans, IItemRegistry items, ItemId id, CancellationToken ct)
+    {
+        var loaded = await LoadAsync(loans, items, id, ct);
+        return loaded.TryGetValue(out var found) && found.Item.ArchivedAt is not null
+            ? Result.Failure<(StoredLoan Loan, ItemAccess Item)>(Archiving.ReadOnly())
+            : loaded;
     }
 
     /// <summary>Spec 3C1 §4: the linked property's name when the reader can read it; null otherwise — the id stays, the loan's reader knows its own link.</summary>

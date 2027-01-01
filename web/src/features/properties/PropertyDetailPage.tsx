@@ -17,6 +17,7 @@ import { ErrorPage } from '@/components/ErrorPage';
 import { Button } from '@/components/ui/button';
 import { Section } from '@/components/page/Section';
 import { PROPERTY } from '@/api/properties';
+import { ArchivedMark, ArchivedNote, useUnarchive } from '@/components/archiving/Archived';
 import { CostsSection } from './costs/CostsSection';
 import { LinkedLoans } from './detail/LinkedLoans';
 import { PropertyCostDetail, PropertyStats } from './detail/PropertyFigures';
@@ -28,12 +29,14 @@ import { ValuationDialog } from './valuations/ValuationForm';
 import { ValuationsSection } from './valuations/ValuationsSection';
 import { SaleTaxSection } from '@/features/tax/SaleTaxSection';
 import '@/locales/properties';
+import '@/locales/archiving';
 import '@/locales/deletion';
 import { ItemDocuments } from '@/features/documents/ItemDocuments';
 import '@/locales/documents';
 import { PageSkeleton } from '@/components/page/skeletons';
 
 const DeleteItemFlow = lazy(() => import('@/components/DeleteItemFlow'));
+const ArchiveDialog = lazy(() => import('@/components/archiving/ArchiveDialog').then((m) => ({ default: m.ArchiveDialog })));
 const TABS = ['overview', 'rental', 'return', 'expenses', 'valuations', 'documents', 'settings'] as const;
 
 // Property return spec §6: loaded with its tab.
@@ -54,6 +57,8 @@ export function PropertyDetailPage() {
   const [tab, setTab] = useDetailTab(TABS);
   const [estimating, setEstimating] = useState(false);
   const [deleting, setDeleting] = useState(false);
+  const [archiving, setArchiving] = useState(false);
+  const unarchive = useUnarchive('property', id);
   const estimateRef = useRef<HTMLButtonElement>(null);
   const [focusEstimate, setFocusEstimate] = useState(false);
   useEffect(() => {
@@ -82,7 +87,10 @@ export function PropertyDetailPage() {
         </Button>
       ) : null}
       <SharingMenu item={id} onAnnounce={toast.success} shared={property.canWrite && property.visibility === 'shared'} label={t('page.more_actions')}
-        trailing={property.canWrite ? [{ label: t('deletion.menu'), destructive: true, onSelect: () => setDeleting(true) }] : []} />
+        trailing={property.canArchive ? [
+          property.archivedOn ? { label: t('archiving.undo'), onSelect: unarchive } : { label: t('archiving.menu'), onSelect: () => setArchiving(true) },
+          { label: t('deletion.menu'), destructive: true, onSelect: () => setDeleting(true) },
+        ] : []} />
     </>
   );
 
@@ -94,6 +102,7 @@ export function PropertyDetailPage() {
             <span className="text-sm text-muted-foreground">{typeText(t, property.type)}</span>
             {property.locationLabel ? <span className="text-sm text-muted-foreground">{property.locationLabel}</span> : null}
             <AccessBadge access={property.visibility === 'private' ? 'private' : 'shared'} /><SharingBadges item={id} />
+            {property.archivedOn ? <ArchivedMark /> : null}
             <OwnerChips owners={property.owners} />
             {property.type === 'rental' && capabilities.modules.includes('income') ? (
               <Link to="/tax" search={{ tab: 'declarations', form: 2044 }} className="text-sm hover:underline">{t('property_detail.tax_2044')}</Link>
@@ -102,7 +111,7 @@ export function PropertyDetailPage() {
         )}>
         <section aria-label={t('property_detail.figures')} className="space-y-2"><PropertyStats property={property} /></section>
       </PageHeader>
-      {property.canWrite ? null : <p>{t('property_detail.read_only')}</p>}
+      {property.archivedOn ? <ArchivedNote on={property.archivedOn} canArchive={property.canArchive} /> : property.canWrite ? null : <p>{t('property_detail.read_only')}</p>}
       {property.warnings.length > 0 ? (
         <ul aria-label={t('property_detail.warnings')} className="space-y-1">
           {property.warnings.map((w, i) => (
@@ -113,7 +122,13 @@ export function PropertyDetailPage() {
           ))}
         </ul>
       ) : null}
-      {property.canWrite && deleting ? <Suspense fallback={null}><DeleteItemFlow kind="realestate.delete_property" id={id} onClose={() => setDeleting(false)} /></Suspense> : null}
+      {property.canArchive && deleting ? <Suspense fallback={null}><DeleteItemFlow kind="realestate.delete_property" id={id} onClose={() => setDeleting(false)} /></Suspense> : null}
+      {property.canWrite && archiving ? (
+        <Suspense fallback={null}>
+          <ArchiveDialog item={{ kind: 'property', id, name: property.name, loans: property.loans }} onClose={() => setArchiving(false)}
+            onDone={(message) => { setArchiving(false); toast.success(message); }} />
+        </Suspense>
+      ) : null}
       {property.canWrite && estimating ? (
         <ValuationDialog property={property}
           onClose={() => { setEstimating(false); setFocusEstimate(true); }}

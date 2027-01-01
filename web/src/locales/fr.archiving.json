@@ -1,0 +1,24 @@
+{
+  "archiving": {
+    "menu": "Archiver…",
+    "undo": "Désarchiver",
+    "mark": "Archivé",
+    "title": "Archiver {{name}}",
+    "explain": "À partir de cette date, rien ne compte plus : patrimoine, projection, loyers, mensualités, charges. Le passé reste tel quel, et archiver n’est ni un gain ni une perte.",
+    "on": "Ne compte plus à partir du",
+    "on_hint": "Le jour de la vente, par exemple, ou celui où la maison passe dans une SCI.",
+    "loans": "Archiver aussi, à la même date",
+    "loans_hint": "Un crédit décoché continue de compter.",
+    "loan_refused": "{{name}} : {{reason}}",
+    "loan_not_writable": "vous ne pouvez pas archiver ce crédit, décochez-le",
+    "loan_too_early": "la date doit venir après son déblocage",
+    "confirm": "Archiver",
+    "done": "Bien archivé. « Désarchiver » annule.",
+    "done_loan": "Crédit archivé. « Désarchiver » annule.",
+    "undo_failed": "Impossible de désarchiver pour l’instant : réessayez.",
+    "undone": "Bien désarchivé. Ses crédits archivés se désarchivent sur leur fiche.",
+    "undone_loan": "Crédit désarchivé.",
+    "since": "Archivé le {{date}} : il ne compte plus depuis ce jour. Ses chiffres sont ceux de la veille.",
+    "since_editable": "Archivé le {{date}} : il ne compte plus depuis ce jour. Ses chiffres sont ceux de la veille. Désarchivez-le pour le modifier."
+  }
+}

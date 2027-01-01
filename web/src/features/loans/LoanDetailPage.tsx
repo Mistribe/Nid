@@ -19,6 +19,7 @@ import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@
 import { Section } from '@/components/page/Section';
 import { SeriesLink } from '@/components/page/SeriesLink';
 import { LOAN, SCHEDULE, type LoanDetail } from '@/api/loans';
+import { ArchivedMark, ArchivedNote, useUnarchive } from '@/components/archiving/Archived';
 import { LoanContract } from './detail/LoanContract';
 import { LoanCost, LoanProgress, LoanStats } from './detail/LoanFigures';
 import { ScheduleTable } from './detail/ScheduleTable';
@@ -33,6 +34,7 @@ import { SimulationSection } from './simulation/SimulationSection';
 import { InsuranceQuoteSection } from './simulation/InsuranceQuoteSection';
 import { RenegotiationSection } from './simulation/RenegotiationSection';
 import '@/locales/loans';
+import '@/locales/archiving';
 import '@/locales/deletion';
 import { ItemDocuments } from '@/features/documents/ItemDocuments';
 import '@/locales/documents';
@@ -44,6 +46,7 @@ const ScheduleChart = lazy(() => import('./chart/ScheduleChart').then((m) => ({ 
 const BankScheduleSection = lazy(() => import('./bank/BankScheduleSection').then((m) => ({ default: m.BankScheduleSection })));
 
 const DeleteItemFlow = lazy(() => import('@/components/DeleteItemFlow'));
+const ArchiveDialog = lazy(() => import('@/components/archiving/ArchiveDialog').then((m) => ({ default: m.ArchiveDialog })));
 const TABS = ['overview', 'schedule', 'operations', 'contract', 'documents'] as const;
 
 /**
@@ -68,6 +71,8 @@ export function LoanDetailPage() {
   // The header's « Simuler » switches to the operations; the simulation, once there, takes the focus (`landing`).
   const [landOnSimulation, setLandOnSimulation] = useState(false);
   const [deleting, setDeleting] = useState(false);
+  const [archiving, setArchiving] = useState(false);
+  const unarchive = useUnarchive('loan', id);
   const loan = answer.data;
   // Loans dashboard §5.3: the household's simulation hands this loan its part; opening « Opérations » replaces the history
   // entry without that state, so it is consumed once.
@@ -90,13 +95,18 @@ export function LoanDetailPage() {
   }
   if (!loan) return <article className="space-y-6">{trail}<PageSkeleton label={t('loan_detail.loading')} actions={2} stats={4} tabs={4} /></article>;
 
+  // Nothing left to simulate on a loan that is over, or that no longer counts.
+  const over = loan.ended || Boolean(loan.archivedOn);
   const actions = (
     <>
-      {loan.ended ? null : (
+      {over ? null : (
         <Button type="button" data-guide="loans.simulation" onClick={() => { setLandOnSimulation(true); setTab('operations'); }}>{t('loan_detail.simulate')}</Button>
       )}
       <SharingMenu item={id} onAnnounce={toast.success} shared={loan.canWrite && loan.visibility === 'shared'} label={t('page.more_actions')}
-        trailing={loan.canWrite ? [{ label: t('deletion.menu'), destructive: true, onSelect: () => setDeleting(true) }] : []} />
+        trailing={loan.canArchive ? [
+          loan.archivedOn ? { label: t('archiving.undo'), onSelect: unarchive } : { label: t('archiving.menu'), onSelect: () => setArchiving(true) },
+          { label: t('deletion.menu'), destructive: true, onSelect: () => setDeleting(true) },
+        ] : []} />
     </>
   );
 
@@ -107,7 +117,7 @@ export function LoanDetailPage() {
           <>
             {loan.lender ? <span className="text-sm text-muted-foreground">{loan.lender}</span> : null}
             <AccessBadge access={loan.visibility === 'private' ? 'private' : 'shared'} /><SharingBadges item={id} />
-            {loan.ended ? (
+            {loan.archivedOn ? <ArchivedMark /> : loan.ended ? (
               <span className="inline-flex items-center gap-1 text-sm"><Archive aria-hidden="true" className="size-4" />{t('loan_detail.ended')}</span>
             ) : null}
           </>
@@ -116,7 +126,7 @@ export function LoanDetailPage() {
           <LoanStats loan={loan} />
         </section>
       </PageHeader>
-      {loan.canWrite ? null : <p>{t('loan_detail.read_only')}</p>}
+      {loan.archivedOn ? <ArchivedNote on={loan.archivedOn} canArchive={loan.canArchive} /> : loan.canWrite ? null : <p>{t('loan_detail.read_only')}</p>}
       {loan.propertyId ? (
         <p>
           {t('loan_detail.property')}{' '}
@@ -158,9 +168,9 @@ export function LoanDetailPage() {
           id: 'operations', label: t('loan_detail.tab.operations'),
           content: (
             <>
-              {loan.ended ? null : <SimulationSection loan={loan} onRecord={loan.canWrite ? record : undefined} landing={landOnSimulation} onLanded={() => setLandOnSimulation(false)} />}
-              {loan.ended ? null : <RenegotiationSection loan={loan} />}
-              {loan.ended ? null : <InsuranceQuoteSection loan={loan} />}
+              {over ? null : <SimulationSection loan={loan} onRecord={loan.canWrite ? record : undefined} landing={landOnSimulation} onLanded={() => setLandOnSimulation(false)} />}
+              {over ? null : <RenegotiationSection loan={loan} />}
+              {over ? null : <InsuranceQuoteSection loan={loan} />}
               <FeesSection loan={loan} />
               <RepaymentsSection loan={loan} prefill={prefill} onConsumed={() => setPrefill(null)} />
             </>
@@ -184,7 +194,12 @@ export function LoanDetailPage() {
         },
         { id: 'documents' as const, label: t('documents_item.title'), content: <ItemDocuments itemId={loan.id} canWrite={loan.canWrite} defaultRole="loan_offer" /> },
       ]} />
-      {loan.canWrite && deleting ? <Suspense fallback={null}><DeleteItemFlow kind="realestate.delete_loan" id={id} onClose={() => setDeleting(false)} /></Suspense> : null}
+      {loan.canWrite && archiving ? (
+        <Suspense fallback={null}>
+          <ArchiveDialog item={{ kind: 'loan', id, name: loan.name }} onClose={() => setArchiving(false)} onDone={(message) => { setArchiving(false); toast.success(message); }} />
+        </Suspense>
+      ) : null}
+      {loan.canArchive && deleting ? <Suspense fallback={null}><DeleteItemFlow kind="realestate.delete_loan" id={id} onClose={() => setDeleting(false)} /></Suspense> : null}
     </article>
   );
 }

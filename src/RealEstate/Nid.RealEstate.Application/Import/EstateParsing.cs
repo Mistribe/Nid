@@ -11,7 +11,8 @@ namespace Nid.RealEstate.Application.Import;
 
 /// <summary>A property record, parsed; owners carry their kind so the Core's rules can run on it.</summary>
 internal sealed record ParsedProperty(
-    PropertyDetails Details, Currency Currency, Visibility Visibility, IReadOnlyList<Owner> Owners, ShareLevel ShareLevel = ShareLevel.View);
+    PropertyDetails Details, Currency Currency, Visibility Visibility, IReadOnlyList<Owner> Owners, ShareLevel ShareLevel = ShareLevel.View,
+    LocalDate? ArchivedOn = null);
 
 /// <summary>
 /// Spec 3F1 §2: file records to real estate inputs. The rules are the screens' (<see cref="PropertyRules"/>, <see cref="LoanRules"/>,
@@ -50,6 +51,7 @@ internal static partial class EstateParsing
                  & TryWire<PropertyCadence>(r.ValuationCadence, path + ".valuation_cadence", issues, out var cadence)
                  & TryDate(r.PurchaseDate, path + ".purchase_date", issues, out var purchaseDate)
                  & TryDate(r.RentalStartsOn, path + ".rental_starts_on", issues, out var rentalStartsOn)
+                 & TryDate(r.ArchivedOn, path + ".archived_on", issues, out var archivedOn)
                  & TryMoney(r.PurchasePrice, path + ".purchase_price", currency, issues, out var price)
                  & TryMoney(r.NotaryFees, path + ".notary_fees", currency, issues, out var notary)
                  & TryMoney(r.AgencyFees, path + ".agency_fees", currency, issues, out var agency)
@@ -58,9 +60,10 @@ internal static partial class EstateParsing
             return false;
         var details = new PropertyDetails(type, purchaseDate!.Value, price!.Value, notary ?? 0m, agency ?? 0m, other ?? 0m, r.SurfaceM2,
             r.LocationLabel, cadence, r.StaleAfterDays, rentalStartsOn, r.Note, r.EnergyClass, r.PostalAddress?.Trim());
-        if (!Check(PropertyRules.Name(r.Name) ?? PropertyRules.Details(details, today ?? LocalDate.MaxIsoValue), path, issues))
+        if (!Check(PropertyRules.Name(r.Name) ?? PropertyRules.Details(details, today ?? LocalDate.MaxIsoValue)
+                ?? ArchiveRefusal(archivedOn, details.PurchaseDate, today), path, issues))
             return false;
-        parsed = new ParsedProperty(details, currency!.Value, visibility, owners, level);
+        parsed = new ParsedProperty(details, currency!.Value, visibility, owners, level, archivedOn);
         return true;
     }
 
@@ -105,6 +108,10 @@ internal static partial class EstateParsing
         tenancy = parsed;
         return true;
     }
+
+    /// <summary>The screens' rule on the archive date; <paramref name="today"/> null on receipt, when the household's day is not read.</summary>
+    private static Failure? ArchiveRefusal(LocalDate? on, LocalDate since, LocalDate? today)
+        => on is { } day ? Archiving.Refusal(day, since, today ?? LocalDate.MaxIsoValue, "archivedOn") : null;
 
     /// <summary>A refusal of the screens' rules, at the file member its field names; <paramref name="strip"/> drops a prefix the rule adds (<c>phases[0].</c>).</summary>
     public static bool Check(Failure? failure, string path, List<ImportIssue> issues, string strip = "")

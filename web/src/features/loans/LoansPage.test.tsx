@@ -131,10 +131,10 @@ describe('LoansPage', () => {
     expect(await screen.findByRole('heading', { name: 'Aucun crédit en cours' })).toBeInTheDocument();
     expect(seen).toEqual(['?scope=household', '?scope=household&ended=true']);
     await expectNoAxeViolations(container);
-    await user.click(screen.getByRole('link', { name: 'Voir les crédits terminés' }));
+    await user.click(screen.getByRole('link', { name: 'Voir les crédits terminés ou archivés' }));
 
     await waitFor(() => expect(router.state.location.search).toMatchObject({ ended: 1 }));
-    expect(screen.getByRole('switch', { name: 'Afficher les crédits terminés' })).toBeChecked();
+    expect(screen.getByRole('switch', { name: 'Afficher les crédits terminés ou archivés' })).toBeChecked();
   });
 
   it('shows a skeleton while the list loads', async () => {
@@ -167,7 +167,7 @@ describe('LoansPage, ended loans', () => {
     serve(list([summary()]), seen, list([summary(), ended]));
     const { user, router, container } = await renderApp('/loans?tab=list');
 
-    const box = await screen.findByRole('switch', { name: 'Afficher les crédits terminés' });
+    const box = await screen.findByRole('switch', { name: 'Afficher les crédits terminés ou archivés' });
     expect(box).not.toBeChecked();
     await rows();
     await user.click(box);
@@ -181,7 +181,7 @@ describe('LoansPage, ended loans', () => {
     expect(within(items[1]!).getAllByRole('cell')[4]).toHaveTextContent('—');
     expect(within(items[1]!).getAllByRole('cell')[5]).toHaveTextContent('—');
     expect(items[1]).toHaveTextContent('15 janv. 2025');
-    expect(screen.getByRole('switch', { name: 'Afficher les crédits terminés' })).toHaveFocus();
+    expect(screen.getByRole('switch', { name: 'Afficher les crédits terminés ou archivés' })).toHaveFocus();
     await expectNoAxeViolations(container);
   });
 
@@ -191,7 +191,7 @@ describe('LoansPage, ended loans', () => {
     await renderApp('/loans?tab=list&ended=yes');
 
     await rows();
-    expect(screen.getByRole('switch', { name: 'Afficher les crédits terminés' })).not.toBeChecked();
+    expect(screen.getByRole('switch', { name: 'Afficher les crédits terminés ou archivés' })).not.toBeChecked();
     expect(seen).toEqual(['?scope=household']);
   });
 });

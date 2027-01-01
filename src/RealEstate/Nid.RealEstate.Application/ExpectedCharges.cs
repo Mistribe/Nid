@@ -10,9 +10,11 @@ namespace Nid.RealEstate.Application;
 /// <summary>
 /// 5C spec §6.1, over the loans and properties the reader sees in the scope: a loan's instalment with its insurance, a planned cost's
 /// occurrences, and the rent of each month a tenancy covers (a credit, one per property and month). An insurance paid apart (a delegated
-/// one) is left out of the instalment and expected on its own, the same day, keyed <c>insurance:</c> and the day.
+/// one) is left out of the instalment and expected on its own, the same day, keyed <c>insurance:</c> and the day. An archived item keeps
+/// what was due before its archive day, so a past month still matches the bank.
 /// </summary>
-public sealed class RealEstateExpectedCharges(IVisibleItems visible, IItemRegistry items, IPropertyStore properties, ILoanStore loans) : IExpectedCharges
+public sealed class RealEstateExpectedCharges(IVisibleItems visible, IItemRegistry items, IPropertyStore properties, ILoanStore loans, IHouseholdCalendar calendar)
+    : IExpectedCharges
 {
     /// <summary>Issue #514: the kinds of charge of the loans and properties, each on its page.</summary>
     public static readonly ChargeKind LoanInstalment = new(ChargeKinds.LoanInstalment, CalendarModules.Loans);
@@ -24,10 +26,11 @@ public sealed class RealEstateExpectedCharges(IVisibleItems visible, IItemRegist
 
     public async Task<Result<IReadOnlyList<ExpectedCharge>>> ChargesAsync(PersonId reader, VisibilityScope scope, LocalDate from, LocalDate to, CancellationToken ct)
     {
-        var ids = await visible.ForAsync(reader, scope, ct);
+        var ids = await visible.ForAsync(reader, scope, includeArchived: true, ct);
         var owing = await loans.FindManyAsync(ids, ct);
         var found = await properties.FindManyAsync(ids, ct);
         var accesses = await items.FindManyAsync([.. owing.Select(l => l.ItemId), .. found.Select(p => p.ItemId)], ct); // batched reads spec §3
+        var zone = await calendar.ZoneAsync(ct);
         var charges = new List<ExpectedCharge>();
 
         foreach (var loan in owing)
@@ -37,7 +40,7 @@ public sealed class RealEstateExpectedCharges(IVisibleItems visible, IItemRegist
             var terms = LoanReading.Terms(LoanReading.CurrencyOf(item), loan.Contract, loan.Fees, loan.Repayments);
             var apart = loan.Contract.Insurances.Where(i => i.PaidApart).Select(i => i.Insurance).ToList();
             IReadOnlyList<string> hints = loan.Lender is { } lender ? [lender] : [];
-            foreach (var row in LoanReading.Schedule(terms, loan).Rows.Where(r => r.DueDate >= from && r.DueDate <= to))
+            foreach (var row in LoanReading.Schedule(terms, loan).Rows.Where(r => r.DueDate >= from && r.DueDate <= to && Archiving.CountsOn(item, zone, r.DueDate)))
             {
                 // The balance before the payment, which a rate on the remaining balance reads.
                 var before = row.Balance + row.Principal + (row.EarlyRepayment ?? 0m);
@@ -51,10 +54,11 @@ public sealed class RealEstateExpectedCharges(IVisibleItems visible, IItemRegist
             }
         }
 
-        foreach (var property in found)
+        foreach (var stored in found)
         {
-            if (!accesses.TryGetValue(property.ItemId, out var item))
+            if (!accesses.TryGetValue(stored.ItemId, out var item))
                 continue;
+            var property = stored.Until(DashboardParts.ArchiveDay(item, zone));
             var currency = LoanReading.CurrencyOf(item);
             foreach (var (id, cost, _) in property.Costs.Where(c => c.Cost.Amount != 0m))
                 foreach (var on in PropertyMath.DueBetween(cost, from, to.PlusDays(1)))

@@ -13,7 +13,8 @@ namespace Nid.RealEstate.Application;
 /// the year's expenses by category; 222 the 20 €; 250 the interest, insurance and fees of the visible loans linked to it — for the
 /// properties with activity in the year; a line per expense « À vérifier »; and each property's cost price, for Pinel.
 /// </summary>
-public sealed class RentalTax(IVisibleItems visible, IItemRegistry items, IPropertyStore properties, ILoanStore loans, IFlows flows) : ITaxContribution
+public sealed class RentalTax(IVisibleItems visible, IItemRegistry items, IPropertyStore properties, ILoanStore loans, IFlows flows, IHouseholdCalendar calendar)
+    : ITaxContribution
 {
     /// <summary>Spec §3: the form line a flow's category feeds, <see cref="TaxLineCodes.RentalToCheck"/> for construction works and other, null out of the form.</summary>
     public static string? LineOf(string? category) => category switch
@@ -40,16 +41,23 @@ public sealed class RentalTax(IVisibleItems visible, IItemRegistry items, IPrope
         if (read.TryGetFailure(out var failure)) return Result.Failure<IReadOnlyList<TaxLine>>(failure!);
         read.TryGetValue(out var byItem);
 
+        // An archived property counts strictly before its archive day, its loans too; one archived by 1 January is out of the year.
+        var zone = await calendar.ZoneAsync(ct);
+        bool Counts(ItemId id, LocalDate on) => !accesses.TryGetValue(id, out var held) || Archiving.CountsOn(held, zone, on);
+        found = found.Where(p => Counts(p.ItemId, range.Start)).Select(p => p.Until(accesses.TryGetValue(p.ItemId, out var held) ? DashboardParts.ArchiveDay(held, zone) : null)).ToList();
+
         var lines = new List<TaxLine>();
         // Line 250 by property: a loan finances one property, for its whole amount.
         var interest = new Dictionary<ItemId, decimal>();
         foreach (var loan in linked)
         {
-            if (!accesses.TryGetValue(loan.ItemId, out var item) || !TaxLineCodes.InEuros(item, lines, TaxLineCodes.Rental2044))
+            if (!Counts(loan.ItemId, range.Start) || !Counts(loan.PropertyId!.Value, range.Start)
+                || !accesses.TryGetValue(loan.ItemId, out var item) || !TaxLineCodes.InEuros(item, lines, TaxLineCodes.Rental2044))
                 continue;
+            bool Due(LocalDate on) => range.Contains(on) && Counts(loan.ItemId, on) && Counts(loan.PropertyId!.Value, on);
             var terms = LoanReading.Terms(LoanReading.CurrencyOf(item), loan.Contract, loan.Fees, loan.Repayments);
-            var paid = LoanReading.Schedule(terms, loan).Rows.Where(r => range.Contains(r.DueDate)).Sum(r => r.Interest + r.Insurance);
-            var fees = loan.Fees.Select(f => f.Fee).Where(f => range.Contains(f.OnDate)).ToList();
+            var paid = LoanReading.Schedule(terms, loan).Rows.Where(r => Due(r.DueDate)).Sum(r => r.Interest + r.Insurance);
+            var fees = loan.Fees.Select(f => f.Fee).Where(f => Due(f.OnDate)).ToList();
             paid += fees.Where(f => f.Kind is FeeKind.File or FeeKind.Guarantee or FeeKind.Renegotiation).Sum(f => f.Amount);
             var notCounted = fees.Where(f => f.Kind is FeeKind.EarlyRepaymentPenalty or FeeKind.Other).Sum(f => f.Amount);
             if (notCounted != 0m)
@@ -63,7 +71,7 @@ public sealed class RentalTax(IVisibleItems visible, IItemRegistry items, IPrope
                 continue;
             var d = property.Details;
             var tenancies = property.Tenancies.Select(t => t.Tenancy).ToList();
-            var facts = byItem!.GetValueOrDefault(property.ItemId, []);
+            var facts = byItem!.GetValueOrDefault(property.ItemId, []).Where(f => Counts(property.ItemId, f.OccurredOn)).ToList();
             var rents = facts.Where(f => f.Kind == FlowKind.Income && f.Category == PropertyCategories.Rent).ToList();
             // Rents recorded up to the end of the current month; the months after, and the current one until its rent is recorded, from the tenancies.
             var thisMonth = today.With(DateAdjusters.StartOfMonth);

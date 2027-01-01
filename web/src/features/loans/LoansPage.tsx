@@ -19,6 +19,7 @@ import { SwitchField } from '@/components/page/SwitchField';
 import { ProblemMessage } from '@/components/ProblemMessage';
 import { buttonVariants } from '@/components/ui/button';
 import { LOANS, OVERVIEW, type LoanList, type LoanSummary } from '@/api/loans';
+import { ArchivedMark } from '@/components/archiving/Archived';
 import { money, percent } from './format';
 import '@/locales/loans';
 import '@/locales/forms';
@@ -161,7 +162,7 @@ function Name({ item }: { item: Row }) {
     <span className="inline-flex flex-col gap-0.5">
       <span className="inline-flex flex-wrap items-center gap-2">
         <span className="font-medium">{item.name}</span>
-        {item.ended ? <span className="inline-flex items-center gap-1 text-sm text-muted-foreground"><Archive aria-hidden="true" className="size-4" />{t('loans.ended_mark')}</span> : null}
+        {item.archivedOn ? <ArchivedMark /> : item.ended ? <span className="inline-flex items-center gap-1 text-sm text-muted-foreground"><Archive aria-hidden="true" className="size-4" />{t('loans.ended_mark')}</span> : null}
         <AccessBadge access={item.visibility === 'private' ? 'private' : 'shared'} />
       </span>
       {item.lender ? <span className="text-sm text-muted-foreground">{item.lender}</span> : null}

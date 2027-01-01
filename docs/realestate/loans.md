@@ -258,7 +258,7 @@ La mensualité totale est la prochaine échéance assurance comprise ; le capita
 
 | Section | Champs |
 |---|---|
-| `loans` | `id`, `name`, `lender?`, `currency`, `principal` (montant), `disbursed_on`, `first_payment_date`, `total_payments`, `property?` (référence), `schedule_source?`, `rounding_mode?`, `first_period_mode?`, `ownership`, `visibility`, `note?` |
+| `loans` | `id`, `name`, `lender?`, `currency`, `principal` (montant), `disbursed_on`, `first_payment_date`, `total_payments`, `property?` (référence), `schedule_source?`, `rounding_mode?`, `first_period_mode?`, `ownership`, `visibility`, `note?`, `archived_on?` (`README.md` §3.1, comme pour un bien) |
 | `loan_phases` | `id`, `loan`, `seq`, `mode`, `annual_rate` (chaîne décimale), `rate_type`, `payments?`, `payment_override?` (montant), `opening_balance_override?` (montant), `note?` |
 | `loan_insurances` | `id`, `loan`, `mode`, `monthly_amount?` (montant), `annual_rate?`, `starts_on`, `ends_on?`, `note?`, `paid_apart?` (vrai seulement) |
 | `loan_fees` | `id`, `loan`, `kind`, `amount` (montant), `on_date`, `note?` |
@@ -347,6 +347,7 @@ Vecteurs de référence : `tests/vectors/loans/` (générateur Python en décima
 
 ## 13. Limites
 
+- Un crédit s'archive à une date choisie, seul ou avec son bien : `README.md` §3.1.
 - **TAEG** hors v1 (§8).
 - **Pas de suivi des paiements réels** : les échéances sont supposées payées comme prévu. Le tableau de la banque corrige le passé.
 - Le futur d'un taux variable est une **projection**, pas une prévision.

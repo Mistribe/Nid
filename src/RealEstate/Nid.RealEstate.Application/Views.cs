@@ -24,6 +24,9 @@ public sealed record LoanSummary(
     public ItemId? AssetId { get; init; }
 
     public string? AssetName { get; init; }
+
+    /// <summary>The first day it no longer counts; its figures are then the day before's, and no total adds them.</summary>
+    public LocalDate? ArchivedOn { get; init; }
 }
 
 /// <summary>
@@ -85,6 +88,12 @@ public sealed record LoanDetail(
     public ItemId? AssetId { get; init; }
 
     public string? AssetName { get; init; }
+
+    /// <summary>The first day it no longer counts; its figures are then the day before's, and <c>CanWrite</c> is false.</summary>
+    public LocalDate? ArchivedOn { get; init; }
+
+    /// <summary>The reader may archive, unarchive and delete it, whether archived or not.</summary>
+    public bool CanArchive { get; init; }
 }
 
 /// <summary>A row of the schedule; <c>FromBank</c>: its figures are the bank's table's (spec 3F2 §3), only with the bank as the reference.</summary>
@@ -125,18 +134,18 @@ public sealed record LoanSimulationView(LocalDate On, string Amount, string Pena
 /// <summary>Pure builders of the views, with the real engine (spec §5 tests them in Nid.RealEstate.Tests).</summary>
 internal static class LoanViews
 {
-    public static LoanSummary Summary(ItemAccess item, StoredLoan loan, LocalDate today, bool canWrite, string? propertyName = null, string? envelopeName = null, string? assetName = null)
+    public static LoanSummary Summary(ItemAccess item, StoredLoan loan, LocalDate today, bool canWrite, string? propertyName = null, string? envelopeName = null, string? assetName = null, LocalDate? archivedOn = null)
     {
         var terms = Terms(CurrencyOf(item), loan.Contract, loan.Fees, loan.Repayments);
         var schedule = LoanReading.Schedule(terms, loan);
         var figures = LoanMath.At(terms, schedule, today);
         return new LoanSummary(loan.ItemId, item.DisplayName, loan.Lender, terms.Currency.Code, Wire(item.Visibility), Amount(loan.Contract.Principal),
-            Amount(figures.Balance), figures.NextPaymentOn, Amount(figures.NextPaymentTotal), Rate(figures.CurrentRate), figures.EndDate,
-            canWrite, Ended(terms, schedule, today), loan.PropertyId, propertyName, item.OwnerViews())
-        { EnvelopeId = loan.EnvelopeId, EnvelopeName = envelopeName, AssetId = loan.AssetId, AssetName = assetName };
+            Amount(figures.Balance), archivedOn is null ? figures.NextPaymentOn : null, archivedOn is null ? Amount(figures.NextPaymentTotal) : null, Rate(figures.CurrentRate), figures.EndDate,
+            canWrite && archivedOn is null, Ended(terms, schedule, today), loan.PropertyId, propertyName, item.OwnerViews())
+        { EnvelopeId = loan.EnvelopeId, EnvelopeName = envelopeName, AssetId = loan.AssetId, AssetName = assetName, ArchivedOn = archivedOn };
     }
 
-    public static LoanDetail Detail(ItemAccess item, StoredLoan loan, LocalDate today, bool canWrite, string? propertyName = null, string? envelopeName = null, string? assetName = null)
+    public static LoanDetail Detail(ItemAccess item, StoredLoan loan, LocalDate today, bool canWrite, string? propertyName = null, string? envelopeName = null, string? assetName = null, LocalDate? archivedOn = null)
     {
         var terms = Terms(CurrencyOf(item), loan.Contract, loan.Fees, loan.Repayments);
         var schedule = LoanReading.Schedule(terms, loan);
@@ -158,13 +167,18 @@ internal static class LoanViews
             .Select(r => new LoanRepaymentView(r.Id, r.Repayment.OnDate, Amount(r.Repayment.Amount), LoanWire.Of(r.Repayment.Effect),
                 Amount(loan.Fees.FirstOrDefault(f => f.Id == r.FeeId)?.Fee.Amount), r.Note, r.Version))
             .ToList();
+        var now = LoanMath.At(terms, schedule, today);
         return new LoanDetail(loan.ItemId, item.DisplayName, loan.Lender, loan.Note, terms.Currency.Code, Wire(item.Visibility),
             item.Owners.Select(o => new LoanBorrowerView(o.PersonId.Value, o.ShareBp)).ToList(), ContractOf(loan), fees, repayments,
-            FiguresOf(LoanMath.At(terms, schedule, today), terms.Principal), warnings, canWrite, Ended(terms, schedule, today),
+            FiguresOf(archivedOn is null ? now : now with { NextPaymentOn = null, NextPaymentTotal = null }, terms.Principal), warnings,
+            canWrite && archivedOn is null, Ended(terms, schedule, today),
             loan.PropertyId, propertyName, LoanWire.Of(loan.Source),
             bank.Count == 0 ? null : new BankScheduleView(bank.Select(BankRowOf).ToList(), bank[0].DueDate, bank[^1].DueDate),
             diff is null ? null : ComparisonOf(diff.Summary))
-        { EnvelopeId = loan.EnvelopeId, EnvelopeName = envelopeName, AssetId = loan.AssetId, AssetName = assetName };
+        {
+            EnvelopeId = loan.EnvelopeId, EnvelopeName = envelopeName, AssetId = loan.AssetId, AssetName = assetName,
+            ArchivedOn = archivedOn, CanArchive = canWrite,
+        };
     }
 
     /// <summary>

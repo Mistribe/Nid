@@ -23,7 +23,17 @@ internal static class PropertyCheck
         IPropertyStore properties, IItemRegistry items, ItemId id, CancellationToken ct)
     {
         await properties.LockAsync(id, ct);
-        return await LoadAsync(properties, items, id, ct);
+        return await LoadWritableAsync(properties, items, id, ct);
+    }
+
+    /// <summary>As <see cref="LoadAsync"/>, for a write: an archived item is read-only until it is unarchived.</summary>
+    public static async Task<Result<(StoredProperty Property, ItemAccess Item)>> LoadWritableAsync(
+        IPropertyStore properties, IItemRegistry items, ItemId id, CancellationToken ct)
+    {
+        var loaded = await LoadAsync(properties, items, id, ct);
+        return loaded.TryGetValue(out var found) && found.Item.ArchivedAt is not null
+            ? Result.Failure<(StoredProperty Property, ItemAccess Item)>(Archiving.ReadOnly())
+            : loaded;
     }
 
     /// <summary>

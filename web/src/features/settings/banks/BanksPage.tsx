@@ -338,15 +338,15 @@ function Rules() {
   const { t } = useTranslation();
   const { $api } = useApi();
   const rules = $api.useQuery('get', RULES);
-  // A real-estate target is a loan or a property: the two lists (unpaged, ended loans included) tell which.
+  // A real-estate target is a loan or a property: the two lists (unpaged, ended and archived ones included) tell which.
   const estate = { enabled: rules.data?.some((r) => r.module === 'realestate') === true };
   const loans = $api.useQuery('get', LOANS, { params: { query: { ended: true } } }, estate);
-  const properties = $api.useQuery('get', PROPERTIES, {}, estate);
+  const properties = $api.useQuery('get', PROPERTIES, { params: { query: { archived: true } } }, estate);
   const target = (r: BankRule) => {
     // Null when the person no longer reads the target: the rule links nothing until they do again.
     if (!r.itemName) return <span className="text-muted-foreground">{t('banks.rules.hidden')}</span>;
     const listed = (list: { items: { id: string }[] } | undefined) => list?.items.some((i) => i.id === r.itemId) === true;
-    // Found in neither list (archived, module off, still loading): the name alone, never a wrong page.
+    // Found in neither list (module off, still loading): the name alone, never a wrong page.
     const to = r.module === 'subscriptions' ? '/subscriptions/$id' : r.module === 'childcare' ? '/childcare/$id'
       : listed(loans.data) ? '/loans/$id' : listed(properties.data) ? '/properties/$id' : null;
     return to ? <Link to={to} params={{ id: r.itemId }} className="underline">{r.itemName}</Link> : r.itemName;

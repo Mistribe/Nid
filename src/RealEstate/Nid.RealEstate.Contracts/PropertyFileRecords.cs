@@ -42,6 +42,10 @@ public sealed record PropertyRecord
     /// <summary>#294: <c>view</c> when omitted, <c>edit</c> lets every adult write the shared item.</summary>
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
     public string? ShareLevel { get; set; }
+
+    /// <summary>The first day it no longer counts; written only when archived, so older files keep their hash.</summary>
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public string? ArchivedOn { get; init; }
 }
 
 /// <summary>A planned cost's period: <c>{ count, unit }</c>, months or years.</summary>

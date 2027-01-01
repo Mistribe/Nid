@@ -43,7 +43,7 @@ public sealed class GetRentReceiptHandler(IPropertyStore properties, IItemRegist
         if (listed.TryGetFailure(out failure))
             return Result.Failure<RentReceiptView>(failure!);
         listed.TryGetValue(out var all);
-        var today = await calendar.TodayAsync(ct);
+        var today = Archiving.AsOf(found.Item, await calendar.ZoneAsync(ct), await calendar.TodayAsync(ct));
         var stored = found.Property.Tenancies;
         var tenancies = stored.Select(t => t.Tenancy).ToList();
         var accounts = ReceiptMonths.Accounts(stored, all!);

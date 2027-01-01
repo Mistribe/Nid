@@ -7,7 +7,7 @@ using UnambitiousFx.Synapse.Abstractions;
 namespace Nid.RealEstate.Application;
 
 /// <summary>A loan's remaining balance (<c>loan:&lt;id&gt;:remaining</c>) and payment (<c>:payment</c>), one point per schedule row, as its schedule shows them.</summary>
-public sealed class LoanSeries(IVisibleItems visible, IItemRegistry items, IInvoker invoker) : ISeriesContribution
+public sealed class LoanSeries(IVisibleItems visible, IItemRegistry items, IInvoker invoker, IHouseholdCalendar calendar) : ISeriesContribution
 {
     private const string Remaining = "remaining";
     private const string Payment = "payment";
@@ -29,7 +29,8 @@ public sealed class LoanSeries(IVisibleItems visible, IItemRegistry items, IInvo
         var itemId = new ItemId(guid);
         var schedule = await invoker.InvokeAsync(new GetLoanScheduleQuery(itemId), ct); // item access, denials journaled
         if (!schedule.TryGetValue(out var view) || await items.FindAsync(itemId, ct) is not { } item) return null;
-        var points = SeriesWindow.Within(view.Rows.Select(r => new SeriesPoint(r.DueDate, decimal.Parse(suffix == Remaining ? r.Balance : r.Payment, CultureInfo.InvariantCulture))), from, to);
+        var zone = await calendar.ZoneAsync(ct);
+        var points = SeriesWindow.Within(view.Rows.Where(r => Archiving.CountsOn(item, zone, r.DueDate)).Select(r => new SeriesPoint(r.DueDate, decimal.Parse(suffix == Remaining ? r.Balance : r.Payment, CultureInfo.InvariantCulture))), from, to);
         return new SeriesPoints(Info(item, suffix), points);
     }
 
