@@ -8,6 +8,7 @@ import type { PropertiesSearch } from '@/app/router';
 import type { RootSearch } from '@/lib/search';
 import { AccessBadge } from '@/components/AccessBadge';
 import { EmptyState } from '@/components/EmptyState';
+import { CompaniesSection } from '@/features/companies/CompaniesSection';
 import { SwitchField } from '@/components/page/SwitchField';
 import { LocalDate } from '@/components/LocalDate';
 import { OwnerChips } from '@/components/OwnerChips';
@@ -88,6 +89,7 @@ function ListTab({ scope, add }: { scope: 'me' | 'household'; add: ReactNode }) 
     <>
       <SwitchField label={t('lists.group_by_owner')} checked={!flat} onCheckedChange={(on) => setFlat(!on)} />
       <Body answer={answer} add={add} flat={flat} />
+      <CompaniesSection scope={scope} />
     </>
   );
 }
