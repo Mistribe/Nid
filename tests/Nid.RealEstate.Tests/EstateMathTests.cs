@@ -113,6 +113,34 @@ public class EstateMathTests
         => Assert.Contains("gift_2027", Of(Paul, Parent(Given(AliceChild, On, 1_000m, exempt: true)), 0m).Warnings);
 
     [Fact]
+    public void A_typed_amount_says_nothing_of_the_couples_items()
+        => Assert.Empty(Of(Bob, Married(Lea) with { OtherAssets = 100_000m }, 100_000m).Warnings);
+
+    [Theory]
+    [InlineData(75, 2, 250, 0)] // the law's 1/2 of what is left would be 1/8
+    [InlineData(60, 2, 250, 75)]
+    [InlineData(75, 1, 250, 0)]
+    [InlineData(20, 2, 400, 200)] // above the reserve: the law's shares as they are
+    public void A_will_leaves_the_spouse_their_reserve(int percent, int parents, int spouseThousandths, int eachThousandths)
+    {
+        var friend = Relative(FamilyLink.Other) with { WillPercent = percent };
+        var living = Enumerable.Range(0, parents).Select(_ => Relative(FamilyLink.Parent)).ToArray();
+        var scenario = Only(Of(Bob, Married([.. living, friend]), 0m));
+
+        Assert.Equal((spouseThousandths / 1000m, percent / 100m), (Heir(scenario, AliceWife).Full, Heir(scenario, friend).Full));
+        Assert.All(living, p => Assert.Equal(eachThousandths / 1000m, scenario.Heirs.SingleOrDefault(h => h.Relative == p.Id)?.Full ?? 0m));
+    }
+
+    [Fact]
+    public void A_will_for_the_spouse_already_gives_their_reserve()
+    {
+        var (father, mother) = (Relative(FamilyLink.Parent), Relative(FamilyLink.Parent));
+        var scenario = Only(Of(Bob, Married(father, mother) with { Relatives = [AliceWife with { WillPercent = 75m }, father, mother] }, 0m));
+
+        Assert.Equal((0.875m, 0.0625m), (Heir(scenario, AliceWife).Full, Heir(scenario, father).Full));
+    }
+
+    [Fact]
     public void Bob_usufruct()
     {
         var outcome = Of(Bob, Married(Lea), 100_000m);

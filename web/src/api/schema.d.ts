@@ -49772,6 +49772,7 @@ export interface components {
             sharesValue: string;
             owed: string;
             otherAssets: string;
+            otherAssetsTyped: boolean;
             furniture: string;
             funeral: string;
             net: string;

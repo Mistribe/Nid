@@ -67,10 +67,13 @@ public static class EstateRules
     /// <summary>The usufruct's part of the full value, by the age at the last birthday (CGI art. 669 I).</summary>
     public static decimal UsufructRate(int age) => age < 21 ? 0.9m : age >= 91 ? 0.1m : 0.8m - (age - 21) / 10 * 0.1m;
 
+    /// <summary>What a will must leave the spouse when there is no child (Code civil, art. 914-1).</summary>
+    public const decimal SpouseReserve = 1m / 4;
+
     /// <summary>The most a will may leave (Code civil, art. 913 and 914-1).</summary>
     public static decimal Free(int children, bool spouse) => children switch
     {
-        0 => spouse ? 3m / 4 : 1m,
+        0 => spouse ? 1m - SpouseReserve : 1m,
         1 => 1m / 2,
         2 => 1m / 3,
         _ => 1m / 4,
