@@ -35377,6 +35377,103 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/tax/withholding/{year}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put: {
+            parameters: {
+                query?: {
+                    scope?: string;
+                };
+                header?: never;
+                path: {
+                    year: number;
+                };
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": components["schemas"]["WithholdingRatesBody"];
+                };
+            };
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["TaxEstimateView"];
+                    };
+                };
+                /** @description Bad Request */
+                400: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/problem+json": components["schemas"]["ProblemDetails"];
+                    };
+                };
+                /** @description Unauthorized */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/problem+json": components["schemas"]["ProblemDetails"];
+                    };
+                };
+                /** @description Forbidden */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/problem+json": components["schemas"]["ProblemDetails"];
+                    };
+                };
+                /** @description Not Found */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/problem+json": components["schemas"]["ProblemDetails"];
+                    };
+                };
+                /** @description Conflict */
+                409: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/problem+json": components["schemas"]["ProblemDetails"];
+                    };
+                };
+                /** @description Unprocessable Entity */
+                422: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/problem+json": components["schemas"]["ProblemDetails"];
+                    };
+                };
+            };
+        };
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/tax/simulate": {
         parameters: {
             query?: never;
@@ -42456,6 +42553,12 @@ export interface components {
             /** Format: uuid */
             personId?: null | string;
         };
+        AppliedRatesView: {
+            changes: components["schemas"]["WithholdingRateChangeView"][];
+            /** Format: uint32 */
+            version?: null | number;
+            renewalDue: boolean;
+        };
         ApproveProposalBody: {
             /** Format: uint32 */
             version: number;
@@ -44316,6 +44419,7 @@ export interface components {
             monthly: string;
             /** @default 0.00 */
             pensions: string;
+            rate?: null | string;
         };
         DeclarationView: {
             /** Format: int32 */
@@ -50123,6 +50227,7 @@ export interface components {
             history?: null | components["schemas"]["TaxYearView"][];
             /** Format: uint32 */
             profileVersion?: null | number;
+            appliedRates?: null | components["schemas"]["AppliedRatesView"];
         };
         TaxGapLineView: {
             code: string;
@@ -50743,6 +50848,29 @@ export interface components {
              * @default 12
              */
             months: number;
+        };
+        WithholdingRateChangeBody: {
+            /** Format: int32 */
+            fromMonth: number;
+            origin?: null | string;
+            rates?: null | {
+                [key: string]: string;
+            };
+            rentalMonthly?: null | string;
+        };
+        WithholdingRateChangeView: {
+            /** Format: int32 */
+            fromMonth: number;
+            origin: string;
+            rates: {
+                [key: string]: string;
+            };
+            rentalMonthly?: null | string;
+        };
+        WithholdingRatesBody: {
+            changes?: null | components["schemas"]["WithholdingRateChangeBody"][];
+            /** Format: uint32 */
+            version?: null | number;
         };
         WithholdingView: {
             rate: string;

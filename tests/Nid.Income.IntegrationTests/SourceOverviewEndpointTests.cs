@@ -178,6 +178,13 @@ public class SourceOverviewEndpointTests(PostgresFixture fixture) : IClassFixtur
         // The donation's reduction is outside the rate: the household lends the State the difference until the declaration.
         Assert.True(withholding.GetProperty("realRate").GetDecimal() < rate);
         Assert.True(Number(withholding.GetProperty("monthlyGap")) > 0m);
+
+        // A rate recorded as applied from January replaces the computed one: nothing withheld, so short each month.
+        Assert.Equal(HttpStatusCode.OK, (await app.RawAsync(app.AdultA, HttpMethod.Put, "/api/v1/tax/withholding/2025",
+            new { changes = new[] { new { fromMonth = 1, origin = "modulation", rates = new Dictionary<Guid, string> { [app.AdultA.Value] = "0" } } } })).StatusCode);
+        var modulated = (await OverviewAsync(app, id)).GetProperty("withholding").EnumerateArray().Single();
+        Assert.Equal(0m, modulated.GetProperty("rate").GetDecimal());
+        Assert.True(Number(modulated.GetProperty("monthlyGap")) < 0m);
     }
 
     [Fact]

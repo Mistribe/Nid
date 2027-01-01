@@ -55,6 +55,16 @@ public static partial class TaxEndpoints
             })
             .Returns<TaxEstimateView>();
 
+        api.MapPut("/withholding/{year:int}", async (int year, string? scope, WithholdingRatesBody body, IInvoker invoker, CancellationToken ct) =>
+            {
+                var reader = new FieldReader();
+                var changes = body.Read(reader);
+                return changes is null
+                    ? reader.Problem()
+                    : await FieldReader.Run(invoker, r => new SaveWithholdingRatesCommand(year, changes, r.Scope(scope), body.Version), view => view, ct);
+            })
+            .Returns<TaxEstimateView>();
+
         api.MapPost("/simulate", async (TaxInputsView body, string? scope, IInvoker invoker, CancellationToken ct) =>
             {
                 var reader = new FieldReader();
@@ -144,6 +154,22 @@ public static partial class TaxEndpoints
         {
             // A link failure never fails the write: the notice is saved with its source.
             LogLinkFailed(logs.CreateLogger("Nid.Host.Api.TaxEndpoints"), assessmentId, e);
+        }
+    }
+
+    /// <summary>A change of withholding rate: <c>Rates</c> in percent by adult, <c>RentalMonthly</c> the instalment's income tax part.</summary>
+    public sealed record WithholdingRateChangeBody(int FromMonth, string? Origin, IReadOnlyDictionary<Guid, string>? Rates, string? RentalMonthly = null);
+
+    /// <summary>The year's applied rates, all of them. <c>Version</c>: the estimate's <c>appliedRates.version</c>, null when it had none.</summary>
+    public sealed record WithholdingRatesBody(IReadOnlyList<WithholdingRateChangeBody>? Changes, uint? Version = null)
+    {
+        internal IReadOnlyList<WithholdingRateChange>? Read(FieldReader reader)
+        {
+            var changes = (Changes ?? []).Select((c, i) => new WithholdingRateChange(
+                c.FromMonth, c.Origin ?? "",
+                (c.Rates ?? new Dictionary<Guid, string>()).ToDictionary(x => x.Key, x => reader.Decimal(x.Value, $"changes[{i}].rates.{x.Key}") ?? 0m),
+                reader.Decimal(c.RentalMonthly, $"changes[{i}].rentalMonthly"))).ToList();
+            return reader.Ok ? changes : null;
         }
     }
 

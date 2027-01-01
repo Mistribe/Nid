@@ -191,6 +191,7 @@ public static class NidServiceCollectionExtensions
         services.AddScoped<ITransactionParticipant, DbContextParticipant<TaxDbContext>>();
         services.AddScoped<IPersonUsePart, TaxPersonUsePart>();
         services.AddScoped<Nid.Tax.Application.ITaxProfileStore, TaxProfileStore>();
+        services.AddScoped<Nid.Tax.Application.ITaxWithholdingStore, TaxWithholdingStore>();
         services.AddScoped<TaxAssessmentStore>();
         services.AddScoped<Nid.Tax.Application.ITaxAssessmentStore>(sp => sp.GetRequiredService<TaxAssessmentStore>());
         services.AddScoped<ITaxAssessmentDeclarants>(sp => sp.GetRequiredService<TaxAssessmentStore>());

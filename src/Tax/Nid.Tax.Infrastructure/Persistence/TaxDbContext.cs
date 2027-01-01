@@ -10,6 +10,7 @@ public sealed class TaxDbContext(DbContextOptions<TaxDbContext> options) : DbCon
     public const string Schema = "tax";
 
     public DbSet<TaxProfileRow> TaxProfiles => Set<TaxProfileRow>();
+    public DbSet<TaxWithholdingRow> TaxWithholdings => Set<TaxWithholdingRow>();
     public DbSet<TaxAssessmentRow> TaxAssessments => Set<TaxAssessmentRow>();
     public DbSet<TaxAssessmentDeclarantRow> TaxAssessmentDeclarants => Set<TaxAssessmentDeclarantRow>();
 
@@ -21,6 +22,16 @@ public sealed class TaxDbContext(DbContextOptions<TaxDbContext> options) : DbCon
         modelBuilder.Entity<TaxProfileRow>(e =>
         {
             e.ToTable("tax_profile", t => t.HasCheckConstraint("ck_tax_profile_year", "year between 2025 and 2100"));
+            e.HasKey(x => x.Year);
+            e.Property(x => x.Year).ValueGeneratedNever();
+            e.Property(x => x.Data).HasColumnType("jsonb");
+            MapXmin(e.Property(x => x.Version));
+        });
+
+        // Apart from the profile: an earlier year's profile stands in for a later one, its rates must not.
+        modelBuilder.Entity<TaxWithholdingRow>(e =>
+        {
+            e.ToTable("tax_withholding", t => t.HasCheckConstraint("ck_tax_withholding_year", "year between 2000 and 2100"));
             e.HasKey(x => x.Year);
             e.Property(x => x.Year).ValueGeneratedNever();
             e.Property(x => x.Data).HasColumnType("jsonb");

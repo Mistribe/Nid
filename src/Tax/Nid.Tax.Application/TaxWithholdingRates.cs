@@ -22,6 +22,6 @@ public sealed class TaxWithholdingRates(TaxEstimates estimates, ITaxProfileStore
     public static IReadOnlyList<DeclarantWithholdingRates> Of(TaxResult result, decimal real, IReadOnlyList<PersonInfo> people)
         => result.Withholding.Declarants.Where(d => d.Salaries > 0m)
             .Select(d => (d, Person: people.FirstOrDefault(p => p.Id.Value == d.Person))).Where(x => x.Person is not null)
-            .Select(x => new DeclarantWithholdingRates(x.Person!.Id, x.Person.DisplayName, result.Withholding.Rate, real, TaxCalculator.MonthlyGap(result, x.d)))
+            .Select(x => new DeclarantWithholdingRates(x.Person!.Id, x.Person.DisplayName, x.d.Rate ?? result.Withholding.Rate, real, TaxCalculator.MonthlyGap(result, x.d)))
             .ToList();
 }

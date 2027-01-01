@@ -122,19 +122,19 @@ describe('WithholdingTab', () => {
     expect(screen.getByText(/tolérance de 10 %/)).toBeInTheDocument();
   });
 
-  it('says the months of the year a new rate still reaches, and that the rest is next year’s (#717)', async () => {
+  it('says the months of the year a new rate still reaches, and that a cut is to ask again for next year (#717)', async () => {
     const late = cutOf();
     late.result.withholding.cut = { ...late.result.withholding.cut!, less: '17.89', months: 1 };
     await open(late);
     const card = screen.getByRole('region', { name: 'Baisse sans risque' });
-    expect(card).toHaveTextContent('sur le dernier mois de l’année, le nouveau taux s’appliquant deux mois après la demande ; la baisse se poursuit en 2027');
+    expect(card).toHaveTextContent('sur le dernier mois de l’année, le nouveau taux s’appliquant deux mois après la demande ; elle s’arrête au 31 décembre, à redemander pour 2027');
   });
 
   it('says a new rate asked too late reaches only next year (#717)', async () => {
     const late = cutOf();
     late.result.withholding.cut = { ...late.result.withholding.cut!, less: '0.00', months: 0 };
     await open(late);
-    expect(screen.getByRole('region', { name: 'Baisse sans risque' })).toHaveTextContent('rien cette année : le nouveau taux s’appliquerait deux mois après la demande, la baisse porte sur 2027');
+    expect(screen.getByRole('region', { name: 'Baisse sans risque' })).toHaveTextContent('rien cette année : le nouveau taux s’appliquerait deux mois après la demande, et une baisse s’arrête au 31 décembre ; faites la demande pour 2027');
   });
 
   it('no safe cut card without a cut', async () => {
