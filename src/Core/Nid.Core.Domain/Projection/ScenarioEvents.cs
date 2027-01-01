@@ -4,7 +4,11 @@ using NodaTime;
 namespace Nid.Core.Domain.Projection;
 
 /// <summary>Spec §4.4: a purchase scenario the projection applies from grid month <c>Month</c>, with its simulated loans and the tax it adds.</summary>
-public sealed record ScenarioPurchase(int Month, PropertyPurchase Document, IReadOnlyList<SimulatedLoan> Loans, decimal MonthlyTaxIncrease);
+public sealed record ScenarioPurchase(int Month, PropertyPurchase Document, IReadOnlyList<SimulatedLoan> Loans, decimal MonthlyTaxIncrease)
+{
+    /// <summary>What the purchase takes, in its month, of the sale that pays for it; the sale itself is among RealEstate's.</summary>
+    public decimal FromSale { get; init; }
+}
 
 /// <summary>Retirement spec §2: a scenario's pension from a person's switch month <c>FromMonth</c>, in place of their own (<c>Own</c>, null without one).</summary>
 public sealed record ScenarioPension(int FromMonth, decimal MonthlyPension, IReadOnlyList<decimal>? Own);
@@ -35,6 +39,7 @@ public static class ScenarioEvents
         {
             var purchase = bought.Document;
             withdrawals.AddRange(purchase.Funding.Select(f => new SliceWithdrawal(bought.Month, f.Item, f.Amount)));
+            cashFlows[bought.Month] -= bought.FromSale;
             var rent = purchase.Use == PurchaseUse.Rental ? purchase.ExpectedRent * (12 - purchase.VacancyMonths) / 12 : purchase.CurrentRent;
             var monthlyCost = purchase.MonthlyCharges - rent + bought.MonthlyTaxIncrease;
             var rows = bought.Loans.SelectMany(l => l.Rows).ToList();

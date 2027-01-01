@@ -1,4 +1,3 @@
-using System.Globalization;
 using Nid.Core.Application.Dashboard;
 using Nid.Core.Application.Projection;
 using Nid.Core.Contracts;
@@ -73,14 +72,11 @@ public sealed record ReplaceSaleScenarioCommand(ItemId ItemId, string Name, Visi
 /// fees, tax and penalties; its loans settled at their balance), which is also how « Comparer » reads it.
 /// </summary>
 public sealed class SaleScenarioReader(
-    ProjectionScenarioReader projections, IHouseholdTax tax, IVisibleItems visible, IItemRegistry items, IRealEstateItems realEstate,
-    IActorAccessor actor, IHouseholdCalendar calendar)
+    ProjectionScenarioReader projections, PropertySaleReader properties, IActorAccessor actor, IHouseholdCalendar calendar)
 {
-    public const string PropertyNotFound = "scenario.property_not_found";
+    public const string PropertyNotFound = PropertySaleReader.PropertyNotFound;
 
     private PersonId Reader => actor.Current!.PersonId!.Value;
-
-    private sealed record Taxed(bool Seen, SaleItemView? Page, decimal Amount);
 
     /// <summary>The refusals of <see cref="ScenarioRules.Check(SaleScenario, LocalDate)"/>, located; null when valid.</summary>
     public static Failure? Check(SaleScenario doc, LocalDate today)
@@ -95,26 +91,7 @@ public sealed class SaleScenarioReader(
     /// <summary>On a write: the document's limits, then its property, an active one the writer sees in <paramref name="scope"/>.</summary>
     public async Task<Failure?> RefusalAsync(SaleScenario doc, VisibilityScope scope, CancellationToken ct)
         => Check(doc, await calendar.TodayAsync(ct))
-           ?? (await SeesAsync(doc.Property, scope, ct)
-               ? null
-               : FieldErrors.At(new Failure(PropertyNotFound, "No such property, or not one you can see.", null), "property"));
-
-    private async Task<bool> SeesAsync(ItemId property, VisibilityScope scope, CancellationToken ct)
-    {
-        if (!(await visible.ForAsync(Reader, scope, ct)).Contains(property)) return false;
-        var found = await items.FindManyAsync([property], ct);
-        return found.TryGetValue(property, out var access) && access is { ArchivedAt: null } && realEstate.IsProperty(access);
-    }
-
-    private async Task<Taxed> TaxAsync(SaleScenario doc, VisibilityScope scope, LocalDate today, CancellationToken ct)
-    {
-        if (!await SeesAsync(doc.Property, scope, ct)) return new(false, null, 0m);
-        var on = doc.SaleOn < today ? today : doc.SaleOn;
-        if (!(await tax.PropertySaleAsync(Reader, doc.Property, today, on, doc.Price - doc.AgencyFees, ct)).TryGetValue(out var page))
-            return new(true, null, 0m);
-        static decimal D(string? amount) => amount is null ? 0m : decimal.Parse(amount, CultureInfo.InvariantCulture);
-        return new(true, page, D(page!.IncomeTax) + D(page.SocialTax) + D(page.Surtax));
-    }
+           ?? await properties.RefusalAsync(doc.Property, scope, "property", ct);
 
     /// <summary>The sale as a projection scenario's one event on the household's assumptions.</summary>
     private static ProjectionScenario Projection(SaleScenario doc, decimal tax, ScenarioHorizon horizon) => new(
@@ -126,12 +103,12 @@ public sealed class SaleScenarioReader(
 
     /// <summary>« Comparer »: the sale as a projection scenario on the comparison's horizon and scope.</summary>
     public async Task<ProjectionScenario> ProjectionAsync(SaleScenario doc, VisibilityScope scope, ScenarioHorizon horizon, CancellationToken ct)
-        => Projection(doc, (await TaxAsync(doc, scope, await calendar.TodayAsync(ct), ct)).Amount, horizon);
+        => Projection(doc, (await properties.TaxAsync(doc, scope, await calendar.TodayAsync(ct), ct)).Amount, horizon);
 
     public async Task<Result<SaleResultView>> ReadAsync(SaleScenario doc, VisibilityScope scope, CancellationToken ct)
     {
         var today = await calendar.TodayAsync(ct);
-        var taxed = await TaxAsync(doc, scope, today, ct);
+        var taxed = await properties.TaxAsync(doc, scope, today, ct);
         var read = await projections.ReadAsync(Projection(doc, taxed.Amount, new ScenarioHorizon(doc.HorizonYears, null)), scope, ct);
         if (read.TryGetFailure(out var failure)) return Result.Failure<SaleResultView>(failure!);
         read.TryGetValue(out var reading);

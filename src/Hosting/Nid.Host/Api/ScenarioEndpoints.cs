@@ -234,11 +234,24 @@ public static class ScenarioEndpoints
                 a.PropertyGrowth is null ? null : Rate(reader, a.PropertyGrowth, "assumptions.propertyGrowth"),
                 Amount(reader, a.MonthlySavings, "assumptions.monthlySavings"), a.SavingsClass ?? "");
 
+        PurchaseSale? sale = null;
+        if (body.Sale is { } sold)
+        {
+            if (sold.Property is null) reader.Add("sale.property", "request.required", "A property is required.");
+            if (sold.SaleOn == default) reader.Add("sale.saleOn", "request.required", "A sale date is required.");
+            sale = new PurchaseSale(
+                sold.Property ?? default, sold.SaleOn, Amount(reader, sold.Price, "sale.price"), Amount(reader, sold.AgencyFees, "sale.agencyFees"),
+                Amount(reader, sold.Penalties, "sale.penalties"));
+        }
+
         var document = new PropertyPurchase(
             body.Version, use, body.PurchaseOn, Amount(reader, body.Price, "price"), Amount(reader, body.NotaryFees, "notaryFees"),
             Amount(reader, body.AgencyFees, "agencyFees"), Amount(reader, body.OtherCosts, "otherCosts"),
             Amount(reader, body.MonthlyCharges, "monthlyCharges"), Amount(reader, body.CurrentRent, "currentRent"),
-            Amount(reader, body.ExpectedRent, "expectedRent"), body.VacancyMonths, body.RentalRegime, funding, loans, assumptions!);
+            Amount(reader, body.ExpectedRent, "expectedRent"), body.VacancyMonths, body.RentalRegime, funding, loans, assumptions!)
+        {
+            Sale = sale,
+        };
         return reader.Ok ? document : null;
     }
 

@@ -50,8 +50,8 @@ internal static class ScenarioResults
     /// <summary>Spec §4.3's order.</summary>
     private static readonly string[] Order =
     [
-        "funding_gap", "funding_source_hidden", "debt_ratio_above_hcsf", "savings_exhausted", "no_income", "fx_missing",
-        "tax_estimate_unavailable", "purchase_in_past",
+        "sale_net_negative", "funding_gap", "funding_source_hidden", "sale_hidden", "debt_ratio_above_hcsf", "savings_exhausted", "no_income", "fx_missing",
+        "tax_estimate_unavailable", "sale_tax_unavailable", "purchase_in_past", "sale_in_past",
     ];
 
     private static readonly StringComparer French = StringComparer.Create(CultureInfo.GetCultureInfo("fr-FR"), ignoreCase: true);
@@ -61,15 +61,21 @@ internal static class ScenarioResults
         var capacity = ScenarioCalculator.Capacity(r.Document, r.Facts);
         var projection = ScenarioCalculator.Project(r.Document, r.Facts, capacity);
         var warnings = new List<ScenarioWarningView>();
+        var netSeller = r.Facts.Sale?.Outcome.Proceeds ?? 0m;
+        if (netSeller < 0m) warnings.Add(new("sale_net_negative", PropertyPurchaseView.Amount(netSeller)));
+        if (r.HiddenSale) warnings.Add(new("sale_hidden", null));
+        if (r.SaleTaxUnavailable) warnings.Add(new("sale_tax_unavailable", null));
+        if (r.Document.Sale is { } sold && sold.SaleOn < r.Facts.Today) warnings.Add(new("sale_in_past", null));
         // The gap of the document the reader sees, hidden lines left out: when the author balanced the plan, it equals their total.
-        if (ScenarioRules.FundingGap(r.Document) is { } gap) warnings.Add(new("funding_gap", PropertyPurchaseView.Amount(gap)));
+        if (ScenarioRules.FundingGap(r.Document, ScenarioRules.FromSale(r.Document, netSeller)) is { } gap) warnings.Add(new("funding_gap", PropertyPurchaseView.Amount(gap)));
         if (r.HiddenFunding > 0) warnings.Add(new("funding_source_hidden", r.HiddenFunding.ToString(CultureInfo.InvariantCulture)));
         warnings.AddRange(capacity.Warnings.Select(w => new ScenarioWarningView(w, null)));
         warnings.AddRange(projection.Warnings.Select(w => new ScenarioWarningView(w,
             w == "savings_exhausted" && projection.SavingsExhaustedIn is { } m ? $"{m.Year:0000}-{m.Month:00}" : null)));
         warnings.AddRange(r.Missing.Select(c => new ScenarioWarningView("fx_missing", c)));
         if (r.TaxUnavailable) warnings.Add(new("tax_estimate_unavailable", null));
-        return ScenarioResultView.From(capacity, projection, r.Facts.Loans, warnings.OrderBy(w => Array.IndexOf(Order, w.Code)).ToList(), r.Currency);
+        return ScenarioResultView.From(capacity, projection, r.Facts.Loans, warnings.OrderBy(w => Array.IndexOf(Order, w.Code)).ToList(), r.Currency)
+            with { Sale = PurchaseSaleFiguresView.From(r) };
     }
 
     /// <summary>
@@ -228,6 +234,7 @@ public sealed class ReplaceScenarioHandler(
         var document = command.Document with
         {
             Funding = [.. command.Document.Funding, .. found.Stored.Document!.Funding.Where(f => !visible.Contains(f.Item))],
+            Sale = command.Document.Sale ?? await facts.HiddenSaleAsync(found.Stored.Document!, command.Document.PurchaseOn, command.Scope, ct),
         };
         var owners = found.Item.Owners.Select(o => new OwnerShare(o.PersonId, o.ShareBp)).ToList();
         var stored = found.Stored with { Scope = command.Scope, Document = document };
