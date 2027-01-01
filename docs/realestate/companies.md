@@ -1,6 +1,6 @@
 # Modèle de données du module RealEstate : la SCI
 
-> Statut : étape 1 de la #932, et le calcul de la succession (étapes 2 et 3), pas encore à l'écran. Décrit une SCI qui détient une maison, ses associés, ses situations, la valeur des parts et ce qu'elles deviennent au décès d'un associé.
+> Statut : étape 1 de la #932, et la succession d'un associé (étapes 2 et 3). Décrit une SCI qui détient une maison, ses associés, ses situations, la valeur des parts et ce qu'elles deviennent au décès d'un associé.
 > Références : `../core-data-model.md` §4 (détenteurs, accès), `README.md` (les biens du foyer), `loans.md` (ses crédits).
 
 ## 1. Vue d'ensemble
