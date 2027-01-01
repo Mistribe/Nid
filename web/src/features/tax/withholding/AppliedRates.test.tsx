@@ -76,7 +76,7 @@ describe('AppliedRates', () => {
     const { user, card, sent } = await open({ changes: [may] });
     await user.click(within(card).getByRole('button', { name: 'Actions du taux de mai' }));
     await user.click(await screen.findByRole('menuitem', { name: 'Supprimer' }));
-    await user.click(within(await screen.findByRole('alertdialog')).getByRole('button', { name: 'Supprimer' }));
+    await user.click(within(await screen.findByRole('alertdialog')).getByRole('button', { name: 'Confirmer' }));
 
     await waitFor(() => expect(sent).toEqual([{ changes: [], version: 7 }]));
     expect(await within(card).findByText(/Sans saisie/)).toBeInTheDocument();
