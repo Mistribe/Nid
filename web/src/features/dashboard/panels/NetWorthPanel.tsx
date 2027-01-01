@@ -14,6 +14,7 @@ import { personColor } from '@/components/colors';
 import { percent } from '@/lib/format';
 import { ItemLink } from '@/components/ItemLink';
 import { Value } from '../KeyFigures';
+import { isRoutineModule } from '../todo';
 import { AllocationSection } from './Allocation';
 import type { CompositionView } from './NetWorthCharts';
 
@@ -135,7 +136,7 @@ export function NetWorthPanel({ d }: { d: DashboardView }) {
         {d.staleEnvelopes > 0 ? (
           <li className="flex items-center gap-1 text-status-warning-text">
             <Clock aria-hidden="true" className="size-4" />
-            {has('investments') || has('realestate')
+            {(has('investments') || has('realestate')) && d.envelopeSplit.some((r) => r.stale && isRoutineModule(r.module))
               ? <Link to="/routine" className="underline">{t('dashboard.stale', { count: d.staleEnvelopes })}</Link>
               : t('dashboard.stale', { count: d.staleEnvelopes })}
           </li>

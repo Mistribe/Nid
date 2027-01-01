@@ -368,6 +368,21 @@ describe('DashboardPage', () => {
     expect(await screen.findByRole('link', { name: '2 SCI à mettre à jour' })).toHaveAttribute('href', '/properties?tab=list');
   });
 
+  const assetTodo = (id: string, name: string, kind = 'stale_value') => todoItem({ kind, module: 'assets', id, name });
+
+  it.each(['stale_value', 'no_value'])('links an other asset to update to its page, outside the routine, which does not hold it (%s)', async (kind) => {
+    serve(dashboard({ todo: [assetTodo('00000000-0000-7000-8000-0000000000f1', 'Tableau', kind)] }));
+    await renderApp('/dashboard');
+    expect(await screen.findByRole('link', { name: 'Autre bien à mettre à jour : Tableau' })).toHaveAttribute('href', '/other-assets/00000000-0000-7000-8000-0000000000f1');
+    expect(screen.queryByRole('link', { name: /chose/ })).not.toBeInTheDocument();
+  });
+
+  it('links several other assets to update to the list', async () => {
+    serve(dashboard({ todo: [assetTodo('00000000-0000-7000-8000-0000000000f1', 'Tableau'), assetTodo('00000000-0000-7000-8000-0000000000f2', 'Montre')] }));
+    await renderApp('/dashboard');
+    expect(await screen.findByRole('link', { name: '2 autres biens à mettre à jour' })).toHaveAttribute('href', '/other-assets');
+  });
+
   const unpaid = (id: string, name: string) => todoItem({ kind: 'realestate.rent_arrears', module: 'properties', id, name, on: '2025-11-15' });
 
   it('links an unpaid rent to its property’s rental tab (#716)', async () => {

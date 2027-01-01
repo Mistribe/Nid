@@ -14,7 +14,7 @@ import { placeOf, tileOf } from '@/components/nav';
 import { todayIso } from '@/lib/today';
 import type { DashboardEvent, DashboardView } from '@/api/dashboard';
 import { EventText, eventDetail, eventIcon, eventLink } from '../calendar/events';
-import { incomeGaps, isRoutineTodo, rentArrears, staleCompanies } from './todo';
+import { assetsToUpdate, incomeGaps, isRoutineTodo, rentArrears, staleCompanies } from './todo';
 
 /** « Aujourd’hui », « Demain », else the weekday and date, the year only when it is not this one. */
 function dayLabel(t: TFunction, on: string, today: string): string {
@@ -87,8 +87,9 @@ export function Notice({ d }: { d: DashboardView }) {
   const gaps = incomeGaps(d.todo);
   const unpaid = rentArrears(d.todo);
   const companies = staleCompanies(d.todo);
+  const assets = assetsToUpdate(d.todo);
   const expected = useExpectedDocuments().data?.items?.length ?? 0;
-  if (routine === 0 && gaps.length === 0 && unpaid.length === 0 && companies.length === 0 && pending === 0 && expected === 0) return null;
+  if (routine === 0 && gaps.length === 0 && unpaid.length === 0 && companies.length === 0 && assets.length === 0 && pending === 0 && expected === 0) return null;
   return (
     <p className="flex flex-wrap items-center gap-x-4 gap-y-1 rounded-lg border bg-muted/40 px-3 py-2 text-sm">
       {routine > 0 ? <Link to="/routine" className="underline">{t('dashboard.notice', { count: routine })}</Link> : null}
@@ -106,6 +107,10 @@ export function Notice({ d }: { d: DashboardView }) {
         <Link to="/companies/$id" params={{ id: companies[0]!.id }} className="underline">{t('dashboard.notice_stale_company', { count: 1, name: companies[0]!.name })}</Link>
       ) : null}
       {companies.length > 1 ? <Link to="/properties" search={{ tab: 'list' }} className="underline">{t('dashboard.notice_stale_company', { count: companies.length })}</Link> : null}
+      {assets.length === 1 ? (
+        <Link to="/other-assets/$id" params={{ id: assets[0]!.id }} className="underline">{t('dashboard.notice_stale_asset', { count: 1, name: assets[0]!.name })}</Link>
+      ) : null}
+      {assets.length > 1 ? <Link to="/other-assets" className="underline">{t('dashboard.notice_stale_asset', { count: assets.length })}</Link> : null}
       {pending > 0 ? <PendingLine /> : null}
       {expected > 0 ? <Link to="/documents" className="underline">{t('dashboard.notice_expected_documents', { count: expected })}</Link> : null}
     </p>
