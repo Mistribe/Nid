@@ -1,7 +1,9 @@
+using System.Globalization;
 using System.Text.Json;
 using Nid.Core.Contracts;
 using Nid.Platform.Contracts;
 using Nid.RealEstate.Contracts;
+using Nid.RealEstate.Domain;
 using UnambitiousFx.Functional;
 
 namespace Nid.RealEstate.Application.Import;
@@ -45,10 +47,11 @@ public sealed partial class RealEstateImportSection
         foreach (var plan in replaced)
         {
             await companies.LockAsync(plan.Id, ct);
-            // As the screens: any change of the partners takes an owner, even one the owners' basis points do not show.
+            // As the screens: any change of the partners or of a family situation takes an owner, even one the owners' basis points do not show.
             var stored = await companies.FindAsync(plan.Id, ct);
             var owners = (await items.FindAsync(plan.Id, ct))?.Owners ?? [];
-            if (stored is not null && !Partners(stored.Partners).SequenceEqual(Partners(plan.Parsed.Partners)) && !rules.CanCreate(context.Actor, owners))
+            if (stored is not null && !rules.CanCreate(context.Actor, owners)
+                && !Partners(stored.Partners, await FamiliesAsync(stored, ct)).SequenceEqual(Partners(plan.Parsed.Partners, plan.Parsed.Families)))
             {
                 issues.Add(ImportIssue.Error(ImportCodes.NotPermitted, "This replacement changes the partners of an SCI you have no shares in.", plan.Path + ".partners"));
                 companyPlans.Remove(plan);
@@ -58,7 +61,39 @@ public sealed partial class RealEstateImportSection
             Tally(CompaniesSection, Of(plan.Mode));
     }
 
-    private static IEnumerable<(PersonId?, string?, int)> Partners(IReadOnlyList<CompanyPartner> partners) => partners.Select(p => (p.Person, p.Name, p.Shares));
+    /// <summary>The partners and their situations without their ids, to compare.</summary>
+    private static IEnumerable<(PersonId?, string?, int, string?)> Partners(IReadOnlyList<CompanyPartner> partners, IReadOnlyDictionary<Guid, FamilySituation> families)
+    {
+        var refs = PartnerRefs(partners);
+        return partners.Select(p => (p.Person, p.Name, p.Shares, families.GetValueOrDefault(p.Id) is { } family
+            ? JsonSerializer.Serialize(Family(family, refs, person => person.Value.ToString()), RealEstateFileJson.Records.FamilyRecord) : null));
+    }
+
+    private async Task<IReadOnlyDictionary<Guid, FamilySituation>> FamiliesAsync(StoredCompany company, CancellationToken ct)
+    {
+        var families = new Dictionary<Guid, FamilySituation>();
+        foreach (var partner in company.Partners)
+            if (await companies.FindFamilyAsync(company.ItemId, partner.Id, ct) is { } family)
+                families.Add(partner.Id, family);
+        return families;
+    }
+
+    /// <summary>By rank, so that a file imported elsewhere exports the same again.</summary>
+    private static Dictionary<Guid, string> PartnerRefs(IReadOnlyList<CompanyPartner> partners)
+        => partners.Select((p, i) => (p.Id, Ref: $"partner-{i + 1}")).ToDictionary(p => p.Id, p => p.Ref);
+
+    private static FamilyRecord Family(FamilySituation s, Dictionary<Guid, string> partners, Func<PersonId, string> personRef) => new()
+    {
+        Union = LoanWire.Of(s.Union), Regime = s.Regime is { } regime ? LoanWire.Of(regime) : null, SharesOfCouple = s.SharesOfCouple,
+        PartnerSharesOfCouple = s.PartnerSharesOfCouple, GiftBetweenSpouses = s.GiftBetweenSpouses, OtherAssets = Money(s.OtherAssets, Currency.Eur.Code),
+        Relatives = s.Relatives.Select(r => new FamilyRelativeRecord
+        {
+            Link = LoanWire.Of(r.Link), Person = r.Person is { } person ? personRef(person) : null, Partner = r.Partner is { } partner ? partners[partner] : null,
+            Name = r.Name, BirthDate = Iso(r.BirthDate), OfCouple = r.OfCouple,
+            Gifts = r.Gifts.Select(g => new FamilyGiftRecord { On = Iso(g.On), Amount = Money(g.Amount, Currency.Eur.Code), Exempt = g.Exempt }).ToList(),
+            WillPercent = r.WillPercent is { } percent ? decimal.Parse(FamilyViews.Number(percent), CultureInfo.InvariantCulture) : null,
+        }).ToList(),
+    };
 
     private async Task<Result> ApplyCompaniesAsync(CancellationToken ct)
     {
@@ -89,6 +124,8 @@ public sealed partial class RealEstateImportSection
             }
             foreach (var statement in parsed.Statements.Skip(1))
                 await companies.SaveStatementAsync(plan.Id, statement, ct);
+            foreach (var (partner, family) in parsed.Families)
+                await companies.SaveFamilyAsync(plan.Id, partner, family, ct);
             await imports.MarkAsync(EstateTable.Company, plan.Id.Value, plan.Mark, ct);
         }
         return Result.Success();
@@ -108,14 +145,15 @@ public sealed partial class RealEstateImportSection
         {
             var head = heads[c.ItemId];
             export.Expose(c.ItemId);
-            // By rank, so that a file imported elsewhere exports the same again.
-            var partners = c.Partners.Select((p, i) => (p.Id, Ref: $"partner-{i + 1}")).ToDictionary(p => p.Id, p => p.Ref);
+            var partners = PartnerRefs(c.Partners);
+            var families = await FamiliesAsync(c, ct);
             records.Add(new CompanyRecord
             {
                 Id = fileIds[c.ItemId.Value], Name = head.DisplayName, HouseLabel = c.HouseLabel, Note = c.Note,
                 Partners = c.Partners.Select(p => new CompanyPartnerRecord
                 {
                     Id = partners[p.Id], Person = p.Person is { } person ? export.PersonRef(person) : null, Name = p.Name, Shares = p.Shares,
+                    Family = families.GetValueOrDefault(p.Id) is { } family ? Family(family, partners, export.PersonRef) : null,
                 }).ToList(),
                 Statements = c.Statements.Select(s => new CompanyStatementRecord
                 {

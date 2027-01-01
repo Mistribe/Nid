@@ -108,5 +108,5 @@ internal static class FamilyViews
         return Number(Math.Round(part * 100m, 2)) + "%";
     }
 
-    private static string Number(decimal x) => x.ToString("0.##", CultureInfo.InvariantCulture);
+    internal static string Number(decimal x) => x.ToString("0.##", CultureInfo.InvariantCulture);
 }

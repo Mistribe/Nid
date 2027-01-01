@@ -143,7 +143,75 @@ public class CompanyImportTests(PostgresFixture fixture) : IClassFixture<Postgre
         var moved = new Dictionary<string, string>(file) { ["companies"] = file["companies"].Replace("\"shares\":200", "\"shares\":300") };
         var refused = await ValidateAsync(client, app, app.AdultA, moved, replace: true);
         Assert.Equal([(ImportCodes.NotPermitted, "companies[0].partners")], ErrorsOf(refused));
+
+        // A family situation is the partners' too: neither added nor, left out of the file, removed.
+        const string family = """{"union":"none","relatives":[{"link":"child","name":"Marc","will_percent":"10"}],"other_assets":{"amount":"0","currency":"EUR"}}""";
+        var known = new Dictionary<string, string>(file) { ["companies"] = file["companies"].Replace("\"shares\":200", $"\"shares\":200,\"family\":{family}") };
+        await client.CancelRawAsync(app.AdultA, refused.Id);
+        refused = await ValidateAsync(client, app, app.AdultA, known, replace: true);
+        Assert.Equal([(ImportCodes.NotPermitted, "companies[0].partners")], ErrorsOf(refused));
+        await client.CancelRawAsync(app.AdultA, refused.Id);
+
+        var company = await OnlyAsync(app, app.AdultB);
+        var saved = await app.RawAsync(app.AdultB, HttpMethod.Put, $"{Companies}/{id}/partners/{company.GetProperty("partners")[1].GetProperty("id").GetGuid()}/family", new
+        {
+            version = company.GetProperty("version").GetUInt32(), union = "none", otherAssets = "0",
+            relatives = new[] { new { link = "child", name = "Marc", willPercent = "10" } },
+        });
+        Assert.True(saved.IsSuccessStatusCode, await saved.Content.ReadAsStringAsync(TestContext.Current.CancellationToken));
+        foreach (var content in new[] { file, known })
+            content["companies"] = content["companies"].Replace("290000", "295000");
+        refused = await ValidateAsync(client, app, app.AdultA, file, replace: true);
+        Assert.Equal([(ImportCodes.NotPermitted, "companies[0].partners")], ErrorsOf(refused));
+        await client.CancelRawAsync(app.AdultA, refused.Id);
+        await ReplaceAsync(app, known); // the same situation: only the statement changes
+        Assert.Equal("295000.00", S((await OnlyAsync(app, app.AdultB)).GetProperty("statements")[0], "houseValue"));
     }
+
+    /// <summary>Paul's situation: Alice and Marc are his children.</summary>
+    private static string WithFamily() => Partners.Replace("\"shares\":200", """
+        "shares":200,"family":{"union":"none","relatives":[{"link":"child","person":"adult-1","will_percent":"10"},
+          {"link":"child","name":"Marc","gifts":[{"on":"2020-01-01","amount":{"amount":"1000","currency":"EUR"}}]}],"other_assets":{"amount":"150000","currency":"EUR"}}
+        """);
+
+    private static async Task<JsonElement> PaulsAsync(NidApp app)
+    {
+        var company = await OnlyAsync(app);
+        var paul = company.GetProperty("partners")[2].GetProperty("id").GetGuid();
+        return await JsonAsync(app, app.AdultA, $"{Companies}/{company.GetProperty("id").GetGuid()}/partners/{paul}/family");
+    }
+
+    [Fact]
+    public async Task A_partners_family_situation_comes_with_the_SCI_and_a_replacement_without_it_removes_it()
+    {
+        await using var app = await NidApp.StartAsync(fixture);
+        await CommitAsync(new ImportClient(app), app, app.AdultA, File(WithFamily()));
+
+        var family = await PaulsAsync(app);
+        Assert.Equal((true, "150000.00"), (family.GetProperty("set").GetBoolean(), S(family, "otherAssets")));
+        var relatives = family.GetProperty("relatives");
+        Assert.Equal((app.AdultA.Value, "10"), (relatives[0].GetProperty("personId").GetGuid(), S(relatives[0], "willPercent")));
+        Assert.Equal(("Marc", "2020-01-01"), (S(relatives[1], "name"), S(relatives[1].GetProperty("gifts")[0], "on")));
+
+        await ReplaceAsync(app, File());
+        Assert.False((await PaulsAsync(app)).GetProperty("set").GetBoolean());
+    }
+
+    [Theory]
+    [InlineData("""{"union":"none","relatives":[{"link":"child","name":"Marc","gifts":[{"on":"hier","amount":{"amount":"1","currency":"EUR"}}]}],"other_assets":{"amount":"0","currency":"EUR"}}""",
+        ImportCodes.InvalidValue, "relatives[0].gifts[0].on")]
+    [InlineData("""{"union":"none","relatives":[{"link":"child","name":"Marc","gifts":[{"on":"2025-10-16","amount":{"amount":"1","currency":"EUR"}}]}],"other_assets":{"amount":"0","currency":"EUR"}}""",
+        CompanyCodes.InvalidFamilyField, "relatives[0].gifts[0].on")]
+    [InlineData("""{"union":"none","relatives":[{"link":"child","name":"Marc","gifts":[{"on":"2020-01-01","amount":{"amount":"0","currency":"EUR"}}]}],"other_assets":{"amount":"0","currency":"EUR"}}""",
+        CompanyCodes.InvalidFamilyField, "relatives[0].gifts[0].amount.amount")]
+    [InlineData("""{"union":"none","relatives":[{"link":"cousin","name":"Marc"}],"other_assets":{"amount":"0","currency":"EUR"}}""", ImportCodes.InvalidValue, "relatives[0].link")]
+    [InlineData("""{"union":"none","relatives":[{"link":"child","person":"adult-9"}],"other_assets":{"amount":"0","currency":"EUR"}}""", ImportCodes.UnresolvedReference, "relatives[0].person")]
+    [InlineData("""{"union":"none","relatives":[{"link":"child","partner":"z"}],"other_assets":{"amount":"0","currency":"EUR"}}""", ImportCodes.UnresolvedReference, "relatives[0].partner")]
+    [InlineData("""{"union":"none","relatives":[{"link":"child","partner":"a"}],"other_assets":{"amount":"0","currency":"EUR"}}""", CompanyCodes.InvalidFamilyField, "relatives[0].partner")]
+    [InlineData("""{"union":"none","relatives":[null],"other_assets":{"amount":"0","currency":"EUR"}}""", ImportCodes.MalformedEntity, "relatives[0]")]
+    [InlineData("""{"union":"none","relatives":[]}""", CompanyCodes.InvalidFamilyField, "other_assets.amount")]
+    public async Task A_wrong_family_situation_is_refused_at_its_member(string family, string code, string path)
+        => await A_wrong_SCI_is_refused_at_its_member(Partners.Replace("\"shares\":200", $"\"shares\":200,\"family\":{family}"), null, code, $"companies[0].partners[2].family.{path}");
 
     [Fact]
     public async Task An_SCI_the_reader_cannot_see_is_not_in_their_file()

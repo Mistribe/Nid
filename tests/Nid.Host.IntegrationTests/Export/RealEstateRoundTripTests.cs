@@ -60,7 +60,20 @@ public class RealEstateRoundTripTests(PostgresFixture fixture) : IClassFixture<P
         await PostAsync(source, $"/api/v1/realestate/loans/{main}/repayments",
             new { onDate = "2024-03-15", amount = "5000", effect = "reduce_payment", penalty = "150" });
 
-        await CompanyApi.NewCompanyAsync(source, CompanyApi.Tilleuls(source)); // Paul, outside the household, is one of its partners
+        var sci = await CompanyApi.NewCompanyAsync(source, CompanyApi.Tilleuls(source)); // Paul, outside the household, is one of its partners
+        var tilleuls = await CompanyApi.CompanyAsync(source, sci);
+        var paul = tilleuls.GetProperty("partners")[2].GetProperty("id").GetGuid();
+        var situation = await source.RawAsync(source.AdultA, HttpMethod.Put, $"{CompanyApi.Companies}/{sci}/partners/{paul}/family", new
+        {
+            version = tilleuls.GetProperty("version").GetUInt32(), union = "pacs", otherAssets = "350000",
+            relatives = new object[]
+            {
+                new { link = "partner", name = "Jeanne", birthDate = "1960-03-01", willPercent = "12.5" },
+                new { link = "child", personId = source.AdultA.Value, gifts = new[] { new { on = "2020-10-01", amount = "60000", exempt = false } } },
+                new { link = "child", name = "Marc" },
+            },
+        });
+        Assert.True(situation.IsSuccessStatusCode, await situation.Content.ReadAsStringAsync(TestContext.Current.CancellationToken));
 
         var first = await new ExportClient(source).ExportAllAsync(source.AdultA);
 
@@ -84,7 +97,18 @@ public class RealEstateRoundTripTests(PostgresFixture fixture) : IClassFixture<P
         var company = Assert.Single(first["companies"]);
         Assert.Equal("Paul", company.GetProperty("partners")[2].GetProperty("name").GetString());
         Assert.Equal("partner-1", company.GetProperty("statements")[0].GetProperty("owed")[0].GetProperty("partner").GetString());
+        Assert.Equal("Marc", company.GetProperty("partners")[2].GetProperty("family").GetProperty("relatives")[2].GetProperty("name").GetString());
+        Assert.False(company.GetProperty("partners")[0].TryGetProperty("family", out _));
+        Assert.Equal(await PaulsDutiesAsync(source), await PaulsDutiesAsync(target));
         Assert.Contains(first["properties"], p => p.GetProperty("postal_address").GetString() == "2 rue B, 75002 Paris");
         Assert.Contains(first["loans"], l => l.GetProperty("id").GetString() == "loan-ptz" && l.GetProperty("property").GetString() == "prop-home");
+    }
+
+    private static async Task<(string, string)> PaulsDutiesAsync(NidApp app)
+    {
+        var id = (await JsonAsync(app, app.AdultA, $"{CompanyApi.Companies}?scope=me")).GetProperty("companies")[0].GetProperty("id").GetGuid();
+        var paul = (await CompanyApi.CompanyAsync(app, id)).GetProperty("partners")[2].GetProperty("id").GetGuid();
+        var succession = await JsonAsync(app, app.AdultA, $"{CompanyApi.Companies}/{id}/partners/{paul}/succession");
+        return (succession.GetProperty("estate").GetRawText(), succession.GetProperty("scenarios")[0].GetProperty("duties").GetString()!);
     }
 }

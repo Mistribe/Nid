@@ -26,6 +26,43 @@ public sealed record CompanyPartnerRecord
     public string? Person { get; init; }
     public string? Name { get; init; }
     public required int Shares { get; init; }
+
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public FamilyRecord? Family { get; init; }
+}
+
+/// <summary>Succession spec: the partner's family situation, read by the rules of the screens.</summary>
+public sealed record FamilyRecord
+{
+    public required string Union { get; init; }
+    public string? Regime { get; init; }
+    public bool SharesOfCouple { get; init; }
+    public bool PartnerSharesOfCouple { get; init; }
+    public bool GiftBetweenSpouses { get; init; }
+    public required IReadOnlyList<FamilyRelativeRecord> Relatives { get; init; }
+    public MoneyRecord? OtherAssets { get; init; }
+}
+
+/// <summary>One of <c>Person</c>, <c>Partner</c> (another partner of this SCI, by its <c>Id</c>) and <c>Name</c>.</summary>
+public sealed record FamilyRelativeRecord
+{
+    public required string Link { get; init; }
+    public string? Person { get; init; }
+    public string? Partner { get; init; }
+    public string? Name { get; init; }
+    public string? BirthDate { get; init; }
+    public bool OfCouple { get; init; }
+    public IReadOnlyList<FamilyGiftRecord>? Gifts { get; init; }
+
+    [JsonNumberHandling(JsonNumberHandling.AllowReadingFromString | JsonNumberHandling.WriteAsString)]
+    public decimal? WillPercent { get; init; }
+}
+
+public sealed record FamilyGiftRecord
+{
+    public required string On { get; init; }
+    public required MoneyRecord Amount { get; init; }
+    public bool Exempt { get; init; }
 }
 
 public sealed record CompanyStatementRecord
