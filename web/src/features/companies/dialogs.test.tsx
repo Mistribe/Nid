@@ -159,7 +159,9 @@ describe('the SCI dialogs', () => {
     await user.clear(dialog.getByLabelText('Nom de la SCI'));
     await user.type(dialog.getByLabelText('Nom de la SCI'), 'SCI du Parc');
     await user.type(dialog.getByLabelText('Note'), 'Chez le notaire');
+    expect(dialog.queryByText(/testament compris/)).not.toBeInTheDocument();
     await user.click(dialog.getByRole('radio', { name: 'Partagé' }));
+    expect(dialog.getByText('L’autre adulte verra aussi la situation familiale des associés, si elle est renseignée, testament compris.')).toBeInTheDocument();
     await user.click(dialog.getByRole('button', { name: 'Enregistrer' }));
 
     await waitFor(() => expect(sent).toEqual([{ version: 7, name: 'SCI du Parc', houseLabel: 'Maison de famille', note: 'Chez le notaire', visibility: 'shared' }]));

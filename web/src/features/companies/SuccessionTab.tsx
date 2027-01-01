@@ -108,7 +108,7 @@ function Estimate({ succession, company, household, name }: { succession: Succes
   const choice = succession.scenarios.length > 1;
   // A code the server added later is left out: it has no sentence here.
   const notes = [...succession.warnings.filter(isWarning).map((code) => t(`succession.warning.${code}`, { date: formatLocalDate(company.figures.asOf) })),
-    ...(household ? [t('succession.hidden_items')] : []), t('succession.articles')];
+    ...(household && !estate.otherAssetsTyped ? [t('succession.hidden_items')] : []), t('succession.articles')];
   return (
     <>
       <ul aria-label={t('succession.notes')} className="space-y-1">
@@ -118,7 +118,7 @@ function Estimate({ succession, company, household, name }: { succession: Succes
         <StatLine items={[
           { label: t('succession.shares'), value: euros(estate.sharesValue) },
           ...(directionOf(estate.owed) === 'flat' ? [] : [{ label: t('succession.owed'), value: euros(estate.owed) }]),
-          { label: t('succession.other_assets'), value: euros(estate.otherAssets), hint: t(succession.assets.length > 0 ? 'succession.from_nid' : 'succession.typed') },
+          { label: t('succession.other_assets'), value: euros(estate.otherAssets), hint: t(estate.otherAssetsTyped ? 'succession.typed' : 'succession.from_nid') },
           { label: t('succession.furniture'), value: euros(estate.furniture), tip: t('succession.furniture_tip') },
           { label: t('succession.funeral'), value: euros(`-${estate.funeral}`), tip: t('succession.funeral_tip') },
           { label: t('succession.net'), value: euros(estate.net), hint: t('succession.estimation') },

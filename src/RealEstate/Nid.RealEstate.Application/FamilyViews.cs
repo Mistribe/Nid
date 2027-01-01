@@ -21,7 +21,8 @@ public sealed record FamilyView(
     bool Set, bool CanEdit, uint Version, string Union, string? Regime, bool SharesOfCouple, bool PartnerSharesOfCouple, bool GiftBetweenSpouses,
     IReadOnlyList<FamilyRelativeView> Relatives, string? OtherAssets, string? KnownAssets);
 
-public sealed record SuccessionEstateView(string SharesValue, string Owed, string OtherAssets, string Furniture, string Funeral, string Net);
+/// <summary><c>OtherAssetsTyped</c>: the household's own amount rather than what Nid knows.</summary>
+public sealed record SuccessionEstateView(string SharesValue, string Owed, string OtherAssets, bool OtherAssetsTyped, string Furniture, string Funeral, string Net);
 
 /// <summary>One of the person's other items; <c>Amount</c> null when Nid has no value for it.</summary>
 public sealed record SuccessionAssetView(ItemId Id, string Module, string Name, string? Amount);
@@ -75,7 +76,8 @@ internal static class FamilyViews
         IReadOnlyList<PersonHolding> counted = situation.OtherAssets is null ? held.Where(h => !h.LifeInsurance).ToList() : [];
         var insured = held.Where(h => h.LifeInsurance).ToList();
         return new SuccessionView(company.ItemId, null,
-            new SuccessionEstateView(Amount(outcome.SharesValue), Amount(outcome.Owed), Amount(outcome.OtherAssets), Amount(outcome.Furniture), Amount(outcome.Funeral), Amount(outcome.Net)),
+            new SuccessionEstateView(Amount(outcome.SharesValue), Amount(outcome.Owed), Amount(outcome.OtherAssets), situation.OtherAssets is not null,
+                Amount(outcome.Furniture), Amount(outcome.Funeral), Amount(outcome.Net)),
             counted.Select(h => new SuccessionAssetView(h.Item, h.Module, h.Name, Amount(h.Amount))).ToList(),
             insured.Count == 0 ? null : Amount(insured.Sum(h => h.Amount ?? 0m)),
             outcome.PartnerAge, outcome.UsufructRate is { } rate ? Number(rate * 100m) : null,

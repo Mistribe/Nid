@@ -88,7 +88,7 @@ Une seule maison par SCI, des chiffres mis à jour à la main, l'euro seulement.
 | Pas de mariage, des enfants | Les enfants, à parts égales |
 | Pas de mariage ni d'enfant | 1/4 par parent vivant, le reste aux frères et sœurs ; sans eux, les parents, tout |
 
-Un testament est servi d'abord, dans la limite de ce que la loi laisse libre : 1/2 avec un enfant, 1/3 avec deux, 1/4 au-delà, 3/4 avec un conjoint sans enfant. Chacun reçoit la même fraction de chaque bien ; les parts de la SCI restent entières, au plus grand reste.
+Un testament est servi d'abord, dans la limite de ce que la loi laisse libre : 1/2 avec un enfant, 1/3 avec deux, 1/4 au-delà, 3/4 avec un conjoint sans enfant, qui garde alors au moins 1/4, pris s'il le faut sur ce que la loi donne aux parents. Chacun reçoit la même fraction de chaque bien ; les parts de la SCI restent entières, au plus grand reste.
 
 **Droits**, par héritier : ce qu'il reçoit moins son abattement, au barème de son lien. Le conjoint et le partenaire de PACS n'en paient pas. Les dons de moins de 15 ans consomment d'abord l'abattement et les premières tranches : droits = barème(dons + reçu − abattement) − barème(dons − abattement). L'usufruit dépend de l'âge du conjoint, au dernier anniversaire.
 
@@ -101,6 +101,6 @@ Un testament est servi d'abord, dans la limite de ce que la loi laisse libre : 1
 
 **Pas de chiffre plutôt qu'un chiffre faux** (`reason`) : `estate.situation_missing`, `estate.contract_unsupported` (un autre contrat de mariage), `estate.no_heir`, `estate.partner_birth_date_missing`.
 
-**À savoir** (`warnings`) : `negative_shares`, `will_capped`, `gifts_unequal`, `gift_2027` (un don d'argent de 2027, dont le rappel n'est pas confirmé), `family_return`, `partner_part_may_differ`, `couple_assets`, `pacs_no_will`, `per_in_estate`, `value_missing`, `valuation_stale`.
+**À savoir** (`warnings`) : `negative_shares`, `will_capped`, `gifts_unequal`, `gift_2027` (un don d'argent de 2027, dont le rappel n'est pas confirmé), `family_return`, `partner_part_may_differ`, `couple_assets` (seulement pour un montant calculé par Nid), `pacs_no_will`, `per_in_estate`, `value_missing`, `valuation_stale`.
 
 **Non compté** : l'abattement de 20 % sur la résidence principale, une décote sur les parts, un handicap, un frère ou une sœur qui vivait avec l'associé, les droits sur l'assurance-vie, les petits-enfants qui remplacent un enfant décédé, un petit-enfant ou un grand-parent cité dans un testament (le formulaire dit de ne pas les indiquer), les clauses d'agrément des statuts.

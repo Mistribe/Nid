@@ -117,6 +117,9 @@ public static class EstateMath
                 : [quarter];
         }
         var ofParents = parents.Count / 4m;
+        // Without a child, a will cannot take the spouse below their reserve (Code civil, art. 914-1); the parents have none.
+        if (spouse is { WillPercent: null })
+            ofParents = Math.Min(ofParents, 1m - EstateRules.SpouseReserve / rest);
         return [(EstateOption.Only, spouse is not null ? [new Part(spouse, Full: rest * (1m - ofParents)), .. Equal(parents, ofParents)]
             : siblings.Count > 0 ? [.. Equal(parents, ofParents), .. Equal(siblings, 1m - ofParents)]
             : [.. Equal(parents, 1m)])];
@@ -176,7 +179,7 @@ public static class EstateMath
             yield return "family_return";
         if (spouse is not null && (s.GiftBetweenSpouses || s.Relatives.Any(r => r.WillPercent is not null)))
             yield return "partner_part_may_differ";
-        if (spouse is not null && input.Partners.Single(p => p.Id == input.Deceased).Person is not null)
+        if (spouse is not null && s.OtherAssets is null && input.Partners.Single(p => p.Id == input.Deceased).Person is not null)
             yield return "couple_assets";
         if (s.Union == FamilyUnion.Pacs && !s.Relatives.Any(r => r is { Link: FamilyLink.Partner, WillPercent: not null }))
             yield return "pacs_no_will";

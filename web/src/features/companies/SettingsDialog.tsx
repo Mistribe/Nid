@@ -57,6 +57,9 @@ function Form({ company, titleId, done, reload }: CompanyFormProps) {
       <form aria-labelledby={titleId} noValidate onSubmit={(ev) => { ev.stopPropagation(); void submit(ev); }} className="space-y-4">
         <DialogProblem problem={errors.problem} error={save.error} reload={reload} />
         <CompanyFields withVisibility={company.canChangePartners} asks={asking.canAsk} />
+        <p role="status" className="text-sm text-status-warning-text">
+          {company.visibility === 'private' && form.watch('visibility') === 'shared' ? t('company_form.family_shared') : null}
+        </p>
         <DialogButtons pending={save.isPending} onCancel={() => done()} />
       </form>
     </FormProvider>

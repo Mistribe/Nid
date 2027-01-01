@@ -18,7 +18,7 @@ const none = (reason: string): Succession => ({ id: COMPANY, reason, estate: nul
 /** The succession spec's second example, with Alice's past gift. */
 const PAUL: Succession = {
   ...none(''), reason: null, warnings: ['gifts_unequal', 'a_later_code'],
-  estate: { sharesValue: '38000.00', owed: '0.00', otherAssets: '350000.00', furniture: '19400.00', funeral: '1500.00', net: '405900.00' },
+  estate: { sharesValue: '38000.00', owed: '0.00', otherAssets: '350000.00', otherAssetsTyped: true, furniture: '19400.00', funeral: '1500.00', net: '405900.00' },
   scenarios: [{ option: 'only', duties: '49568.00',
     heirs: [
       heir({ personId: ALICE, received: '202950.00', giftsCounted: '60000.00', taxable: '162950.00', duties: '30784.00', brackets: [{ ratePercent: '5', amount: '8072.00', duties: '403.60' }] }),
@@ -29,7 +29,7 @@ const PAUL: Succession = {
 /** The fourth: Bob, married to Alice, one child, Léa. */
 const BOBS: Succession = {
   ...none(''), reason: null, warnings: ['couple_assets', 'valuation_stale'], lifeInsurance: '40000.00', partnerAge: 45, usufructPercent: '60',
-  estate: { sharesValue: '38000.00', owed: '2500.00', otherAssets: '100000.00', furniture: '6900.00', funeral: '1500.00', net: '143400.00' },
+  estate: { sharesValue: '38000.00', owed: '2500.00', otherAssets: '100000.00', otherAssetsTyped: false, furniture: '6900.00', funeral: '1500.00', net: '143400.00' },
   assets: [{ id: 'x1', module: 'investments', name: 'Livret', amount: '100000.00' }, { id: 'x2', module: 'investments', name: 'Compte-titres', amount: null }],
   scenarios: [
     { option: 'usufruct', duties: '0.00', heirs: [heir({ link: 'partner', personId: ALICE, full: null, use: '1', allowance: '0.00' }), heir({ personId: LEA, full: null, bare: '1', received: '57360.00' })],
@@ -95,6 +95,19 @@ describe('SuccessionTab', () => {
     const [first, ...others] = BOBS.scenarios;
     await open({ ...BOBS, scenarios: [{ ...first!, heirs: first!.heirs.map((h) => ({ ...h, full: '10.5%', bare: '44.75%', use: null })) }, ...others] }, PART_BOB);
     expect((await screen.findAllByText('10,5% + 44,75% en nue-propriété')).length).toBeGreaterThan(0);
+  });
+
+  it('tells a typed amount from Nid’s own, even when Nid knows of nothing', async () => {
+    const nothing = { ...BOBS, warnings: [], assets: [], estate: { ...BOBS.estate!, otherAssets: '0.00' } };
+    const { unmount } = await open(nothing, PART_BOB);
+    expect(await screen.findByText('Selon Nid')).toBeInTheDocument();
+    expect(screen.queryByText('Montant saisi')).not.toBeInTheDocument();
+    expect(screen.getByText('Seuls les biens que vous voyez dans Nid sont comptés.')).toBeInTheDocument();
+    unmount();
+
+    await open({ ...nothing, estate: { ...nothing.estate, otherAssetsTyped: true } }, PART_BOB);
+    expect(await screen.findByText('Montant saisi')).toBeInTheDocument();
+    expect(screen.queryByText('Seuls les biens que vous voyez dans Nid sont comptés.')).not.toBeInTheDocument();
   });
 
   it('shows the spouse’s two options without recommending one, and life insurance apart', async () => {

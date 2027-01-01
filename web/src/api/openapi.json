@@ -76874,6 +76874,7 @@
           "sharesValue",
           "owed",
           "otherAssets",
+          "otherAssetsTyped",
           "furniture",
           "funeral",
           "net"
@@ -76888,6 +76889,9 @@
           },
           "otherAssets": {
             "type": "string"
+          },
+          "otherAssetsTyped": {
+            "type": "boolean"
           },
           "furniture": {
             "type": "string"

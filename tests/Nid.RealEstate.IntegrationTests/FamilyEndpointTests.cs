@@ -125,6 +125,7 @@ public class FamilyEndpointTests(PostgresFixture fixture) : IClassFixture<Postgr
         // The spec's example 4; neither this SCI nor the life insurance is among the other assets.
         Assert.Equal(("100000.00", "143400.00", "40000.00"),
             (S(succession.GetProperty("estate"), "otherAssets"), S(succession.GetProperty("estate"), "net"), S(succession, "lifeInsurance")));
+        Assert.False(succession.GetProperty("estate").GetProperty("otherAssetsTyped").GetBoolean());
         Assert.Equal(["Livret", "PER", "Sans valeur"], succession.GetProperty("assets").EnumerateArray().Select(a => S(a, "name")!).Order());
         Assert.Equal(["couple_assets", "per_in_estate", "value_missing"], Texts(succession, "warnings"));
         var scenarios = succession.GetProperty("scenarios").EnumerateArray().ToList();
@@ -134,8 +135,9 @@ public class FamilyEndpointTests(PostgresFixture fixture) : IClassFixture<Postgr
         await SavedAsync(app, id, bob, MarriedToAlice(app, "1980-06-01", otherAssets: "0"));
         succession = await ReadAsync(app, id, bob, "succession");
         Assert.Equal("0.00", S(succession.GetProperty("estate"), "otherAssets"));
+        Assert.True(succession.GetProperty("estate").GetProperty("otherAssetsTyped").GetBoolean());
         Assert.Empty(succession.GetProperty("assets").EnumerateArray());
-        Assert.Equal(["couple_assets"], Texts(succession, "warnings"));
+        Assert.Empty(Texts(succession, "warnings"));
     }
 
     [Fact]
