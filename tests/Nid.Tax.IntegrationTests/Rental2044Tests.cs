@@ -337,6 +337,22 @@ public class Rental2044Tests(PostgresFixture fixture) : IClassFixture<PostgresFi
     }
 
     [Fact]
+    public async Task An_open_tenancy_expects_no_rent_from_the_archive_day_on()
+    {
+        await using var app = await NidApp.StartAsync(fixture); // today is 2025-10-15
+        await RegimeAsync(app, "real");
+        var sold = await RentalAsync(app, "Vendu");
+        await PostAsync(app, sold, "tenancies", new { label = "Bail", startsOn = "2025-01-01", rentMonthly = "700" });
+        await FlowAsync(app, sold, "2025-09-05", "income", "rent", "6300");
+        Assert.Equal("8400.00", Line(PropertyOf(await FormAsync(app, app.AdultA, 2025), "Vendu"), "211")); // October to December from the tenancy
+
+        Assert.Equal(HttpStatusCode.OK, (await app.RawAsync(app.AdultA, HttpMethod.Post, $"{Properties}/{sold.Value}/archive", new { on = "2025-10-01" })).StatusCode);
+
+        Assert.Equal("6300.00", Line(PropertyOf(await FormAsync(app, app.AdultA, 2025), "Vendu"), "211"));
+        Assert.Empty((await FormAsync(app, app.AdultA, 2026)).GetProperty("properties").EnumerateArray());
+    }
+
+    [Fact]
     public async Task The_other_adults_private_property_stays_out_of_Foyer()
     {
         await using var app = await NidApp.StartAsync(fixture);
