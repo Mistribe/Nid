@@ -1,10 +1,12 @@
 import { AlertTriangle } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
-import { Money } from '@/components/Money';
+import { formatMoney, Money } from '@/components/Money';
 import { Section } from '@/components/page/Section';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
 import { percent } from '@/lib/format';
+import { formatLocalDate } from '@/components/LocalDate';
 import { useLiquidityName } from '@/features/dashboard/panels/allocationNames';
+import { Terms } from '../loans/detail/Terms';
 import type { ScenarioResult } from './api';
 import { warningText } from './new/CapacitySummary';
 import '@/locales/scenarios';
@@ -73,6 +75,20 @@ export function CapacityTab({ result }: { result: ScenarioResult }) {
           </Table>
         </Section>
       </div>
+      {result.sale ? (
+        <Section title={t('scenarios.detail.sale', { date: formatLocalDate(result.sale.soldOn) })}>
+          <Terms items={[
+            [t('scenarios.sale.price'), formatMoney(result.sale.price)],
+            [t('scenarios.sale.agency_fees'), formatMoney(result.sale.agencyFees)],
+            [t('scenarios.sale.tax'), formatMoney(result.sale.tax)],
+            [t('scenarios.sale.loans_repaid'), formatMoney(result.sale.loansRepaid)],
+            [t('scenarios.sale.penalties'), formatMoney(result.sale.penalties)],
+            [t('scenarios.sale.net_seller'), formatMoney(result.sale.netSeller)],
+            [t('scenarios.summary.sale_down_payment'), formatMoney(result.sale.downPayment)],
+            [t('scenarios.summary.sale_to_savings'), formatMoney(result.sale.toSavings)],
+          ]} />
+        </Section>
+      ) : null}
       <Section title={t('scenarios.detail.warnings')}>
         {result.warnings.length === 0 ? <p className="text-sm text-muted-foreground">{t('scenarios.detail.no_warnings')}</p> : (
           <ul className="space-y-1">

@@ -33,13 +33,20 @@ public sealed record ScenarioToday(
 /// (<c>HiddenFunding</c> of them, spec §5); <c>TaxUnavailable</c> when a rental's tax could not be estimated.
 /// </summary>
 public sealed record ScenarioReading(
-    ScenarioFacts Facts, int HiddenFunding, IReadOnlyList<string> Missing, PropertyPurchase Document, Currency Currency, bool TaxUnavailable);
+    ScenarioFacts Facts, int HiddenFunding, IReadOnlyList<string> Missing, PropertyPurchase Document, Currency Currency, bool TaxUnavailable)
+{
+    /// <summary>The document's sale is on a property the reader cannot see, or an archived one: left out of the calculation and of the document.</summary>
+    public bool HiddenSale { get; init; }
+
+    /// <summary>The tax on the sale's gain could not be estimated: counted at 0.</summary>
+    public bool SaleTaxUnavailable { get; init; }
+}
 
 /// <summary>Property purchase scenario spec §4 and §5: gathers the household's figures as the dashboard and the tax estimate read them.</summary>
 public sealed class ScenarioFactsReader(
     IEnumerable<INetWorthContribution> netWorth, IEnumerable<IIncomeContribution> income, IEnumerable<ICommitmentsContribution> commitments,
     IRealEstateProjection realEstate, ILoanSimulator loans, IHouseholdTax tax, IActorAccessor actor, IHouseholdCalendar calendar,
-    IHouseholdSettings household, IFxRates fx)
+    IHouseholdSettings household, IFxRates fx, PropertySaleReader properties)
 {
     private PersonId Reader => actor.Current!.PersonId!.Value;
 
@@ -107,6 +114,10 @@ public sealed class ScenarioFactsReader(
         var visible = today!.Savings.Select(s => s.Holding.Item).ToHashSet();
         var shown = doc with { Funding = doc.Funding.Where(f => visible.Contains(f.Item)).ToList() };
 
+        var sold = doc.Sale is { } s ? AsScenario(s, doc) : null;
+        var taxed = sold is null ? null : await properties.TaxAsync(sold, scope, today.Date, ct);
+        if (taxed is { Seen: false }) shown = shown with { Sale = null };
+
         // Review Focus 3: a purchase dated in the past is bought today, so no payment of its loans lies in the past.
         var simulated = Simulate(today.Reference, Max(doc.PurchaseOn, today.Date), doc.Loans);
         if (simulated.TryGetFailure(out failure)) return Result.Failure<ScenarioReading>(failure!);
@@ -120,14 +131,40 @@ public sealed class ScenarioFactsReader(
         if (projected.TryGetFailure(out failure)) return Result.Failure<ScenarioReading>(failure!);
         projected.TryGetValue(out var existing);
 
+        PurchaseSaleFacts? saleFacts = null;
+        if (sold is not null && taxed is { Seen: true })
+        {
+            var soldOn = Max(sold.SaleOn, today.Date);
+            var without = await realEstate.ProjectAsync(Reader, scope, today.Date, months, doc.Assumptions.ClassRates.GetValueOrDefault(AllocationClasses.RealEstate),
+                new RealEstateEvents([], [new ProjectedSale(Guid.CreateVersion7(), sold.Property, soldOn, sold.Price, ScenarioCalculator.SaleCosts(sold, taxed.Amount))]), ct);
+            if (without.TryGetFailure(out failure)) return Result.Failure<ScenarioReading>(failure!);
+            without.TryGetValue(out var kept);
+            if (kept!.Sales.FirstOrDefault() is { } outcome) saleFacts = new PurchaseSaleFacts(soldOn, taxed.Amount, outcome, kept.Months);
+        }
+
         var (increase, unavailable) = await TaxIncreaseAsync(shown, scope, today.Date, scenarioLoans!, ct);
         var facts = new ScenarioFacts(
             today.Date, today.MonthlyIncome, today.Subscriptions, today.PropertyCosts, today.Savings.SelectMany(s => s.Slices).ToList(),
-            existing!.Months, scenarioLoans!, increase, today.Rents);
+            existing!.Months, scenarioLoans!, increase, today.Rents) { Sale = saleFacts };
         return Result.Success(new ScenarioReading(
             facts, doc.Funding.Count - shown.Funding.Count, today.Missing.Union(existing.MissingCurrencies).Order(StringComparer.Ordinal).ToList(),
-            shown, today.Reference, unavailable));
+            shown, today.Reference, unavailable)
+        {
+            HiddenSale = taxed is { Seen: false }, SaleTaxUnavailable = taxed is { TaxUnavailable: true },
+        });
     }
+
+    internal static SaleScenario AsScenario(PurchaseSale sale, PropertyPurchase doc)
+        => new(1, sale.Property, sale.SaleOn, sale.Price, sale.AgencyFees, sale.Penalties, doc.Assumptions.HorizonYears);
+
+    /// <summary>
+    /// On a replace without a sale: the stored one the writer was not shown, kept as the hidden funding lines are and never after the new
+    /// purchase date; null when the writer saw it (they removed it) or when its property is archived or gone.
+    /// </summary>
+    public async Task<PurchaseSale?> HiddenSaleAsync(PropertyPurchase stored, LocalDate purchaseOn, VisibilityScope scope, CancellationToken ct)
+        => stored.Sale is { } sale && !await properties.SeesAsync(sale.Property, scope, ct) && await properties.IsActiveAsync(sale.Property, ct)
+            ? sale with { SaleOn = sale.SaleOn > purchaseOn ? purchaseOn : sale.SaleOn }
+            : null;
 
     /// <summary>
     /// Spec §3 and §6, on a write: the document's limits, its loans as the engine reads them, and each funding line;
@@ -138,7 +175,8 @@ public sealed class ScenarioFactsReader(
         var read = await TodayAsync(scope, ct);
         if (read.TryGetFailure(out var failure)) return (failure, new HashSet<ItemId>());
         read.TryGetValue(out var today);
-        return (Refusal(doc, today!), today!.Savings.Select(s => s.Holding.Item).ToHashSet());
+        var refused = Refusal(doc, today!) ?? (doc.Sale is { } sale ? await properties.RefusalAsync(sale.Property, scope, "sale.property", ct) : null);
+        return (refused, today!.Savings.Select(s => s.Holding.Item).ToHashSet());
     }
 
     private Failure? Refusal(PropertyPurchase doc, ScenarioToday today)

@@ -39,7 +39,17 @@ public sealed record ScenarioAssumptions(
 public sealed record PropertyPurchase(
     int Version, PurchaseUse Use, LocalDate PurchaseOn, decimal Price, decimal NotaryFees, decimal AgencyFees, decimal OtherCosts,
     decimal MonthlyCharges, decimal CurrentRent, decimal ExpectedRent, int VacancyMonths, string? RentalRegime,
-    IReadOnlyList<FundingLine> Funding, IReadOnlyList<ScenarioLoan> Loans, ScenarioAssumptions Assumptions);
+    IReadOnlyList<FundingLine> Funding, IReadOnlyList<ScenarioLoan> Loans, ScenarioAssumptions Assumptions)
+{
+    /// <summary>The property sold to pay for this one; null without a sale.</summary>
+    public PurchaseSale? Sale { get; init; }
+}
+
+/// <summary>
+/// The sale of a property the household owns, on or before the purchase, amounts in the reference currency: its net seller is a down
+/// payment. <c>Penalties</c> are the early repayment penalties of its loans, as typed.
+/// </summary>
+public sealed record PurchaseSale(ItemId Property, LocalDate SaleOn, decimal Price, decimal AgencyFees, decimal Penalties);
 
 /// <summary>
 /// Issue #416: the document of a sale scenario, amounts in the reference currency. <c>Penalties</c> are the early repayment penalties

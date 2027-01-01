@@ -204,6 +204,7 @@ public static class NidServiceCollectionExtensions
         services.AddScoped<Nid.Tax.Application.TaxCalendarEvents>();
         services.AddScoped<IHouseholdTax, Nid.Tax.Application.HouseholdTax>();
         services.AddSingleton<IUpcomingKinds, Nid.Tax.Application.TaxUpcomingKinds>();
+        services.AddScoped<Nid.Core.Application.Scenarios.PropertySaleReader>();
         services.AddScoped<Nid.Core.Application.Scenarios.ScenarioFactsReader>();
         services.AddScoped<Nid.Core.Application.Projection.ProjectionFactsReader>();
         services.AddScoped<Nid.Core.Application.Projection.ProjectionScenarioReader>();

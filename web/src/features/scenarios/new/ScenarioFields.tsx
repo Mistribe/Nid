@@ -2,6 +2,8 @@ import type { TFunction } from 'i18next';
 import { Controller, useFieldArray, useFormContext, useWatch, type Path } from 'react-hook-form';
 import { useId } from 'react';
 import { useTranslation } from 'react-i18next';
+import { useApi } from '@/api/ApiProvider';
+import { PROPERTIES } from '@/api/properties';
 import type { components } from '@/api/schema';
 import { ComboboxField } from '@/components/form/ComboboxField';
 import { DateField } from '@/components/form/DateField';
@@ -25,11 +27,15 @@ export type LoanDraft = {
   deferral: { kind: string; months: string }; insurance: { kind: string; value: string }; fileFees: string; guaranteeFees: string;
 };
 
+/** The property sold to pay for the purchase, as typed. */
+export type PurchaseSaleDraft = { property: string; saleOn: string; price: string; agencyFees: string; penalties: string };
+
 /** The scenario as typed (spec §3), its name and visibility then its document: every figure a string, sent as typed with a dot; the server validates it. */
 export type ScenarioDraft = {
   name: string; visibility: string; use: string; purchaseOn: string; price: string; notaryFees: string; agencyFees: string; otherCosts: string; monthlyCharges: string;
   currentRent: string; expectedRent: string; vacancyMonths: string; rentalRegime: string;
   funding: { item: string; amount: string }[];
+  sale: PurchaseSaleDraft | null;
   loans: LoanDraft[];
   assumptions: { horizonYears: string; classRates: Record<string, string>; propertyGrowth: string; monthlySavings: string; savingsClass: string };
 };
@@ -39,7 +45,7 @@ export type ScenarioStep = 'property' | 'funding' | 'loans' | 'assumptions';
 /** The roots of the draft each step holds: what « Continuer » checks, and where a refusal sends the person back to. */
 export const STEP_FIELDS: Record<ScenarioStep, string[]> = {
   property: ['name', 'visibility', 'use', 'purchaseOn', 'price', 'notaryFees', 'agencyFees', 'otherCosts', 'monthlyCharges', 'currentRent', 'expectedRent', 'vacancyMonths', 'rentalRegime'],
-  funding: ['funding'],
+  funding: ['funding', 'sale'],
   loans: ['loans'],
   assumptions: ['assumptions'],
 };
@@ -59,7 +65,7 @@ export function newDraft(t: TFunction, defaults: ScenarioDefaults): ScenarioDraf
   return {
     name: '', visibility: 'shared', use: 'primary', purchaseOn: '', price: '', notaryFees: '0', agencyFees: '0', otherCosts: '0', monthlyCharges: '0',
     currentRent: '0', expectedRent: '0', vacancyMonths: '0', rentalRegime: '',
-    funding: [], loans: [newLoan(t, 1)],
+    funding: [], sale: null, loans: [newLoan(t, 1)],
     assumptions: {
       horizonYears: '10', classRates: fieldRates(defaults.classRates), propertyGrowth: toFieldAmount(defaults.classRates.real_estate ?? ''),
       monthlySavings: '0', savingsClass: 'cash',
@@ -70,7 +76,7 @@ export function newDraft(t: TFunction, defaults: ScenarioDefaults): ScenarioDraf
 // A count (months, years), not an amount: anything unreadable goes as 0 for the server to refuse on its field.
 const int = (text: string) => Number.parseInt(text, 10) || 0;
 
-/** The wire document: amounts and rates as typed with a dot, the other use's rent fields at 0, a line without its envelope left out. */
+/** The wire document: amounts and rates as typed with a dot, the other use's rent fields at 0, a line without its envelope and a sale without its property left out. */
 export function toDocument(d: ScenarioDraft): PropertyPurchaseDoc {
   const rental = d.use === 'rental';
   const a = d.assumptions;
@@ -82,6 +88,10 @@ export function toDocument(d: ScenarioDraft): PropertyPurchaseDoc {
     currentRent: rental ? '0' : toWireAmount(d.currentRent), expectedRent: rental ? toWireAmount(d.expectedRent) : '0',
     vacancyMonths: rental ? int(d.vacancyMonths) : 0, rentalRegime: rental && d.rentalRegime ? d.rentalRegime : null,
     funding: d.funding.filter((f) => f.item).map((f) => ({ item: f.item, amount: toWireAmount(f.amount) })),
+    sale: d.sale?.property ? {
+      property: d.sale.property, ...(ISO_DATE.test(d.sale.saleOn) ? { saleOn: d.sale.saleOn } : {}),
+      price: toWireAmount(d.sale.price), agencyFees: toWireAmount(d.sale.agencyFees), penalties: toWireAmount(d.sale.penalties),
+    } : null,
     loans: d.loans.map((l) => ({
       name: l.name.trim(), amount: toWireAmount(l.amount), rate: toWireAmount(l.rate), months: int(l.months),
       deferral: l.deferral.kind ? { kind: l.deferral.kind, months: int(l.deferral.months) } : null,
@@ -106,6 +116,10 @@ export function fromDocument(s: Pick<Scenario, 'name' | 'visibility' | 'document
     agencyFees: toFieldAmount(d.agencyFees), otherCosts: toFieldAmount(d.otherCosts), monthlyCharges: toFieldAmount(d.monthlyCharges),
     currentRent: toFieldAmount(d.currentRent), expectedRent: toFieldAmount(d.expectedRent), vacancyMonths: String(d.vacancyMonths), rentalRegime: d.rentalRegime ?? '',
     funding: d.funding.map((f) => ({ item: f.item, amount: toFieldAmount(f.amount) })),
+    sale: d.sale ? {
+      property: d.sale.property ?? '', saleOn: d.sale.saleOn, price: toFieldAmount(d.sale.price ?? ''),
+      agencyFees: toFieldAmount(d.sale.agencyFees ?? '0'), penalties: toFieldAmount(d.sale.penalties ?? '0'),
+    } : null,
     loans: d.loans.map((l) => ({
       name: l.name, amount: toFieldAmount(l.amount), rate: toFieldAmount(l.rate), months: String(l.months),
       deferral: l.deferral ? { kind: l.deferral.kind, months: String(l.deferral.months) } : { kind: '', months: '' },
@@ -129,11 +143,11 @@ export function draftPath(path: string): Path<ScenarioDraft> | undefined {
 export const firstStepOf = (names: string[]) =>
   (Object.keys(STEP_FIELDS) as ScenarioStep[]).find((s) => names.some((n) => STEP_FIELDS[s].includes(n.split('.')[0]!)));
 
-/** One step's fields of a scenario (spec §7), read from the surrounding `FormProvider<ScenarioDraft>`. */
-export function ScenarioFields({ step, holdings }: { step: ScenarioStep; holdings: Holding[] }) {
+/** One step's fields of a scenario (spec §7), read from the surrounding `FormProvider<ScenarioDraft>`; `currency` is the scenario's, its amounts'. */
+export function ScenarioFields({ step, holdings, scope, currency }: { step: ScenarioStep; holdings: Holding[]; scope: 'me' | 'household'; currency: string }) {
   switch (step) {
     case 'property': return <PropertyStep />;
-    case 'funding': return <FundingStep holdings={holdings} />;
+    case 'funding': return <><FundingStep holdings={holdings} /><SaleBlock scope={scope} currency={currency} /></>;
     case 'loans': return <LoansStep />;
     case 'assumptions': return <AssumptionsStep />;
   }
@@ -240,6 +254,49 @@ function FundingStep({ holdings }: { holdings: Holding[] }) {
       })}
       <Button type="button" variant="outline" onClick={() => lines.append({ item: '', amount: '' })}>{t('scenarios.form.add_funding')}</Button>
     </>
+  );
+}
+
+/** The sale of a property the household owns, whose net seller is a down payment; its date starts at the purchase's, its price at the property's value. */
+function SaleBlock({ scope, currency }: { scope: 'me' | 'household'; currency: string }) {
+  const { t } = useTranslation();
+  const { $api } = useApi();
+  const form = useFormContext<ScenarioDraft>();
+  const sale = useWatch({ control: form.control, name: 'sale' });
+  const properties = $api.useQuery('get', PROPERTIES, { params: { query: { scope } } }, { enabled: sale !== null }).data?.items ?? [];
+  if (!sale) {
+    return (
+      <Button type="button" variant="outline" onClick={() => form.setValue('sale',
+        { property: '', saleOn: form.getValues('purchaseOn'), price: '', agencyFees: '0', penalties: '0' })}>{t('scenarios.form.add_sale')}</Button>
+    );
+  }
+  const pickProperty = (id: string) => {
+    form.setValue('sale.property', id, { shouldValidate: true });
+    const picked = properties.find((p) => p.id === id);
+    form.setValue('sale.price', picked?.value && picked.currency === currency ? toFieldAmount(picked.value) : '');
+  };
+  return (
+    <fieldset className="space-y-3 rounded-md border p-3">
+      <legend className="px-1 text-sm font-medium">{t('scenarios.form.sale')}</legend>
+      <p className="text-sm text-muted-foreground">{t('scenarios.form.sale_hint')}</p>
+      <div className="grid gap-3 sm:grid-cols-2">
+        <Controller control={form.control} name="sale.property" rules={{ required: t('edit.required') }} render={({ field, fieldState }) => (
+          <Field label={t('scenarios.sale.property')} error={fieldState.error?.message}>
+            {(c) => <ComboboxField {...c} value={field.value} onValueChange={pickProperty} options={properties.map((p) => ({ value: p.id, label: p.name }))}
+              searchPlaceholder={t('scenarios.sale.property_search')} empty={t('scenarios.sale.property_none')} />}
+          </Field>
+        )} />
+        <Controller control={form.control} name="sale.saleOn" render={({ field, fieldState }) => (
+          <Field label={t('scenarios.sale.sale_on')} hint={t('scenarios.form.sale_on_hint')} error={fieldState.error?.message}>
+            {(c) => <DateField {...c} value={field.value} onChange={field.onChange} />}
+          </Field>
+        )} />
+        <TextField name="sale.price" label={t('scenarios.sale.price')} hint={t('scenarios.form.sale_price_hint')} />
+        <TextField name="sale.agencyFees" label={t('scenarios.sale.agency_fees')} />
+        <TextField name="sale.penalties" label={t('scenarios.sale.penalties')} hint={t('scenarios.sale.penalties_hint')} />
+      </div>
+      <Button type="button" variant="ghost" size="sm" onClick={() => { form.clearErrors('sale'); form.setValue('sale', null); }}>{t('scenarios.form.remove_sale')}</Button>
+    </fieldset>
   );
 }
 

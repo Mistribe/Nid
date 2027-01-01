@@ -66,7 +66,7 @@ function EditForm({ scenario, steps, done }: { scenario: Scenario; steps: Scenar
           submitLabel={t('scenarios.detail.save')} pending={save.isPending} reveal={reveal}
           steps={steps.map((id) => ({
             id, title: t(`scenarios.form.step_${id}`), fields: STEP_FIELDS[id],
-            content: <ScenarioFields step={id} holdings={defaults.data?.holdings ?? []} />,
+            content: <ScenarioFields step={id} holdings={defaults.data?.holdings ?? []} scope={scope} currency={scenario.result.capacity.newPayment.currency} />,
           }))}
         />
       </FormProvider>

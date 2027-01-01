@@ -70365,6 +70365,16 @@
           },
           "assumptions": {
             "$ref": "#/components/schemas/ScenarioAssumptionsView"
+          },
+          "sale": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/PurchaseSaleView"
+              }
+            ]
           }
         }
       },
@@ -71902,6 +71912,87 @@
             ]
           },
           "note": {
+            "type": [
+              "null",
+              "string"
+            ]
+          }
+        }
+      },
+      "PurchaseSaleFiguresView": {
+        "required": [
+          "soldOn",
+          "price",
+          "agencyFees",
+          "tax",
+          "loansRepaid",
+          "penalties",
+          "netSeller",
+          "downPayment",
+          "toSavings"
+        ],
+        "type": "object",
+        "properties": {
+          "soldOn": {
+            "type": "string",
+            "format": "date"
+          },
+          "price": {
+            "$ref": "#/components/schemas/DashboardMoneyView"
+          },
+          "agencyFees": {
+            "$ref": "#/components/schemas/DashboardMoneyView"
+          },
+          "tax": {
+            "$ref": "#/components/schemas/DashboardMoneyView"
+          },
+          "loansRepaid": {
+            "$ref": "#/components/schemas/DashboardMoneyView"
+          },
+          "penalties": {
+            "$ref": "#/components/schemas/DashboardMoneyView"
+          },
+          "netSeller": {
+            "$ref": "#/components/schemas/DashboardMoneyView"
+          },
+          "downPayment": {
+            "$ref": "#/components/schemas/DashboardMoneyView"
+          },
+          "toSavings": {
+            "$ref": "#/components/schemas/DashboardMoneyView"
+          }
+        }
+      },
+      "PurchaseSaleView": {
+        "required": [
+          "saleOn"
+        ],
+        "type": "object",
+        "properties": {
+          "property": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "format": "uuid"
+          },
+          "saleOn": {
+            "type": "string",
+            "format": "date"
+          },
+          "price": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "agencyFees": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "penalties": {
             "type": [
               "null",
               "string"
@@ -74300,6 +74391,16 @@
             "items": {
               "$ref": "#/components/schemas/ScenarioWarningView"
             }
+          },
+          "sale": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/PurchaseSaleFiguresView"
+              }
+            ]
           }
         }
       },
