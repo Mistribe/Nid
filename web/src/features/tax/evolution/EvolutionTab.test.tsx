@@ -1,6 +1,6 @@
 import { cleanup, screen, waitFor, within } from '@testing-library/react';
 import { http, HttpResponse } from 'msw/http';
-import { beforeAll, describe, expect, it } from 'vitest';
+import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import { expectNoAxeViolations } from '@/test/axe';
 import { reduceMotion } from '@/test/motion';
 import { renderApp } from '@/test/renderApp';
@@ -8,6 +8,10 @@ import { server } from '@/test/server';
 import type { TaxYear } from '@/api/tax';
 import { soloAssessment } from '../assessments/testData';
 import { ADULT, estimate, history } from '../taxTestData';
+
+// The fixtures' current year is 2026: the page opens on the year of today's date.
+beforeEach(() => { vi.useFakeTimers({ toFake: ['Date'] }); vi.setSystemTime(new Date(2026, 9, 12, 12)); });
+afterEach(() => { vi.useRealTimers(); });
 
 const load = (rows: TaxYear[] = history()) => {
   const years: (string | null)[] = [];
