@@ -248,9 +248,11 @@ describe('the shell', () => {
     await waitFor(() => expect(within(sidebar()).getByRole('link', { name: /Routine/ })).toHaveTextContent('1'));
   });
 
-  it('shows no routine badge for a household with only an income gap', async () => {
-    const gap = todoItem({ kind: 'income.gap_soon', module: 'income', name: 'Salaire' });
-    server.use(http.get('*/api/v1/dashboard', () => HttpResponse.json(dashboard({ todo: [gap] }))));
+  it.each([
+    ['an income gap', { kind: 'income.gap_soon', module: 'income', name: 'Salaire' }],
+    ['a stale other asset', { kind: 'stale_value', module: 'assets', name: 'Tableau' }],
+  ])('shows no routine badge for a household with only %s', async (_, row) => {
+    server.use(http.get('*/api/v1/dashboard', () => HttpResponse.json(dashboard({ todo: [todoItem(row)] }))));
     const { queryClient } = await renderApp('/subscriptions');
     await waitFor(() => expect(queryClient.getQueryCache().findAll().some((q) => q.state.status === 'success' && String(q.queryKey[1]).includes('dashboard'))).toBe(true));
     expect(within(sidebar()).getByRole('link', { name: 'Routine' })).toHaveTextContent(/^Routine$/);
