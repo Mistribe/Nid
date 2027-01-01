@@ -11,7 +11,17 @@ public sealed record ScenarioFacts(
     decimal Subscriptions, decimal PropertyCosts,     // this month, cash
     IReadOnlyList<SavingsSlice> Savings, IReadOnlyList<RealEstateMonth> RealEstate,
     IReadOnlyList<SimulatedLoan> Loans, decimal MonthlyTaxIncrease,   // 0 for a primary home
-    decimal Rents = 0m);                              // the rents already in MonthlyIncome
+    decimal Rents = 0m)                               // the rents already in MonthlyIncome
+{
+    /// <summary>The sale paying for the purchase, as RealEstate reads it; null without one.</summary>
+    public PurchaseSaleFacts? Sale { get; init; }
+}
+
+/// <summary>
+/// The property sold for the purchase, on <c>SoldOn</c>: <c>Outcome.Proceeds</c> is the net seller (<c>Tax</c> taken off), and
+/// <c>RealEstate</c> the household's without it from that month, on the same grid as <see cref="ScenarioFacts.RealEstate"/>.
+/// </summary>
+public sealed record PurchaseSaleFacts(LocalDate SoldOn, decimal Tax, SaleOutcome Outcome, IReadOnlyList<RealEstateMonth> RealEstate);
 
 public sealed record CapacityResult(
     YearMonth RetainedMonth, decimal NewPayment, decimal LoansCost, LocalDate LastPayment,
@@ -63,23 +73,32 @@ public static partial class ScenarioCalculator
         var loansCost = rows.Sum(r => r.Interest + r.Insurance) + facts.Loans.Sum(l => l.Fees);
 
         var loansToday = facts.RealEstate.Count == 0 ? 0m : facts.RealEstate[0].LoanPayments;
-        var loansRetained = facts.RealEstate.FirstOrDefault(m => m.Month == retained)?.LoanPayments ?? 0m;
+        // The retained month follows the purchase, so the sale too: the sold property's loans, rent and charges have stopped.
+        var loansRetained = (facts.Sale?.RealEstate ?? facts.RealEstate).FirstOrDefault(m => m.Month == retained)?.LoanPayments ?? 0m;
 
         var rental = doc.Use == PurchaseUse.Rental;
         var income = facts.MonthlyIncome ?? 0m;
         var hasIncome = income > 0m;
         // #758: the rents already received count at 70 % too, as in Crédits' ratio.
         var ratioIncome = income - (1m - RentInRatio) * facts.Rents;
-        var ratioBase = ratioIncome + (rental ? RentInRatio * doc.ExpectedRent : 0m);
+        // Never more than what was counted before: the sold property's rent and charges are monthly averages.
+        var rentLost = Math.Min(facts.Sale?.Outcome.MonthlyRent ?? 0m, facts.Rents);
+        var costsSaved = Math.Min(facts.Sale?.Outcome.MonthlyCosts ?? 0m, facts.PropertyCosts);
+        var ratioBase = ratioIncome - RentInRatio * rentLost + (rental ? RentInRatio * doc.ExpectedRent : 0m);
         var before = DebtRatio.Of(loansToday, ratioIncome);
         var after = hasIncome ? DebtRatio.Of(loansRetained + newPayment, ratioBase) : null;
 
         var leftBefore = income - facts.Subscriptions - loansToday - facts.PropertyCosts;
-        var leftAfter = leftBefore - newPayment - doc.MonthlyCharges + Rent(doc) - facts.MonthlyTaxIncrease + (loansToday - loansRetained);
+        var leftAfter = leftBefore - newPayment - doc.MonthlyCharges + Rent(doc) - facts.MonthlyTaxIncrease + (loansToday - loansRetained)
+                        - rentLost + costsSaved;
 
         var savingsAfter = AfterFunding(doc, facts.Savings)
             .GroupBy(s => s.Liquidity)
             .ToDictionary(g => g.Key, g => Cent(g.Sum(s => s.Amount)));
+
+        if (facts.Sale is { } sale)
+            savingsAfter[AllocationLiquidity.Available] = savingsAfter.GetValueOrDefault(AllocationLiquidity.Available)
+                + Cent(sale.Outcome.Proceeds - ScenarioRules.FromSale(doc, sale.Outcome.Proceeds));
 
         var warnings = new List<string>();
         if (!hasIncome) warnings.Add("no_income");
@@ -92,6 +111,8 @@ public static partial class ScenarioCalculator
 
     /// <summary>
     /// Spec §4.2: month k (1 to horizon × 12) is this month plus k − 1; a purchase dated before today is bought today.
+    /// A sale's net seller joins the savings in its month, the purchase takes its part in its own; from the month after the sale, the
+    /// sold property's loan payments and charges are saved and its rent is lost.
     /// The monthly savings go to an <c>available</c> part of <c>SavingsClass</c>; the scenario's loans pair with <c>doc.Loans</c> by index.
     /// </summary>
     public static ProjectionResult Project(PropertyPurchase doc, ScenarioFacts facts, CapacityResult capacity)
@@ -111,8 +132,14 @@ public static partial class ScenarioCalculator
         var loans = doc.Loans.Zip(facts.Loans, (l, s) => (l.Amount, s.Rows)).ToList();
         var monthlyCost = doc.MonthlyCharges - Rent(doc) + facts.MonthlyTaxIncrease;
 
-        decimal Existing(YearMonth m) =>
-            facts.RealEstate.LastOrDefault(r => r.Month <= m) is { } r ? r.PropertyValue - r.Debt : 0m;
+        var sale = facts.Sale;
+        var saleMonth = sale is null ? (YearMonth?)null : Of(sale.SoldOn);
+        var fromSale = sale is null ? 0m : ScenarioRules.FromSale(doc, sale.Outcome.Proceeds);
+
+        static RealEstateMonth? At(IReadOnlyList<RealEstateMonth> months, YearMonth m) => months.LastOrDefault(r => r.Month <= m);
+        decimal Existing(YearMonth m) => At(facts.RealEstate, m) is { } r ? r.PropertyValue - r.Debt : 0m;
+        decimal Kept(YearMonth m) => sale is null ? Existing(m) : At(sale.RealEstate, m) is { } r ? r.PropertyValue - r.Debt : 0m;
+        decimal Payments(IReadOnlyList<RealEstateMonth> months, YearMonth m) => At(months, m)?.LoanPayments ?? 0m;
         List<SavingsSlice> Grow(IEnumerable<SavingsSlice> parts) =>
             parts.Select(p => p with { Amount = p.Amount * (1m + monthlyRate[p.Class]) }).ToList();
 
@@ -135,6 +162,13 @@ public static partial class ScenarioCalculator
             with = Grow(with);
             potWithout = potWithout * (1m + monthlyRate[a.SavingsClass]) + a.MonthlySavings;
             potWith = potWith * (1m + monthlyRate[a.SavingsClass]) + a.MonthlySavings;
+            if (sale is not null)
+            {
+                if (month == saleMonth) potWith += sale.Outcome.Proceeds;
+                if (month == purchaseMonth) potWith -= fromSale;
+                if (month > saleMonth)
+                    potWith += Payments(facts.RealEstate, month) - Payments(sale.RealEstate, month) + sale.Outcome.MonthlyNet;
+            }
             if (bought)
                 potWith -= loans.Sum(l => l.Rows.Where(r => Of(r.DueDate) == month).Sum(r => r.Payment + r.Insurance)) + monthlyCost;
 
@@ -144,7 +178,7 @@ public static partial class ScenarioCalculator
             // shortcut: the existing real estate at point k is the row of month k − 1's growth, one month behind the savings; align the grids if a month's lag shows.
             var existing = Existing(month);
             var netWithout = without.Sum(p => p.Amount) + potWithout + existing;
-            var netWith = with.Sum(p => p.Amount) + potWith + existing;
+            var netWith = with.Sum(p => p.Amount) + potWith + Kept(month);
             if (bought)
             {
                 var debt = loans.Sum(l => l.Rows.LastOrDefault(r => r.DueDate <= end) is { } r ? r.Balance : l.Amount);

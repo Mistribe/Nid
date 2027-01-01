@@ -48227,6 +48227,7 @@ export interface components {
             funding: components["schemas"]["FundingLineView"][];
             loans: components["schemas"]["ScenarioLoanDocView"][];
             assumptions: components["schemas"]["ScenarioAssumptionsView"];
+            sale?: null | components["schemas"]["PurchaseSaleView"];
         };
         PropertyRecurringCostBody: {
             category?: null | string;
@@ -48593,6 +48594,27 @@ export interface components {
             grants?: null | components["schemas"]["GrantInput"][];
             allocatedAmount?: null | string;
             note?: null | string;
+        };
+        PurchaseSaleFiguresView: {
+            /** Format: date */
+            soldOn: string;
+            price: components["schemas"]["DashboardMoneyView"];
+            agencyFees: components["schemas"]["DashboardMoneyView"];
+            tax: components["schemas"]["DashboardMoneyView"];
+            loansRepaid: components["schemas"]["DashboardMoneyView"];
+            penalties: components["schemas"]["DashboardMoneyView"];
+            netSeller: components["schemas"]["DashboardMoneyView"];
+            downPayment: components["schemas"]["DashboardMoneyView"];
+            toSavings: components["schemas"]["DashboardMoneyView"];
+        };
+        PurchaseSaleView: {
+            /** Format: uuid */
+            property?: null | string;
+            /** Format: date */
+            saleOn: string;
+            price?: null | string;
+            agencyFees?: null | string;
+            penalties?: null | string;
         };
         PurchaseView: {
             /** Format: uuid */
@@ -49159,6 +49181,7 @@ export interface components {
             gap: components["schemas"]["DashboardMoneyView"];
             loans: components["schemas"]["ScenarioLoanView"][];
             warnings: components["schemas"]["ScenarioWarningView"][];
+            sale?: null | components["schemas"]["PurchaseSaleFiguresView"];
         };
         ScenarioRetirementView: {
             /** Format: uuid */

@@ -39,6 +39,13 @@ internal static class ScenarioChecks
         if (a.PropertyGrowth is { } growth) Rate(errors, growth, "assumptions.propertyGrowth", GrowthFloor);
         Amount(errors, a.MonthlySavings, "assumptions.monthlySavings");
 
+        if (doc.Sale is { } sale)
+        {
+            Amount(errors, sale.Price, "sale.price");
+            Amount(errors, sale.AgencyFees, "sale.agencyFees");
+            Amount(errors, sale.Penalties, "sale.penalties");
+        }
+
         Amount(errors, doc.Price, "price");
         Amount(errors, doc.NotaryFees, "notaryFees");
         Amount(errors, doc.AgencyFees, "agencyFees");

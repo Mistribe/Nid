@@ -20,11 +20,34 @@ public sealed record ScenarioLoanDocView(
 public sealed record ScenarioAssumptionsView(
     int HorizonYears, IReadOnlyDictionary<string, string> ClassRates, string? PropertyGrowth, string MonthlySavings, string SavingsClass);
 
+/// <summary>A purchase's sale on the wire, amounts as invariant text.</summary>
+public sealed record PurchaseSaleView(ItemId? Property, LocalDate SaleOn, string? Price, string? AgencyFees, string? Penalties);
+
+/// <summary>
+/// What the sale gives the purchase: <c>NetSeller</c> = price − agency fees − tax − loans repaid − penalties, of which <c>DownPayment</c>
+/// pays for the purchase and <c>ToSavings</c> joins the savings (negative when the sale does not cover what it must pay).
+/// </summary>
+public sealed record PurchaseSaleFiguresView(
+    LocalDate SoldOn, DashboardMoneyView Price, DashboardMoneyView AgencyFees, DashboardMoneyView Tax, DashboardMoneyView LoansRepaid,
+    DashboardMoneyView Penalties, DashboardMoneyView NetSeller, DashboardMoneyView DownPayment, DashboardMoneyView ToSavings)
+{
+    internal static PurchaseSaleFiguresView? From(ScenarioReading r)
+    {
+        if (r is not { Facts.Sale: { } sale, Document.Sale: { } doc }) return null;
+        DashboardMoneyView Money(decimal amount) => CapacityView.Money(amount, r.Currency);
+        var used = ScenarioRules.FromSale(r.Document, sale.Outcome.Proceeds);
+        return new PurchaseSaleFiguresView(
+            sale.SoldOn, Money(doc.Price), Money(doc.AgencyFees), Money(sale.Tax), Money(sale.Outcome.Settled), Money(doc.Penalties),
+            Money(sale.Outcome.Proceeds), Money(used), Money(sale.Outcome.Proceeds - used));
+    }
+}
+
 /// <summary>Spec §6: the document on the wire, mirroring <see cref="PropertyPurchase"/>; amounts and rates as invariant text, rates in percent.</summary>
 public sealed record PropertyPurchaseView(
     int Version, string Use, LocalDate PurchaseOn, string Price, string NotaryFees, string AgencyFees, string OtherCosts,
     string MonthlyCharges, string CurrentRent, string ExpectedRent, int VacancyMonths, string? RentalRegime,
-    IReadOnlyList<FundingLineView> Funding, IReadOnlyList<ScenarioLoanDocView> Loans, ScenarioAssumptionsView Assumptions)
+    IReadOnlyList<FundingLineView> Funding, IReadOnlyList<ScenarioLoanDocView> Loans, ScenarioAssumptionsView Assumptions,
+    PurchaseSaleView? Sale = null)
 {
     public static PropertyPurchaseView From(PropertyPurchase d) => new(
         d.Version, d.Use == PurchaseUse.Rental ? "rental" : "primary", d.PurchaseOn, Amount(d.Price), Amount(d.NotaryFees),
@@ -39,7 +62,8 @@ public sealed record PropertyPurchaseView(
             Amount(l.FileFees), Amount(l.GuaranteeFees))).ToList(),
         new ScenarioAssumptionsView(
             d.Assumptions.HorizonYears, d.Assumptions.ClassRates.ToDictionary(p => p.Key, p => Rate(p.Value)),
-            d.Assumptions.PropertyGrowth is { } g ? Rate(g) : null, Amount(d.Assumptions.MonthlySavings), d.Assumptions.SavingsClass));
+            d.Assumptions.PropertyGrowth is { } g ? Rate(g) : null, Amount(d.Assumptions.MonthlySavings), d.Assumptions.SavingsClass),
+        d.Sale is { } s ? new PurchaseSaleView(s.Property, s.SaleOn, Amount(s.Price), Amount(s.AgencyFees), Amount(s.Penalties)) : null);
 
     internal static string Amount(decimal v) => Math.Round(v, 2, MidpointRounding.AwayFromZero).ToString("0.00", CultureInfo.InvariantCulture);
 
@@ -105,7 +129,8 @@ public sealed record ScenarioWarningView(string Code, string? Value);
 /// <summary>Spec §4.2: the points, and at the horizon the net worth without, with the purchase, and their gap (so the browser subtracts nothing).</summary>
 public sealed record ScenarioResultView(
     CapacityView Capacity, IReadOnlyList<ProjectionPointView> Points, DashboardMoneyView WithoutAtHorizon, DashboardMoneyView WithAtHorizon,
-    DashboardMoneyView Gap, IReadOnlyList<ScenarioLoanView> Loans, IReadOnlyList<ScenarioWarningView> Warnings)
+    DashboardMoneyView Gap, IReadOnlyList<ScenarioLoanView> Loans, IReadOnlyList<ScenarioWarningView> Warnings,
+    PurchaseSaleFiguresView? Sale = null)
 {
     public static ScenarioResultView From(
         CapacityResult capacity, ProjectionResult projection, IReadOnlyList<SimulatedLoan> loans, IReadOnlyList<ScenarioWarningView> warnings, Currency currency) => new(
@@ -127,8 +152,9 @@ public sealed record ScenarioView(
     ItemId Id, string Name, string Visibility, string Scope, PropertyPurchaseView Document, ScenarioResultView Result, bool CanWrite)
     : IExposesItems
 {
-    // The funding envelopes the reader may see, which the document names.
-    public IEnumerable<ItemId> ExposedItems() => [Id, .. Document.Funding.Select(f => f.Item)];
+    // The funding envelopes and the sold property the reader may see, which the document names.
+    public IEnumerable<ItemId> ExposedItems()
+        => [Id, .. Document.Funding.Select(f => f.Item), .. Document.Sale?.Property is { } sold ? [sold] : Array.Empty<ItemId>()];
 }
 
 /// <summary>The reader's active scenarios in the scope, each computed on its own scope.</summary>

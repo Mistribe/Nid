@@ -40,6 +40,12 @@ public static class ScenarioRules
             if (!seen.Add(doc.Funding[i].Item)) Refuse($"funding[{i}].item", "An envelope can be used only once.");
         }
 
+        if (doc.Sale is { } sale)
+        {
+            errors.AddRange(Amounts(sale.Price, sale.AgencyFees, sale.Penalties).Select(e => ($"sale.{e.Field}", e.Message)));
+            if (sale.SaleOn > doc.PurchaseOn) Refuse("sale.saleOn", "Must not be after the purchase.");
+        }
+
         if (doc.Loans.Count is < 1 or > MaxLoans) Refuse("loans", $"Between 1 and {MaxLoans} loans.");
         for (var i = 0; i < doc.Loans.Count; i++)
         {
@@ -71,21 +77,40 @@ public static class ScenarioRules
     /// </summary>
     public static IReadOnlyList<(string Field, string Message)> Check(SaleScenario doc, LocalDate today)
     {
-        var errors = new List<(string, string)>();
-        if (doc.Price <= 0m) errors.Add(("price", "Must be greater than zero."));
-        if (doc.AgencyFees < 0m) errors.Add(("agencyFees", "Must not be negative."));
-        else if (doc.AgencyFees >= doc.Price && doc.Price > 0m) errors.Add(("agencyFees", "Must be below the price."));
-        if (doc.Penalties < 0m) errors.Add(("penalties", "Must not be negative."));
+        var errors = Amounts(doc.Price, doc.AgencyFees, doc.Penalties);
         if (doc.HorizonYears is < 1 or > 30) errors.Add(("horizonYears", "Must be from 1 to 30."));
         else if (doc.SaleOn > today.PlusYears(doc.HorizonYears)) errors.Add(("saleOn", "Must fall within the horizon."));
         return errors;
     }
 
-    /// <summary>(price + acquisition fees + loan fees) − (funding + loans); <c>null</c> when within 1 €.</summary>
-    public static decimal? FundingGap(PropertyPurchase doc)
+    /// <summary>The refusals of a sale's amounts, in a sale scenario or in a purchase's.</summary>
+    private static List<(string Field, string Message)> Amounts(decimal price, decimal agencyFees, decimal penalties)
+    {
+        var errors = new List<(string, string)>();
+        if (price <= 0m) errors.Add(("price", "Must be greater than zero."));
+        if (agencyFees < 0m) errors.Add(("agencyFees", "Must not be negative."));
+        else if (agencyFees >= price && price > 0m) errors.Add(("agencyFees", "Must be below the price."));
+        if (penalties < 0m) errors.Add(("penalties", "Must not be negative."));
+        return errors;
+    }
+
+    /// <summary>
+    /// (price + acquisition fees + loan fees) − (funding + loans + <paramref name="fromSale"/>, the down payment the sale gives);
+    /// <c>null</c> when within 1 €.
+    /// </summary>
+    public static decimal? FundingGap(PropertyPurchase doc, decimal fromSale = 0m)
+    {
+        var gap = Unfunded(doc) - fromSale;
+        return Math.Abs(gap) <= 1m ? null : gap;
+    }
+
+    /// <summary>What the purchase takes of the sale's <paramref name="netSeller"/>: what the envelopes and the loans leave to pay; the rest is savings.</summary>
+    public static decimal FromSale(PropertyPurchase doc, decimal netSeller) => Math.Clamp(Unfunded(doc), 0m, Math.Max(netSeller, 0m));
+
+    /// <summary>The purchase's cost less its envelopes and loans, before any sale.</summary>
+    private static decimal Unfunded(PropertyPurchase doc)
     {
         var needs = doc.Price + doc.NotaryFees + doc.AgencyFees + doc.OtherCosts + doc.Loans.Sum(l => l.FileFees + l.GuaranteeFees);
-        var gap = needs - (doc.Funding.Sum(f => f.Amount) + doc.Loans.Sum(l => l.Amount));
-        return Math.Abs(gap) <= 1m ? null : gap;
+        return needs - (doc.Funding.Sum(f => f.Amount) + doc.Loans.Sum(l => l.Amount));
     }
 }

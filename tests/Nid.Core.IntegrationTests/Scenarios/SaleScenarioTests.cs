@@ -181,4 +181,110 @@ public class SaleScenarioTests(PostgresFixture fixture) : IClassFixture<Postgres
         Assert.Equal(JsonValueKind.Null, result.GetProperty("sale").ValueKind);
         Assert.Equal(["property_hidden"], result.GetProperty("warnings").EnumerateArray().Select(w => w.GetProperty("code").GetString()));
     }
+
+    private static object Purchase(Guid? sold, string saleOn = "2026-10-01", string price = "320000") => new
+    {
+        version = 1, use = "primary", purchaseOn = "2026-11-01", price = "300000", notaryFees = "20000", agencyFees = "0", otherCosts = "0",
+        monthlyCharges = "0", currentRent = "0", expectedRent = "0", vacancyMonths = 0, rentalRegime = (string?)null, funding = Array.Empty<object>(),
+        loans = new[] { new { name = "Banque", amount = "250000", rate = "3.5", months = 240, deferral = (object?)null, insurance = new { kind = "fixed_monthly", value = "0" }, fileFees = "0", guaranteeFees = "0" } },
+        assumptions = new { horizonYears = 10, classRates = new Dictionary<string, string>(), propertyGrowth = (string?)null, monthlySavings = "0", savingsClass = "cash" },
+        sale = sold is { } property ? new { property, saleOn, price, agencyFees = "10000", penalties = "2000" } : null,
+    };
+
+    private static object PurchaseBody(NidApp app, object document, string scope = "household", PersonId? owner = null) => new
+    {
+        name = "Achat", visibility = "shared", scope, owners = new[] { new { personId = (owner ?? app.AdultA).Value, shareBp = 10_000 } }, document,
+    };
+
+    private static string? Of(JsonElement e, string money) => e.GetProperty(money).GetProperty("amount").GetString();
+
+    private static IEnumerable<string?> Warnings(JsonElement result) => result.GetProperty("warnings").EnumerateArray().Select(w => w.GetProperty("code").GetString());
+
+    [Fact]
+    public async Task A_purchase_is_paid_by_the_sale_as_the_sale_scenario_nets_it()
+    {
+        await using var app = await NidApp.StartAsync(fixture);
+        var (home, _) = await RentalWithLoanAsync(app);
+        var alone = (await JsonOf(await app.RawAsync(app.AdultA, HttpMethod.Post, $"{Url}/simulate", new { scope = "household", document = Document(home) }))).GetProperty("sale");
+
+        var created = await app.RawAsync(app.AdultA, HttpMethod.Post, "/api/v1/scenarios", PurchaseBody(app, Purchase(home)));
+        Assert.Equal(HttpStatusCode.Created, created.StatusCode);
+        var id = (await JsonOf(created)).GetProperty("id").GetGuid();
+        var read = await JsonOf(await app.RawAsync(app.AdultA, HttpMethod.Get, $"/api/v1/scenarios/{id}"));
+
+        Assert.Equal(home, read.GetProperty("document").GetProperty("sale").GetProperty("property").GetGuid());
+        var result = read.GetProperty("result");
+        var sale = result.GetProperty("sale");
+        foreach (var figure in new[] { "price", "agencyFees", "tax", "loansRepaid", "penalties", "netSeller" })
+            Assert.Equal(Of(alone, figure), Of(sale, figure));
+        var net = D(Of(sale, "netSeller")!);
+        Assert.Equal(Math.Min(net, 70_000m), D(Of(sale, "downPayment")!));
+        Assert.Equal(net - D(Of(sale, "downPayment")!), D(Of(sale, "toSavings")!));
+
+        // « Comparer » applies the sale too: the same purchase without it ends elsewhere.
+        var without = (await JsonOf(await app.RawAsync(app.AdultA, HttpMethod.Post, "/api/v1/scenarios", PurchaseBody(app, Purchase(null))))).GetProperty("id").GetGuid();
+        var compared = (await JsonOf(await app.RawAsync(app.AdultA, HttpMethod.Get, $"/api/v1/scenarios/compare?scope=household&ids={id},{without}")))
+            .GetProperty("scenarios").EnumerateArray().Select(s => s.GetProperty("gapNominal").GetString()).ToList();
+        Assert.NotEqual(compared[0], compared[1]);
+
+        // Removed by a writer who sees it: gone.
+        var removed = await JsonOf(await app.RawAsync(app.AdultA, HttpMethod.Put, $"/api/v1/scenarios/{id}", PurchaseBody(app, Purchase(null))));
+        Assert.Equal(JsonValueKind.Null, removed.GetProperty("document").GetProperty("sale").ValueKind);
+    }
+
+    [Theory]
+    [InlineData("2026-11-02", "320000", "sale.saleOn", "scenario.invalid_field")]
+    [InlineData("2026-10-01", "1000000000000", "sale.price", "request.amount")]
+    public async Task A_purchases_sale_is_refused_at_its_field(string saleOn, string price, string field, string code)
+    {
+        await using var app = await NidApp.StartAsync(fixture);
+        var (home, _) = await RentalWithLoanAsync(app);
+
+        var refused = await app.RawAsync(app.AdultA, HttpMethod.Post, "/api/v1/scenarios", PurchaseBody(app, Purchase(home, saleOn, price)));
+
+        Assert.Equal((HttpStatusCode.UnprocessableEntity, code, field), await RefusalAsync(refused));
+    }
+
+    [Fact]
+    public async Task A_purchases_sale_out_of_sight_is_refused_on_write_hidden_on_read_and_kept_on_replace()
+    {
+        await using var app = await NidApp.StartAsync(fixture);
+        var (hidden, _) = await RentalWithLoanAsync(app, visibility: "private", owner: app.AdultB);
+
+        var refused = await app.RawAsync(app.AdultA, HttpMethod.Post, "/api/v1/scenarios", PurchaseBody(app, Purchase(hidden)));
+        Assert.Equal((HttpStatusCode.UnprocessableEntity, SaleScenarioReader.PropertyNotFound, "sale.property"), await RefusalAsync(refused));
+
+        var body = new
+        {
+            name = "Achat", visibility = "shared", scope = "me", document = Purchase(hidden),
+            owners = new[] { new { personId = app.AdultA.Value, shareBp = 5_000 }, new { personId = app.AdultB.Value, shareBp = 5_000 } },
+        };
+        var id = (await JsonOf(await app.RawAsync(app.AdultB, HttpMethod.Post, "/api/v1/scenarios", body))).GetProperty("id").GetGuid();
+        var text = await (await app.RawAsync(app.AdultA, HttpMethod.Get, $"/api/v1/scenarios/{id}")).Content.ReadAsStringAsync(TestContext.Current.CancellationToken);
+        Assert.DoesNotContain(hidden.ToString(), text);
+        var read = JsonDocument.Parse(text).RootElement;
+        Assert.Equal(JsonValueKind.Null, read.GetProperty("document").GetProperty("sale").ValueKind);
+        Assert.Equal(JsonValueKind.Null, read.GetProperty("result").GetProperty("sale").ValueKind);
+        Assert.Contains("sale_hidden", Warnings(read.GetProperty("result")));
+
+        var replaced = await app.RawAsync(app.AdultA, HttpMethod.Put, $"/api/v1/scenarios/{id}", PurchaseBody(app, Purchase(null), "me"));
+        Assert.Equal(HttpStatusCode.OK, replaced.StatusCode);
+        var theirs = await JsonOf(await app.RawAsync(app.AdultB, HttpMethod.Get, $"/api/v1/scenarios/{id}"));
+        Assert.Equal(hidden, theirs.GetProperty("document").GetProperty("sale").GetProperty("property").GetGuid());
+    }
+
+    [Fact]
+    public async Task A_sale_below_what_its_loan_owes_pays_nothing_and_says_so()
+    {
+        await using var app = await NidApp.StartAsync(fixture);
+        var (home, _) = await RentalWithLoanAsync(app);
+
+        var result = await JsonOf(await app.RawAsync(app.AdultA, HttpMethod.Post, "/api/v1/scenarios/simulate",
+            new { scope = "household", document = Purchase(home, saleOn: "2025-01-01", price: "20000") }));
+
+        Assert.Equal("0.00", Of(result.GetProperty("sale"), "downPayment"));
+        Assert.Equal("2025-10-15", result.GetProperty("sale").GetProperty("soldOn").GetString());
+        Assert.Contains("sale_net_negative", Warnings(result));
+        Assert.Contains("sale_in_past", Warnings(result));
+    }
 }

@@ -101,7 +101,7 @@ function ScenarioForm({ defaults, scope }: { defaults: ScenarioDefaults; scope: 
             submitLabel={t('scenarios.form.submit')} pending={create.isPending} reveal={reveal}
             steps={STEPS.map((id) => ({
               id, title: t(`scenarios.form.step_${id}`), fields: STEP_FIELDS[id],
-              content: <ScenarioFields step={id} holdings={defaults.holdings} />,
+              content: <ScenarioFields step={id} holdings={defaults.holdings} scope={scope} currency={defaults.commitments.currency} />,
             }))}
           />
         </FormProvider>

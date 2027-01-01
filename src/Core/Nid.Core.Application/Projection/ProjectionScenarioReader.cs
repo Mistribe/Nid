@@ -2,6 +2,7 @@ using System.Globalization;
 using Nid.Core.Application.Scenarios;
 using Nid.Core.Contracts;
 using Nid.Core.Domain.Projection;
+using Nid.Core.Domain.Scenarios;
 using Nid.Platform.Contracts;
 using NodaTime;
 using UnambitiousFx.Functional;
@@ -255,7 +256,15 @@ public sealed class ProjectionScenarioReader(
                 var purchaseRead = await purchases.ReadAsync(purchase, scope, ct);
                 if (purchaseRead.TryGetFailure(out failure)) return Result.Failure<ProjectionScenarioReading>(failure!);
                 purchaseRead.TryGetValue(out var reading);
-                hidden += reading!.HiddenFunding;
+                hidden += reading!.HiddenFunding + (reading.HiddenSale ? 1 : 0);
+                // The property sold for it leaves on its own date, which the horizon may hold without the purchase's. A property another
+                // event sells too is sold once, on the earliest date.
+                if (reading is { Facts.Sale: { } sold, Document.Sale: { } sale } && sold.SoldOn <= based.HorizonOn)
+                {
+                    taxUnavailable |= reading.SaleTaxUnavailable;
+                    sales.Add(new ProjectedSale(Guid.CreateVersion7(), sale.Property, sold.SoldOn, sale.Price,
+                        ScenarioCalculator.SaleCosts(ScenarioFactsReader.AsScenario(sale, reading.Document), sold.Tax)));
+                }
                 var purchaseOn = purchase.PurchaseOn;
                 if (purchaseOn < today)
                 {
@@ -264,7 +273,10 @@ public sealed class ProjectionScenarioReader(
                 }
                 if (purchaseOn > based.HorizonOn) continue;
                 taxUnavailable |= reading.TaxUnavailable;
-                bought.Add(new ScenarioPurchase(Month(purchaseOn), reading.Document, reading.Facts.Loans, reading.Facts.MonthlyTaxIncrease));
+                bought.Add(new ScenarioPurchase(Month(purchaseOn), reading.Document, reading.Facts.Loans, reading.Facts.MonthlyTaxIncrease)
+                {
+                    FromSale = ScenarioRules.FromSale(reading.Document, reading.Facts.Sale?.Outcome.Proceeds ?? 0m),
+                });
                 milestones.Add(Milestone(purchaseOn, e.Scenario));
                 continue;
             }
@@ -302,7 +314,7 @@ public sealed class ProjectionScenarioReader(
             milestones.Add(Milestone(start, e.Loan ?? e.Property));
         }
 
-        var scenarioRead = await facts.ReadAsync(scope, horizon, assumptions, new RealEstateEvents(repayments, sales), departed.Ages, gridDepartures, ct);
+        var scenarioRead = await facts.ReadAsync(scope, horizon, assumptions, new RealEstateEvents(repayments, sales.OrderBy(s => s.On).ToList()), departed.Ages, gridDepartures, ct);
         if (scenarioRead.TryGetFailure(out failure)) return Result.Failure<ProjectionScenarioReading>(failure!);
         scenarioRead.TryGetValue(out var scenario);
         var realEstate = scenario!.RealEstate;

@@ -205,6 +205,8 @@ Le document d'un scénario « et si », rattaché à un élément du registre (`
 | `scope` | text | `me` ou `household` : la portée à laquelle le scénario se lit (`ck_scenario_scope`) |
 | `data` | jsonb | Le document, selon `kind` |
 
+Document `property_purchase` (`PropertyPurchase`), champ ajouté depuis la spec : `sale`, facultatif (absent ou null : sans vente), la vente d'un bien du foyer qui paie l'achat : `property` (un bien actif que l'auteur voit, sinon `scenario.property_not_found`), `saleOn` (au plus tard `purchaseOn`), `price`, `agencyFees` (sous le prix), `penalties`. Le net vendeur (prix moins frais, impôt sur la plus-value, prêts soldés et indemnités) couvre ce que les enveloppes et les prêts laissent à payer, le reste rejoint l'épargne. Un lecteur qui ne voit pas le bien reçoit `sale` à null et l'avertissement `sale_hidden` ; s'il enregistre le scénario, la vente est gardée.
+
 Document `projection` (`ProjectionScenario`) :
 
 | Champ | Contenu |
