@@ -648,6 +648,8 @@
       "department_hint": "Il date la déclaration en ligne dans « À venir ».",
       "expenses": "Dépenses de l’année",
       "childcareOutsideHome": "Garde hors du domicile",
+      "tracked": "L’estimation compte {{amount}}, d’après les mois enregistrés dans Nid, à la place de ce champ.",
+      "tracked_estimated": "L’estimation compte {{amount}}, d’après les mois suivis dans Nid (en partie ou en totalité estimés), à la place de ce champ.",
       "childcare_hint": "Crèche, assistante maternelle : montant payé, aides (CMG) déduites.",
       "homeEmployment": "Emploi à domicile",
       "home_hint": "Garde d’enfant à domicile, ménage : montant payé, aides déduites.",
