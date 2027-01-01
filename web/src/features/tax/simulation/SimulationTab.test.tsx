@@ -1,11 +1,15 @@
 import { screen, waitFor, within } from '@testing-library/react';
 import { http, HttpResponse } from 'msw/http';
-import { beforeAll, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import { pickYear } from '@/test/controls';
 import { renderApp } from '@/test/renderApp';
 import { server } from '@/test/server';
 import type { TaxEstimate } from '@/api/tax';
 import { estimate, result as baseResult } from '../taxTestData';
+
+// The fixtures' current year is 2026: the page opens on the year of today's date.
+beforeEach(() => { vi.useFakeTimers({ toFake: ['Date'] }); vi.setSystemTime(new Date(2026, 9, 12, 12)); });
+afterEach(() => { vi.useRealTimers(); });
 
 type Posted = { body: Record<string, unknown>; url: URL };
 let answer = () => baseResult();

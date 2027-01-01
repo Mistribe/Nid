@@ -1,11 +1,15 @@
 import { screen, waitFor, within } from '@testing-library/react';
 import { http, HttpResponse } from 'msw/http';
-import { beforeAll, describe, expect, it } from 'vitest';
+import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import { expectNoAxeViolations } from '@/test/axe';
 import { renderApp } from '@/test/renderApp';
 import { server } from '@/test/server';
 import type { TaxEstimate } from '@/api/tax';
 import { estimate, history, previous, result } from '../taxTestData';
+
+// The fixtures' current year is 2026: the page opens on the year of today's date.
+beforeEach(() => { vi.useFakeTimers({ toFake: ['Date'] }); vi.setSystemTime(new Date(2026, 9, 12, 12)); });
+afterEach(() => { vi.useRealTimers(); });
 
 const follows = (a: Element, b: Element) => expect(a.compareDocumentPosition(b) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
 const PER = { pooled: false, remaining: '2400.00', taxSaved: '0.00', roomInBracket: '0.00', remainingTaxSaved: '720.00' };

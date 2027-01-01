@@ -1,6 +1,6 @@
 import { screen, waitFor, within } from '@testing-library/react';
 import { http, HttpResponse } from 'msw/http';
-import { beforeAll, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import { expectNoAxeViolations } from '@/test/axe';
 import { expectHeaderActionRule } from '@/test/headerActions';
 import { renderApp } from '@/test/renderApp';
@@ -9,6 +9,10 @@ import { server } from '@/test/server';
 import type { Rental2044, TaxEstimate } from '@/api/tax';
 import { jointAssessment, soloAssessment } from './assessments/testData';
 import { ADULT, estimate, result } from './taxTestData';
+
+// The fixtures' current year is 2026: the page opens on the year of today's date.
+beforeEach(() => { vi.useFakeTimers({ toFake: ['Date'] }); vi.setSystemTime(new Date(2026, 9, 12, 12)); });
+afterEach(() => { vi.useRealTimers(); });
 
 /** An estimate whose household rents a property out: the Déclarations tab then offers the 2044. */
 const rentalEstimate = (): TaxEstimate => ({ ...estimate(), rentalProperties: [{ id: 'p1', name: 'Studio', acquiredIn: 2020 }] });
