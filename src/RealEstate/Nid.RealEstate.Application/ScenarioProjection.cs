@@ -10,10 +10,11 @@ namespace Nid.RealEstate.Application;
 /// Scenario spec §4.2 step 3: the visible properties at today's value as <see cref="RealEstateNetWorth"/> reads it, grown by
 /// (1 + g)^(k/12), and the visible loans as the simulation reads them (<see cref="LoanProjection.ProjectWithEvents"/>). An item
 /// in another currency is converted at today's rate; without one it is left out and its currency named. Projection spec §5.2 adds
+/// (SCI spec) the household's part of each visible SCI, whose house grows at the same rate while its loan and the sums owed stay;
 /// the loans' ends, the properties they free, and the scenario's early repayments and sales (§4.2, §4.3).
 /// </summary>
 public sealed class RealEstateScenarioProjection(
-    IVisibleItems visible, IItemRegistry items, IPropertyStore properties, ILoanStore loans, IValuations valuations,
+    IVisibleItems visible, IItemRegistry items, IPropertyStore properties, ILoanStore loans, ICompanyStore companies, IValuations valuations,
     IHouseholdSettings household, IFxRates fx) : IRealEstateProjection
 {
     public async Task<Result<RealEstateProjection>> ProjectAsync(
@@ -22,7 +23,8 @@ public sealed class RealEstateScenarioProjection(
         var ids = await visible.ForAsync(reader, scope, ct);
         var found = await properties.FindManyAsync(ids, ct);
         var owing = await loans.FindManyAsync(ids, ct);
-        var accesses = await items.FindManyAsync([.. found.Select(p => p.ItemId), .. owing.Select(l => l.ItemId)], ct);
+        var shares = await companies.FindManyAsync(ids, ct);
+        var accesses = await items.FindManyAsync([.. found.Select(p => p.ItemId), .. owing.Select(l => l.ItemId), .. shares.Select(c => c.ItemId)], ct);
         var estimated = await DashboardParts.EstimatesAsync(valuations, found, accesses, ct);
 
         var reference = await household.ReferenceCurrencyAsync(ct);
@@ -42,6 +44,10 @@ public sealed class RealEstateScenarioProjection(
                 values[property.ItemId] = converted;
                 value += converted;
             }
+
+        // Each SCI's latest statement, as the dashboard reads it.
+        var stated = shares.Where(c => accesses.ContainsKey(c.ItemId) && !missing.Contains(Currency.Eur))
+            .Select(c => (c.Partners, Latest: c.Statements.LastOrDefault(s => s.AsOf <= today))).Where(c => c.Latest is not null).ToList();
 
         // Projection spec §6: an event on an item the reader does not see here is ignored (the caller has already dropped it).
         var thisMonth = today.ToYearMonth();
@@ -73,7 +79,14 @@ public sealed class RealEstateScenarioProjection(
         decimal Grown(decimal amount, int k) => amount * Decimals.FromDouble(Math.Pow(1 + growth, k / 12.0));
         // A sold property leaves from its sale's month; without a sale the sum grows as one, as the purchase scenario reads it.
         decimal ValueAt(int k)
-            => Grown(value - sales.Where(s => s.Event.Month <= k).Sum(s => values.GetValueOrDefault(s.Property.ItemId)), k);
+            => Grown(value - sales.Where(s => s.Event.Month <= k).Sum(s => values.GetValueOrDefault(s.Property.ItemId)), k)
+               + stated.Sum(c => CompanyAt(c.Partners, c.Latest!, k));
+        decimal CompanyAt(IReadOnlyList<CompanyPartner> partners, CompanyStatement latest, int k)
+        {
+            var house = Math.Round(Grown(latest.HouseValue, k), 2, MidpointRounding.AwayFromZero);
+            var part = CompanyMath.Of(partners, latest with { HouseValue = house }, today).HouseholdPart;
+            return rates.TryConvert(part, Currency.Eur, reference, today, projected: false, out var converted, out _) ? converted : 0m;
+        }
         // Every rate missing was left out above, so no figure of the loans is null.
         var projected = loanMonths.Months.Select((m, k) => new RealEstateMonth(thisMonth.PlusMonths(k), ValueAt(k), m.Debt ?? 0m, m.Payments ?? 0m)).ToList();
 

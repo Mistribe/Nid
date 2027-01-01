@@ -892,6 +892,15 @@ public class LeakBenchTests(PostgresFixture fixture) : IClassFixture<PostgresFix
                     expectedProperties.Select(i => data.NameOf(i)).OrderBy(n => n, StringComparer.Ordinal),
                     properties.Items.Select(i => data.NameOf(new ItemId(i.Id))).OrderBy(n => n, StringComparer.Ordinal));
 
+                // And for the SCI twins (#932).
+                var companies = System.Text.Json.JsonDocument.Parse(await app.GetRawAsync(actor, $"/api/v1/realestate/companies?scope={scope}")).RootElement;
+                var expectedCompanies = data.ExpectedVisible(
+                    actor, scope == "me" ? VisibilityScope.Mine : VisibilityScope.Household, data.Companies);
+                Assert.Equal(
+                    expectedCompanies.Select(i => data.NameOf(i)).OrderBy(n => n, StringComparer.Ordinal),
+                    companies.GetProperty("companies").EnumerateArray()
+                        .Select(c => data.NameOf(new ItemId(c.GetProperty("id").GetGuid()))).OrderBy(n => n, StringComparer.Ordinal));
+
                 // And for the goal twins.
                 var goals = await app.GetAsync<IdListResponse>(actor, $"/api/v1/goals?scope={scope}");
                 var expectedGoals = data.ExpectedVisible(actor, scope == "me" ? VisibilityScope.Mine : VisibilityScope.Household, data.Goals);
@@ -900,11 +909,11 @@ public class LeakBenchTests(PostgresFixture fixture) : IClassFixture<PostgresFix
                     goals.Items.Select(i => data.NameOf(new ItemId(i.Id))).OrderBy(n => n, StringComparer.Ordinal));
 
                 var expectedAssets = data.ExpectedVisible(actor, scope == "me" ? VisibilityScope.Mine : VisibilityScope.Household, data.Assets);
-                // And the dashboard (2D2a, 3E1): its split lists exactly the visible open envelopes, properties and loans, assets (a private
+                // And the dashboard (2D2a, 3E1): its split lists exactly the visible open envelopes, properties, loans, assets and SCIs (a private
                 // loan only in « me »), and every item named in « À venir » or « À faire » is one this actor may read.
                 var dashboard = System.Text.Json.JsonDocument.Parse(await app.GetRawAsync(actor, $"/api/v1/dashboard?scope={scope}")).RootElement;
                 Assert.Equal(
-                    expectedEnvelopes.Concat(expectedProperties).Concat(expectedLoans).Concat(expectedAssets).Select(i => data.NameOf(i)).OrderBy(n => n, StringComparer.Ordinal),
+                    expectedEnvelopes.Concat(expectedProperties).Concat(expectedLoans).Concat(expectedAssets).Concat(expectedCompanies).Select(i => data.NameOf(i)).OrderBy(n => n, StringComparer.Ordinal),
                     dashboard.GetProperty("envelopeSplit").EnumerateArray()
                         .Select(e => data.NameOf(new ItemId(e.GetProperty("id").GetGuid()))).OrderBy(n => n, StringComparer.Ordinal));
                 foreach (var section in new[] { "upcoming", "todo" })

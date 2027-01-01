@@ -149,7 +149,7 @@ public interface ILoanStore
 }
 
 /// <summary>Spec 3F1 §2: the module's tables an import marks with the file id an entity came from (import-format.md §8).</summary>
-public enum EstateTable { Property, RecurringCost, Tenancy, Loan, Phase, Insurance, Fee, Event, BankRow }
+public enum EstateTable { Property, RecurringCost, Tenancy, Loan, Phase, Insurance, Fee, Event, BankRow, Company }
 
 /// <summary>
 /// A row imported under a file id: its id (the item's for a property or a loan), the property or loan it belongs to (itself

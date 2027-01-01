@@ -11,11 +11,13 @@ namespace Nid.RealEstate.Application;
 /// <summary>
 /// 3E1 spec §2: each visible property for its latest estimate and each visible loan for − its remaining balance, one
 /// <see cref="Holding"/> each, never netted (README §8), so the per-person split follows each item's own shares. Since
-/// 1 January, a property's estimate change is a gain and a loan's principal repaid is paid in. Batched reads spec §3: the
+/// 1 January, a property's estimate change is a gain and a loan's principal repaid is paid in. SCI spec: each visible SCI for the
+/// household's part, what its household partners lent it paid in. Batched reads spec §3: the
 /// items and the estimates are read once for all, whatever their number.
 /// </summary>
 public sealed class RealEstateNetWorth(
-    IVisibleItems visible, IItemRegistry items, IPropertyStore properties, ILoanStore loans, IValuations valuations, IHouseholdCalendar calendar)
+    IVisibleItems visible, IItemRegistry items, IPropertyStore properties, ILoanStore loans, ICompanyStore companies, IValuations valuations,
+    IHouseholdCalendar calendar)
     : INetWorthContribution
 {
     public string Module => "real_estate";
@@ -25,7 +27,8 @@ public sealed class RealEstateNetWorth(
         var ids = await visible.ForAsync(reader, scope, ct);
         var found = await properties.FindManyAsync(ids, ct);
         var owing = await loans.FindManyAsync(ids, ct);
-        var accesses = await items.FindManyAsync([.. found.Select(p => p.ItemId), .. owing.Select(l => l.ItemId)], ct);
+        var shares = await companies.FindManyAsync(ids, ct);
+        var accesses = await items.FindManyAsync([.. found.Select(p => p.ItemId), .. owing.Select(l => l.ItemId), .. shares.Select(c => c.ItemId)], ct);
         // Estimates that cannot be read count as no value, as an envelope's facts: never skipped, so no total is silently partial.
         var estimated = await DashboardParts.EstimatesAsync(valuations, found, accesses, ct);
         var january1 = new LocalDate(today.Year, 1, 1);
@@ -100,6 +103,37 @@ public sealed class RealEstateNetWorth(
                 withoutStart++;
         }
 
+        foreach (var company in shares)
+        {
+            if (!accesses.TryGetValue(company.ItemId, out var item))
+                continue;
+            count++;
+            if (CompanyMath.At(company.Partners, company.Statements, today) is not { } now)
+            {
+                withoutValue++;
+                holdings.Add(new Holding(company.ItemId, "companies", item.DisplayName, null, null, false, DashboardParts.OwnersOf(item)));
+                continue;
+            }
+            DashboardParts.Add(values, Currency.Eur, now.HouseholdPart);
+            if (oldest is null || now.AsOf < oldest)
+                oldest = now.AsOf;
+            if (now.Stale)
+                stale++;
+            holdings.Add(new Holding(company.ItemId, "companies", item.DisplayName, PropertyFacts.MoneyOf(now.HouseholdPart, Currency.Eur), now.AsOf,
+                now.Stale, DashboardParts.OwnersOf(item),
+                ByPerson: now.Partners.Where(p => p.Person is not null).ToDictionary(p => p.Person!.Value, p => p.Total)));
+
+            if (CompanyMath.At(company.Partners, company.Statements, january1) is { Stale: false } start)
+            {
+                var lent = DashboardParts.Lent(now) - DashboardParts.Lent(start);
+                DashboardParts.Add(starts, Currency.Eur, start.HouseholdPart);
+                DashboardParts.Add(nets, Currency.Eur, lent);
+                DashboardParts.Add(gains, Currency.Eur, now.HouseholdPart - start.HouseholdPart - lent);
+            }
+            else
+                withoutStart++;
+        }
+
         return Result.Success(new NetWorthPart(count, withoutValue, stale, oldest, values, starts, nets, gains, holdings, withoutStart));
     }
 
@@ -116,14 +150,16 @@ public sealed class RealEstateNetWorth(
     /// Issue #12: an archived (sold) property or loan counts strictly before its archive day, as a closed envelope. <c>Moved</c>
     /// holds the purchases and sales, so that neither the paid-in nor the value part jumps: a property's price from the first day
     /// it is counted (its purchase, or an earlier first estimate), − a loan's principal from its disbursement on; from its archive day on, − what a property was last counted at, and
-    /// + a loan's balance owed, its principal repaid frozen at its last counted day.
+    /// + a loan's balance owed, its principal repaid frozen at its last counted day. An SCI likewise: it enters at its first
+    /// statement's household part and leaves at its last, what its household partners lent it since paid in.
     /// </summary>
     public async Task<Result<IReadOnlyList<NetWorthPoint>>> NetWorthHistoryAsync(PersonId reader, VisibilityScope scope, IReadOnlyList<LocalDate> dates, CancellationToken ct)
     {
         var ids = await visible.ForAsync(reader, scope, includeArchived: true, ct);
         var found = await properties.FindManyAsync(ids, ct);
         var owing = await loans.FindManyAsync(ids, ct);
-        var accesses = await items.FindManyAsync([.. found.Select(p => p.ItemId), .. owing.Select(l => l.ItemId)], ct);
+        var shares = await companies.FindManyAsync(ids, ct);
+        var accesses = await items.FindManyAsync([.. found.Select(p => p.ItemId), .. owing.Select(l => l.ItemId), .. shares.Select(c => c.ItemId)], ct);
         var estimates = await DashboardParts.EstimatesAsync(valuations, found, accesses, ct);
         var zone = await calendar.ZoneAsync(ct);
         var estimated = new List<(Currency Currency, IReadOnlyList<Valuation> Series, PropertyDetails Details, LocalDate? Archived)>();
@@ -137,6 +173,10 @@ public sealed class RealEstateNetWorth(
                 var terms = LoanReading.Terms(LoanReading.CurrencyOf(item), loan.Contract, loan.Fees, loan.Repayments);
                 owed.Add((terms, LoanReading.Schedule(terms, loan), DashboardParts.ArchiveDay(item, zone)));
             }
+
+        var held = shares.Where(c => accesses.ContainsKey(c.ItemId))
+            .Select(c => (Company: c, First: CompanyMath.Of(c.Partners, c.Statements[0], c.Statements[0].AsOf), Archived: DashboardParts.ArchiveDay(accesses[c.ItemId], zone)))
+            .ToList();
 
         var points = new List<NetWorthPoint>();
         foreach (var date in dates)
@@ -179,6 +219,22 @@ public sealed class RealEstateNetWorth(
                 DashboardParts.Add(values, terms.Currency, -figures.Balance);
                 DashboardParts.Add(nets, terms.Currency, figures.PrincipalRepaid);
             }
+            foreach (var (company, first, archived) in held)
+            {
+                if (date < first.AsOf || archived is { } a && a <= first.AsOf)
+                    continue; // not yet stated, or never counted
+                var gone = archived is { } closed && date >= closed;
+                var figures = CompanyMath.At(company.Partners, company.Statements, gone ? archived!.Value.PlusDays(-1) : date)!;
+                DashboardParts.Add(moved, Currency.Eur, first.HouseholdPart);
+                DashboardParts.Add(nets, Currency.Eur, DashboardParts.Lent(figures) - DashboardParts.Lent(first));
+                if (gone)
+                {
+                    DashboardParts.Add(moved, Currency.Eur, -figures.HouseholdPart);
+                    continue;
+                }
+                count++;
+                DashboardParts.Add(values, Currency.Eur, figures.HouseholdPart);
+            }
             points.Add(new NetWorthPoint(date, values, nets, count, moved));
         }
         return Result.Success<IReadOnlyList<NetWorthPoint>>(points);
@@ -198,6 +254,9 @@ internal static class DashboardParts
         => sums[currency] = sums.GetValueOrDefault(currency) + amount;
 
     public static IReadOnlyList<OwnerShare> OwnersOf(ItemAccess item) => item.Owners.Select(o => new OwnerShare(o.PersonId, o.ShareBp)).ToList();
+
+    /// <summary>What an SCI owes its household partners.</summary>
+    public static decimal Lent(CompanyFigures figures) => figures.Partners.Where(p => p.Person is not null).Sum(p => p.Owed);
 
     /// <summary>Issue #12: the household's day an item was archived on; it counts strictly before it.</summary>
     public static LocalDate? ArchiveDay(ItemAccess item, DateTimeZone zone) => item.ArchivedAt?.InZone(zone).Date;

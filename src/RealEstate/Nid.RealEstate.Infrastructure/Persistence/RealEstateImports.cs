@@ -13,7 +13,7 @@ internal interface IImportMarked
     Guid? ImportedBy { get; set; }
 }
 
-/// <summary>Spec 3F1 §2: the marks of the module's nine tables; the rows themselves are written by <see cref="PropertyStore"/> and <see cref="LoanStore"/>.</summary>
+/// <summary>Spec 3F1 §2: the marks of the module's ten tables; the rows themselves are written by their stores.</summary>
 public sealed class RealEstateImports(RealEstateDbContext db) : IRealEstateImports
 {
     public Task<IReadOnlyDictionary<string, IReadOnlyList<ImportedEstateRow>>> FindAsync(EstateTable table, IReadOnlyCollection<string> refs, CancellationToken ct)
@@ -27,6 +27,7 @@ public sealed class RealEstateImports(RealEstateDbContext db) : IRealEstateImpor
             EstateTable.Insurance => Find(db.Insurances, refs, r => (r.Id, r.LoanItemId), ct),
             EstateTable.Fee => Find(db.Fees, refs, r => (r.Id, r.LoanItemId), ct),
             EstateTable.Event => Find(db.Events, refs, r => (r.Id, r.LoanItemId), ct),
+            EstateTable.Company => Find(db.Companies, refs, r => (r.ItemId, r.ItemId), ct),
             EstateTable.BankRow => Find(db.BankSchedule, refs, r => (r.Id, r.LoanItemId), ct),
             _ => throw new ArgumentOutOfRangeException(nameof(table)),
         };
@@ -40,6 +41,7 @@ public sealed class RealEstateImports(RealEstateDbContext db) : IRealEstateImpor
             EstateTable.RecurringCost => await Marks(db.RecurringCosts.Where(r => ids.Contains(r.PropertyItemId)), r => r.Id, ct),
             EstateTable.Tenancy => await Marks(db.Tenancies.Where(r => ids.Contains(r.PropertyItemId)), r => r.Id, ct),
             EstateTable.Loan => await Marks(db.Loans.Where(r => ids.Contains(r.ItemId)), r => r.ItemId, ct),
+            EstateTable.Company => await Marks(db.Companies.Where(r => ids.Contains(r.ItemId)), r => r.ItemId, ct),
             EstateTable.Fee => await Marks(db.Fees.Where(r => ids.Contains(r.LoanItemId)), r => r.Id, ct),
             EstateTable.Event => await Marks(db.Events.Where(r => ids.Contains(r.LoanItemId)), r => r.Id, ct),
             _ => throw new ArgumentOutOfRangeException(nameof(table), "A phase's, an insurance's or a bank row's mark is read with its loan (LoanPhaseEntry.Import, StoredBankRow.Import)."),
@@ -55,6 +57,7 @@ public sealed class RealEstateImports(RealEstateDbContext db) : IRealEstateImpor
             EstateTable.RecurringCost => await db.RecurringCosts.SingleAsync(r => r.Id == id, ct),
             EstateTable.Tenancy => await db.Tenancies.SingleAsync(r => r.Id == id, ct),
             EstateTable.Loan => await db.Loans.SingleAsync(r => r.ItemId == id, ct),
+            EstateTable.Company => await db.Companies.SingleAsync(r => r.ItemId == id, ct),
             EstateTable.Fee => await db.Fees.SingleAsync(r => r.Id == id, ct),
             EstateTable.Event => await db.Events.SingleAsync(r => r.Id == id, ct),
             _ => throw new ArgumentOutOfRangeException(nameof(table), "A phase's, an insurance's or a bank row's mark is written with its loan's contract or table."),

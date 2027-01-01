@@ -53,6 +53,7 @@ Un **seul format** sert à trois usages :
 | `security_breakdowns` | tableau | Module Investments : les répartitions par région et par secteur des supports (§5.8) |
 | `properties`, `property_recurring_costs`, `tenancies` | tableaux | Module RealEstate, le bien (`realestate/README.md` §10) |
 | `loans`, `loan_phases`, `loan_insurances`, `loan_fees`, `loan_events`, `loan_bank_schedule` | tableaux | Module RealEstate, les crédits (`realestate/loans.md` §10) ; `loan_bank_schedule` livrée en 3F2 (§12bis) |
+| `companies` | tableau | Module RealEstate : une SCI avec ses associés et ses situations (§5.11) |
 | `subscription_insurances` | tableau | Module Abonnements : l'assurance d'un abonnement (§5.3bis), appliquée après `properties`, que l'assurance peut nommer |
 | `assets` | tableau | Module Autres biens (#186) : un véhicule, un métal précieux, une œuvre d'art, un objet de collection ou un autre bien, avec ses valorisations dans `valuations` (§5.10) |
 | `income_sources`, `income_phases` | tableaux | Module Revenus (`income-data-model.md` §9) |
@@ -376,6 +377,25 @@ Les biens que la personne lit, archivés compris (#186). La valeur d'un bien vie
 | `visibility`, `share_level`, `ownership`, `closed` | | Comme `goals` |
 
 **Règles** : comme `goals` (§8) — inchangée, en conflit, ou remplacée quand l'import remplace. **Une valeur est toujours présente** : un bien sans `purchase_price` doit être nommé par au moins une valorisation du même fichier, sinon `assets.value_required` sur sa ligne. La règle ne regarde que le fichier : les valorisations déjà enregistrées ne la satisfont pas, même au remplacement. Le bien passe juste après `persons` (ordre 5) : un abonnement du fichier peut le nommer (`subscriptions[i].asset`, §5.3), et `valuations` le nomme ensuite.
+
+### 5.11 `companies` (SCI)
+
+Une entité par SCI, ses associés et ses situations dedans : un remplacement la prend entière (`realestate/companies.md`).
+
+| Champ | Type | Remarques |
+|---|---|---|
+| `id` | string | |
+| `name`, `house_label` | string | 1 à 100 caractères |
+| `note` | string? | |
+| `partners` | tableau | `{ id, person? ou name?, shares }`, au moins une personne du foyer. `id` ne sert qu'à relier les sommes dues, dans cette SCI ; `person` est une `ref` de `persons` ; `name` est le nom d'un associé hors du foyer ; `shares` est un entier ≥ 1 |
+| `statements` | tableau | `{ as_of, house_value, loan_balance, owed?, note? }`, au moins une, une par date (`realestate.statement_exists`), non future. `owed` : `[{ partner, amount }]`, `partner` étant l'`id` d'un associé (sinon `import.unresolved_reference`) |
+| `visibility`, `share_level` | | Comme `goals` |
+
+Les montants sont `{ amount, currency }`, en `EUR` seulement (`core.currency_mismatch` sinon). Les autres règles sont celles des écrans (`realestate.invalid_company_field`, au champ).
+
+**Détenteurs** : pas de champ `ownership`, ils sont déduits des associés du foyer. Avec `replace`, changer les associés demande d'en être un ; le niveau de partage `edit` suffit pour les situations.
+
+**Export** : les SCI que la personne lit, archivées comprises, par nom puis `id` (dérivé `sci-`) ; les associés dans leur ordre, sous `partner-1`, `partner-2`… Le nom d'un associé hors du foyer est dans le fichier. Aucune autre section ne nomme une SCI.
 
 ## 6. Résolution des personnes
 

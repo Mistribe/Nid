@@ -12,6 +12,7 @@ namespace Nid.RealEstate.Application.Import;
 [JsonSerializable(typeof(LoanEventRecord))]
 [JsonSerializable(typeof(LoanBankScheduleRecord))]
 [JsonSerializable(typeof(PropertyRecord))]
+[JsonSerializable(typeof(CompanyRecord))]
 [JsonSerializable(typeof(PropertyRecurringCostRecord))]
 [JsonSerializable(typeof(TenancyRecord))]
 internal sealed partial class RealEstateFileJson : JsonSerializerContext
