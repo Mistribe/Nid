@@ -48,6 +48,23 @@ public class CoreSourceTests(PostgresFixture fixture) : IClassFixture<PostgresFi
     }
 
     [Fact]
+    public async Task A_stale_SCI_is_not_the_routine_s()
+    {
+        await using var app = await NidApp.StartAsync(fixture);
+        var created = await app.RawAsync(app.AdultA, HttpMethod.Post, "/api/v1/realestate/companies", new
+        {
+            name = "SCI Les Tilleuls", houseLabel = "Maison", visibility = "shared",
+            partners = new object[] { new { id = Guid.NewGuid(), personId = app.AdultA.Value, shares = 100 } },
+            statement = new { asOf = "2024-01-01", houseValue = "300000", loanBalance = "0", owed = Array.Empty<object>() },
+        });
+        Assert.True(created.IsSuccessStatusCode, await created.Content.ReadAsStringAsync(TestContext.Current.CancellationToken));
+        var dashboard = JsonDocument.Parse(await app.GetRawAsync(app.AdultA, "/api/v1/dashboard?scope=me")).RootElement;
+        Assert.Contains(dashboard.GetProperty("todo").EnumerateArray(), t => t.GetProperty("module").GetString() == "companies");
+
+        Assert.Empty(await SignalsAsync(app, app.AdultA));
+    }
+
+    [Fact]
     public async Task An_envelope_without_value_counts_too()
     {
         await using var app = await NidApp.StartAsync(fixture);

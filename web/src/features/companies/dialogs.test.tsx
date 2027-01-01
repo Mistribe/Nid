@@ -124,6 +124,19 @@ describe('the SCI dialogs', () => {
     }]));
   });
 
+  it('does not turn a recorded partner into someone else: removing one and adding another says what happens to the sums', async () => {
+    const { user } = await open();
+    const dialog = await menu(user, 'Modifier les associés');
+    const row = (n: number) => within(dialog.getByRole('group', { name: `Associé ${n}` }));
+
+    expect(row(1).getByRole('combobox', { name: 'Personne' })).toBeDisabled();
+    expect(row(1).queryByRole('radio')).not.toBeInTheDocument();
+    expect(row(3).getByLabelText('Nom')).toBeEnabled(); // a name may be corrected
+    await user.click(dialog.getByRole('button', { name: 'Ajouter un associé' }));
+    expect(row(4).getByRole('radio', { name: 'Un proche hors du foyer' })).toBeEnabled();
+    expect(row(4).getByRole('combobox', { name: 'Personne' })).toBeEnabled();
+  });
+
   it('shows the server’s refusal to drop a partner it owes', async () => {
     server.use(http.patch('*/api/v1/realestate/companies/:id', () => refusal(422, 'realestate.partner_owed', '#/partners')));
     const { user } = await open();

@@ -181,6 +181,9 @@ public sealed class EditCompanyHandler(
         // Any change of theirs takes an owner, even one the owners' basis points do not show (an outside partner's shares).
         if (!partners.SequenceEqual(company.Partners) && !rules.CanCreate(person, item.Owners))
             return Result.Failure<ItemId>(new UnauthorizedFailure("Only the SCI's household partners change its partners.", null));
+        // A line given to someone else is a departure and an arrival: what the SCI owes stays with the person who lent it.
+        var before = company.Partners.ToDictionary(p => p.Id, p => p.Person);
+        partners = partners.Select(p => before.TryGetValue(p.Id, out var was) && was == p.Person ? p : p with { Id = Guid.CreateVersion7() }).ToList();
         var left = company.Partners.Select(p => p.Id).Except(partners.Select(p => p.Id)).ToList();
         if (left.Any(p => company.Statements[^1].Owed.GetValueOrDefault(p) > 0m))
             return Result.Failure<ItemId>(CompanyCheck.Refuse(CompanyCodes.PartnerOwed, "The SCI still owes this partner money in its latest statement.", "partners"));
@@ -192,9 +195,7 @@ public sealed class EditCompanyHandler(
         if (replaced.TryGetFailure(out failure))
             return Result.Failure<ItemId>(CompanyCheck.AtPartners(failure!));
 
-        var known = company.Partners.Select(p => p.Id).ToHashSet();
-        await companies.UpdateAsync(command.ItemId, command.HouseLabel, command.Note,
-            partners.Select(p => known.Contains(p.Id) ? p : p with { Id = Guid.CreateVersion7() }).ToList(), ct);
+        await companies.UpdateAsync(command.ItemId, command.HouseLabel, command.Note, partners, ct);
         return Result.Success(command.ItemId);
     }
 }

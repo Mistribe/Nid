@@ -48,7 +48,7 @@ function Form({ company, titleId, done, reload }: CompanyFormProps) {
     <FormProvider {...form}>
       <form aria-labelledby={titleId} noValidate onSubmit={(ev) => { ev.stopPropagation(); void submit(ev); }} className="space-y-4">
         <DialogProblem problem={errors.problem} error={save.error} reload={reload} />
-        <PartnersFields blocked={(row) => (owes(company.statements[0], row.partnerId) ? t('company_form.still_owed') : undefined)} />
+        <PartnersFields recorded={company.partners.map((p) => p.id)} blocked={(row) => (owes(company.statements[0], row.partnerId) ? t('company_form.still_owed') : undefined)} />
         <p role="status" className="text-sm text-status-warning-text">
           {losing.length > 0 ? t('company_form.sums_lost', { names: new Intl.ListFormat('fr-FR').format(losing.map((p) => nameOf(p))) }) : null}
         </p>

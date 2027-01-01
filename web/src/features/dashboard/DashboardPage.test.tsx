@@ -353,6 +353,21 @@ describe('DashboardPage', () => {
     expect(screen.queryByRole('link', { name: /à faire/ })).not.toBeInTheDocument();
   });
 
+  const staleCompany = (id: string, name: string) => todoItem({ kind: 'stale_value', module: 'companies', id, name });
+
+  it('links an SCI to update to its page, outside the routine, which does not hold it', async () => {
+    serve(dashboard({ todo: [staleCompany('00000000-0000-7000-8000-0000000000f1', 'SCI Les Tilleuls')] }));
+    await renderApp('/dashboard');
+    expect(await screen.findByRole('link', { name: 'SCI à mettre à jour : SCI Les Tilleuls' })).toHaveAttribute('href', '/companies/00000000-0000-7000-8000-0000000000f1');
+    expect(screen.queryByRole('link', { name: /chose/ })).not.toBeInTheDocument();
+  });
+
+  it('links several SCIs to update to the list', async () => {
+    serve(dashboard({ todo: [staleCompany('00000000-0000-7000-8000-0000000000f1', 'SCI A'), staleCompany('00000000-0000-7000-8000-0000000000f2', 'SCI B')] }));
+    await renderApp('/dashboard');
+    expect(await screen.findByRole('link', { name: '2 SCI à mettre à jour' })).toHaveAttribute('href', '/properties?tab=list');
+  });
+
   const unpaid = (id: string, name: string) => todoItem({ kind: 'realestate.rent_arrears', module: 'properties', id, name, on: '2025-11-15' });
 
   it('links an unpaid rent to its property’s rental tab (#716)', async () => {

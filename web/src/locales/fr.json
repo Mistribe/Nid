@@ -239,6 +239,8 @@
     "notice_income_gap_other": "Renseigner la suite de {{count}} revenus",
     "notice_rent_arrears_one": "Loyer impayé : {{name}}",
     "notice_rent_arrears_other": "Loyers impayés sur {{count}} biens",
+    "notice_stale_company_one": "SCI à mettre à jour : {{name}}",
+    "notice_stale_company_other": "{{count}} SCI à mettre à jour",
     "notice_expected_documents_one": "{{count}} document attendu",
     "notice_expected_documents_other": "{{count}} documents attendus",
     "empty_title": "Bienvenue dans Nid",

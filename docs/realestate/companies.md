@@ -23,10 +23,10 @@ Toutes sont dans le journal d'audit, rattachées à l'`item`.
 ## 3. Règles
 
 - **Associés** (`realestate.invalid_company_field`) : au moins une personne du foyer ; une même personne une seule fois ; des parts entières. Le total est leur somme, jamais saisi.
-- **Retirer un associé** encore créancier dans la dernière situation est refusé (`realestate.partner_owed`). Sinon, les sommes que les situations plus anciennes lui devaient partent avec lui.
+- **Retirer un associé** encore créancier dans la dernière situation est refusé (`realestate.partner_owed`). Sinon, les sommes que les situations plus anciennes lui devaient partent avec lui. Donner la ligne d'un associé à quelqu'un d'autre (une autre personne, ou un proche hors du foyer) compte comme un départ et une arrivée ; corriger le nom d'un proche n'en est pas un.
 - **Situation** : datée au plus tard d'aujourd'hui, une par date (`realestate.statement_exists`) ; la dernière restante ne se supprime pas (`realestate.last_statement`).
 - La répartition actuelle des parts vaut pour toute l'histoire (`../core-data-model.md` §4.2).
-- Chaque écriture porte la version lue ; dépassée, elle est refusée (409, `realestate.company_conflict`).
+- Modifier la SCI, ses associés ou une situation porte la version lue ; dépassée, l'écriture est refusée (409, `realestate.company_conflict`). La suppression porte celle de l'`item`, que de nouvelles situations ne changent pas ; l'archivage n'en porte pas.
 
 ## 4. Valeur à une date
 

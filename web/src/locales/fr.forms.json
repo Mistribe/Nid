@@ -38,6 +38,7 @@
     "subscriptions_invalid_property": "Ce bien n’existe pas ou n’est pas accessible.",
     "subscriptions_unknown_provider": "Ce fournisseur n’existe pas ou ne peut pas être choisi.",
     "core_share_sum": "Les parts des propriétaires doivent faire 100 % au total.",
+    "core_private_dependent": "Un élément privé ne peut pas appartenir à un enfant seul : aucun des deux adultes ne le verrait.",
     "core_private_single_owner": "Un élément privé n’a qu’un seul propriétaire.",
     "investments_envelope_financed": "Un crédit finance cette SCPI : retirez ce lien dans le crédit avant de changer son type.",
     "investments_plan_owner": "Un PEE ou un PER collectif appartient à un seul salarié : choisissez un adulte comme unique propriétaire.",

@@ -99,18 +99,40 @@ public class CompanyEndpointTests(PostgresFixture fixture) : IClassFixture<Postg
     public async Task Two_partners_exchanged_in_one_edit_are_saved()
     {
         await using var app = await NidApp.StartAsync(fixture);
-        var id = await NewCompanyAsync(app, Tilleuls(app));
+        var id = await NewCompanyAsync(app, Body(Statement("2025-10-01"), "shared", Partner(app.AdultA, 300), Partner(app.AdultB, 700)));
         var company = await CompanyAsync(app, id);
-        var alice = Line(company, app.AdultA).GetProperty("id");
-        var bob = Line(company, app.AdultB).GetProperty("id");
 
         await OkAsync(await EditAsync(app, id, Version(company),
         [
-            new { id = alice, personId = app.AdultB.Value, shares = 400 }, new { id = bob, personId = app.AdultA.Value, shares = 400 },
-            new { id = Line(company, "Paul").GetProperty("id"), name = "Paul", shares = 200 },
+            new { id = Line(company, app.AdultA).GetProperty("id"), personId = app.AdultB.Value, shares = 300 },
+            new { id = Line(company, app.AdultB).GetProperty("id"), personId = app.AdultA.Value, shares = 700 },
         ]));
 
-        Assert.Equal("10000.00", S(Line(await CompanyAsync(app, id), app.AdultB), "owed"));
+        Assert.Equal(700, Shares(Line(await CompanyAsync(app, id), app.AdultA)));
+    }
+
+    [Fact]
+    public async Task A_partner_still_owed_money_cannot_become_someone_else()
+    {
+        await using var app = await NidApp.StartAsync(fixture);
+        var id = await NewCompanyAsync(app, Tilleuls(app));
+        var company = await CompanyAsync(app, id);
+        object[] Given(JsonElement read) =>
+        [
+            new { id = Line(read, app.AdultA).GetProperty("id"), name = "Jeanne", shares = 400 },
+            new { id = Line(read, app.AdultB).GetProperty("id"), personId = app.AdultB.Value, shares = 400 },
+            new { id = Line(read, "Paul").GetProperty("id"), name = "Paul", shares = 200 },
+        ];
+
+        var refused = await EditAsync(app, id, Version(company), Given(company));
+        Assert.Equal(HttpStatusCode.UnprocessableEntity, refused.StatusCode);
+        Assert.Contains("realestate.partner_owed", await refused.Content.ReadAsStringAsync(TestContext.Current.CancellationToken), StringComparison.Ordinal);
+
+        // Owed only in an older statement: she leaves with that sum, the newcomer never lent it.
+        await OkAsync(await StateAsync(app, id, Version(company), Statement("2025-10-10")));
+        company = await CompanyAsync(app, id);
+        await OkAsync(await EditAsync(app, id, Version(company), Given(company)));
+        Assert.All((await CompanyAsync(app, id)).GetProperty("statements").EnumerateArray(), s => Assert.Empty(s.GetProperty("owed").EnumerateArray()));
     }
 
     [Fact]
