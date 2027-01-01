@@ -49,7 +49,7 @@ describe('CompanyDetailPage', () => {
   it('opens on « Associés » and lists the statements, newest first, under « Historique »', async () => {
     const { user } = await open();
 
-    expect(screen.getAllByRole('tab').map((x) => x.textContent)).toEqual(['Associés', 'Historique']);
+    expect(screen.getAllByRole('tab').map((x) => x.textContent)).toEqual(['Associés', 'Historique', 'Succession']);
     expect(screen.getByRole('tab', { name: 'Associés' })).toHaveAttribute('aria-selected', 'true');
     await user.click(screen.getByRole('tab', { name: 'Historique' }));
     const rows = within(await screen.findByRole('table', { name: 'Situations de la SCI' })).getAllByRole('row').slice(1);
