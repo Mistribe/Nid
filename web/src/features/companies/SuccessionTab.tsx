@@ -148,7 +148,7 @@ function ScenarioView({ scenario, succession, choice }: { scenario: Scenario; su
   const split = scenario.heirs.some((h) => h.use || h.bare);
   const linkOf = (h: Heir) => (isLink(h.link) ? t(`family.link.${h.link}`) : '');
   const part = (h: Heir) => [h.full, h.bare ? t(h.bare === '1' ? 'succession.bare_all' : 'succession.bare', { part: h.bare }) : null, h.use ? t(h.use === '1' ? 'succession.use_all' : 'succession.use', { part: h.use }) : null]
-    .filter(Boolean).join(' + ').replace('.', ',');
+    .filter(Boolean).join(' + ').replaceAll('.', ',');
   const allowance = (h: Heir) => (h.link === 'partner' ? t('succession.exempt') : euros(h.allowance));
   return (
     <Section title={title}>

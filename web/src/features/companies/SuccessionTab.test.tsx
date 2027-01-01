@@ -91,6 +91,12 @@ describe('SuccessionTab', () => {
     await expectNoAxeViolations(container);
   });
 
+  it('writes every percentage of a part with a comma', async () => {
+    const [first, ...others] = BOBS.scenarios;
+    await open({ ...BOBS, scenarios: [{ ...first!, heirs: first!.heirs.map((h) => ({ ...h, full: '10.5%', bare: '44.75%', use: null })) }, ...others] }, PART_BOB);
+    expect((await screen.findAllByText('10,5% + 44,75% en nue-propriété')).length).toBeGreaterThan(0);
+  });
+
   it('shows the spouse’s two options without recommending one, and life insurance apart', async () => {
     const { container, user } = await open(BOBS, PART_BOB);
 

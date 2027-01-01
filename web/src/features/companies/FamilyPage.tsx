@@ -42,7 +42,8 @@ export function FamilyPage() {
   const { $api } = useApi();
   const { id, partnerId } = useParams({ from: '/companies/$id/partners/$partnerId/family' });
   const company = $api.useQuery('get', COMPANY, { params: { path: { id } } });
-  const family = $api.useQuery('get', COMPANY_FAMILY, { params: { path: { id, partnerId } } });
+  // Not kept once the page closes: the form starts from the first answer it gets, which must not be the one from before a save.
+  const family = $api.useQuery('get', COMPANY_FAMILY, { params: { path: { id, partnerId } } }, { gcTime: 0 });
   const nameOf = usePartnerName();
   const partner = company.data?.partners.find((p) => p.id === partnerId);
   const crumbs = [{ label: t('nav.properties'), to: '/properties' as const }, ...(company.data ? [{ label: company.data.name, to: '/companies/$id' as const, params: { id } }] : [])];
@@ -67,7 +68,7 @@ function FamilyForm({ company, partner, name, view }: { company: CompanyDetail; 
   const outside = !partner.personId;
   // The version read with the values shown: a later refetch must not let this form overwrite what it did not show.
   const [read] = useState(view);
-  const form = useForm<FamilyValues>({ resolver: zodResolver(familySchema(t, company, outside)), defaultValues: familyValues(read, outside) });
+  const form = useForm<FamilyValues>({ resolver: zodResolver(familySchema(t, company, outside)), defaultValues: familyValues(read, company, outside) });
   const [reveal, setReveal] = useState<{ step: string } | null>(null);
   const pathOf = useRef<(server: string) => string | undefined>(() => undefined);
   const errors = useSubmitErrors(form.setError, (path) => pathOf.current(path) as Path | undefined);
@@ -296,7 +297,7 @@ function GiftsAndWill({ married, name, ...people }: PeopleProps & { married: boo
             {values.willTo === 'other' ? (
               <Person {...people} at="willOther" legend={t('family.will_other')}>
                 <Controller name="willLink" render={({ field: link, fieldState }) => (
-                  <Field label={t('family.link_label', { name })} error={fieldState.error?.message}>{(c) => <SelectField {...c} value={link.value as string} onValueChange={link.onChange} options={links} placeholder={t('family.pick')} />}</Field>
+                  <Field label={t('family.link_label', { name })} hint={t('family.link_hint')} error={fieldState.error?.message}>{(c) => <SelectField {...c} value={link.value as string} onValueChange={link.onChange} options={links} placeholder={t('family.pick')} />}</Field>
                 )} />
               </Person>
             ) : null}

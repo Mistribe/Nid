@@ -114,8 +114,10 @@ describe('the SCI dialogs', () => {
     await user.click(dialog.getByRole('button', { name: 'Retirer Alice' }));
     expect(within(dialog.getByRole('group', { name: 'Associé 1' })).getByText(/La SCI lui doit encore de l’argent/)).toBeInTheDocument();
     expect(dialog.queryByText(/seront supprimées/)).not.toBeInTheDocument();
+    expect(dialog.queryByText(/situation familiale/)).not.toBeInTheDocument();
     await user.click(dialog.getByRole('button', { name: 'Retirer Paul' }));
     expect(dialog.getByText(/Les sommes qu’elle devait à Paul dans d’anciennes situations seront supprimées/)).toBeInTheDocument();
+    expect(dialog.getByText('La situation familiale de Paul, ses donations et son testament, s’ils sont renseignés, seront effacés aussi.')).toBeInTheDocument();
     await user.click(dialog.getByRole('button', { name: 'Enregistrer' }));
 
     await waitFor(() => expect(sent).toEqual([{

@@ -82,6 +82,7 @@
     "twice_partner": "Cette personne est déjà associée.",
     "still_owed": "La SCI lui doit encore de l’argent : ramenez cette somme à 0 dans une nouvelle situation avant de retirer cet associé.",
     "sums_lost": "Les sommes qu’elle devait à {{names}} dans d’anciennes situations seront supprimées.",
+    "family_lost": "La situation familiale de {{names}}, ses donations et son testament, s’ils sont renseignés, seront effacés aussi.",
     "partners_hint": "Les parts sont écrites dans les statuts de la SCI.",
     "date": "Date",
     "house_value": "Valeur de la maison",
@@ -174,6 +175,7 @@
     "percent_format": "Un pourcentage entre 0 et 100, avec deux décimales au plus.",
     "will_other": "Cette personne",
     "link_label": "Son lien avec {{name}}",
+    "link_hint": "Nid ne sait pas calculer les droits d’un petit-enfant ou d’un grand-parent : ne les indiquez pas ici.",
     "link": {
       "partner": "conjoint ou conjointe",
       "child": "enfant",
@@ -274,6 +276,6 @@
     "taxable": "Montant imposé",
     "bracket": "{{rate}} % de {{amount}}",
     "not_counted": "Ce que Nid ne compte pas",
-    "not_counted_list": "Ces cas peuvent réduire les droits : l’abattement de 20 % sur la résidence principale, une décote sur les parts de la SCI, un handicap, un frère ou une sœur qui vivait avec la personne décédée. Nid ne calcule pas non plus les droits sur l’assurance-vie, ni les petits-enfants qui prennent la place d’un enfant décédé."
+    "not_counted_list": "Ces cas peuvent réduire les droits : l’abattement de 20 % sur la résidence principale, une décote sur les parts de la SCI, un handicap, un frère ou une sœur qui vivait avec la personne décédée. Nid ne calcule pas non plus les droits sur l’assurance-vie, ni ceux d’un petit-enfant ou d’un grand-parent, même à la place d’un enfant décédé."
   }
 }

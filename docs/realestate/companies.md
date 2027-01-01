@@ -103,4 +103,4 @@ Un testament est servi d'abord, dans la limite de ce que la loi laisse libre : 1
 
 **À savoir** (`warnings`) : `negative_shares`, `will_capped`, `gifts_unequal`, `gift_2027` (un don d'argent de 2027, dont le rappel n'est pas confirmé), `family_return`, `partner_part_may_differ`, `couple_assets`, `pacs_no_will`, `per_in_estate`, `value_missing`, `valuation_stale`.
 
-**Non compté** : l'abattement de 20 % sur la résidence principale, une décote sur les parts, un handicap, un frère ou une sœur qui vivait avec l'associé, les droits sur l'assurance-vie, les petits-enfants qui remplacent un enfant décédé, les clauses d'agrément des statuts.
+**Non compté** : l'abattement de 20 % sur la résidence principale, une décote sur les parts, un handicap, un frère ou une sœur qui vivait avec l'associé, les droits sur l'assurance-vie, les petits-enfants qui remplacent un enfant décédé, un petit-enfant ou un grand-parent cité dans un testament (le formulaire dit de ne pas les indiquer), les clauses d'agrément des statuts.

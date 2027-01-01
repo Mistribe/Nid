@@ -111,6 +111,7 @@ describe('FamilyPage', () => {
     await answer(user, 'Y a-t-il un testament ?', 'Oui');
     await pick(user, 'En faveur de', 'Quelqu’un d’autre');
     await who(user, 'Cette personne', 'Paul (associé de la SCI)');
+    expect(screen.getByText('Nid ne sait pas calculer les droits d’un petit-enfant ou d’un grand-parent : ne les indiquez pas ici.')).toBeInTheDocument();
     await pick(user, 'Son lien avec Bob', 'frère ou sœur');
     await user.type(screen.getByLabelText('Part de la succession, en %'), '12,5');
     await next(user);
@@ -148,6 +149,46 @@ describe('FamilyPage', () => {
       { link: 'child', name: 'Marc', ofCouple: false, gifts: [{ on: '2020-01-15', amount: '5000.00', exempt: false }] },
     ]));
     expect(sent?.otherAssets).toBe('150000.00');
+  }, 30_000);
+
+  it('reopens on what was just saved, with the version to correct it', async () => {
+    let view = familyView({ set: true, otherAssets: '150000.00', relatives: PAULS_RELATIVES });
+    const { user, router } = await open(PART_PAUL);
+    server.use(
+      http.get('*/api/v1/realestate/companies/:id/partners/:partner/family', () => HttpResponse.json(view)),
+      http.get('*/api/v1/realestate/companies/:id/partners/:partner/succession', () => new HttpResponse(null, { status: 404 })),
+      http.put('*/api/v1/realestate/companies/:id/partners/:partner/family', async ({ request }) => {
+        sent = (await request.json()) as FamilyBody;
+        view = { ...view, version: view.version + 1, otherAssets: '350000.00' };
+        return HttpResponse.json({ id: COMPANY });
+      }),
+    );
+    await answer(user, 'Situation de Paul', 'Ni mariage ni PACS');
+    for (let step = 0; step < 3; step++) await next(user);
+    await user.type(await screen.findByLabelText('Autres biens, en euros'), '350000');
+    await user.click(screen.getByRole('button', { name: 'Enregistrer' }));
+    await waitFor(() => expect(router.state.location.pathname).toBe(`/companies/${COMPANY}`));
+
+    await router.navigate({ to: '/companies/$id/partners/$partnerId/family', params: { id: COMPANY, partnerId: PART_PAUL } });
+    expect(await screen.findByRole('radio', { name: 'Ni mariage ni PACS' })).toBeChecked();
+    for (let step = 0; step < 3; step++) await next(user);
+    expect(await screen.findByLabelText('Autres biens, en euros')).toHaveValue('350000,00');
+    await user.click(screen.getByRole('button', { name: 'Enregistrer' }));
+    await waitFor(() => expect(sent?.version).toBe(8));
+  }, 30_000);
+
+  it('leaves blank the questions the recorded answers never asked', async () => {
+    const { user } = await open(PART_PAUL, { set: true, union: 'pacs', otherAssets: '0.00', relatives: [
+      { link: 'partner', personId: BOB, partnerId: null, name: null, birthDate: null, ofCouple: false, gifts: [], willPercent: null }, ...PAULS_RELATIVES] });
+    await answer(user, 'Situation de Paul', 'Mariage');
+    await answer(user, 'Contrat de mariage', 'Sans contrat');
+    for (const question of ['À qui sont les parts de Paul ?', 'À qui sont les parts de l’autre membre du couple ?'])
+      for (const radio of within(screen.getByRole('radiogroup', { name: question })).getAllByRole('radio')) expect(radio).not.toBeChecked();
+    await answer(user, 'À qui sont les parts de Paul ?', 'Au couple');
+    await answer(user, 'À qui sont les parts de l’autre membre du couple ?', 'Au couple');
+    await next(user);
+    await screen.findByDisplayValue('Marc');
+    for (const name of ['Oui', 'Non']) expect(group('Enfant 1').getByRole('radio', { name })).not.toBeChecked();
   }, 30_000);
 
   it('refuses the same person twice, and a server refusal opens the step that holds the field', async () => {

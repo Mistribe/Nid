@@ -34,7 +34,9 @@ function Form({ company, titleId, done, reload }: CompanyFormProps) {
   const owes = (statement: CompanyDetail['statements'][number] | undefined, partner: string) =>
     statement?.owed.some((o) => o.partnerId === partner && directionOf(o.amount) !== 'flat') === true;
   const kept = new Set(form.watch('partners').map((p) => p.partnerId));
-  const losing = company.partners.filter((p) => !kept.has(p.id) && company.statements.some((s) => owes(s, p.id)));
+  const removed = company.partners.filter((p) => !kept.has(p.id));
+  const losing = removed.filter((p) => company.statements.some((s) => owes(s, p.id)));
+  const names = (partners: typeof removed) => new Intl.ListFormat('fr-FR').format(partners.map((p) => nameOf(p)));
 
   const submit = form.handleSubmit(({ partners }) => {
     errors.clear();
@@ -49,9 +51,10 @@ function Form({ company, titleId, done, reload }: CompanyFormProps) {
       <form aria-labelledby={titleId} noValidate onSubmit={(ev) => { ev.stopPropagation(); void submit(ev); }} className="space-y-4">
         <DialogProblem problem={errors.problem} error={save.error} reload={reload} />
         <PartnersFields recorded={company.partners.map((p) => p.id)} blocked={(row) => (owes(company.statements[0], row.partnerId) ? t('company_form.still_owed') : undefined)} />
-        <p role="status" className="text-sm text-status-warning-text">
-          {losing.length > 0 ? t('company_form.sums_lost', { names: new Intl.ListFormat('fr-FR').format(losing.map((p) => nameOf(p))) }) : null}
-        </p>
+        <div role="status" className="space-y-1 text-sm text-status-warning-text">
+          {losing.length > 0 ? <p>{t('company_form.sums_lost', { names: names(losing) })}</p> : null}
+          {removed.length > 0 ? <p>{t('company_form.family_lost', { names: names(removed) })}</p> : null}
+        </div>
         <DialogButtons pending={save.isPending} onCancel={() => done()} />
       </form>
     </FormProvider>

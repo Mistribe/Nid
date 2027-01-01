@@ -53,16 +53,20 @@ export function named(v: FamilyValues): { row: RelativeRow; link: string; path: 
   ];
 }
 
-export function familyValues(view: FamilyView, outside: boolean): FamilyValues {
+export function familyValues(view: FamilyView, company: CompanyDetail, outside: boolean): FamilyValues {
+  // Answers to questions the recorded situation never asked stay blank, or changing the couple would answer them silently.
+  const married = view.set && view.union === 'married';
+  const community = married && view.regime === 'community';
   const rows = view.relatives.map((r) => ({
     link: r.link, gifts: r.gifts, willPercent: r.willPercent,
     row: { ...newRelative(), who: r.personId ? `person:${r.personId}` : r.partnerId ? `partner:${r.partnerId}` : 'other', name: r.partnerId ? '' : r.name ?? '',
-      birthDate: r.birthDate ?? '', ofCouple: yesNo(r.ofCouple) },
+      birthDate: r.birthDate ?? '', ofCouple: married ? yesNo(r.ofCouple) : '' },
   }));
   const of = (link: string) => rows.filter((r) => r.link === link).map((r) => r.row);
+  const spouse = of('partner')[0] ?? newRelative('spouse');
   const values: FamilyValues = {
-    union: view.set ? view.union : '', regime: view.regime ?? '', sharesOfCouple: view.set ? yesNo(view.sharesOfCouple) : '',
-    partnerSharesOfCouple: view.set ? yesNo(view.partnerSharesOfCouple) : '', spouse: of('partner')[0] ?? newRelative('spouse'),
+    union: view.set ? view.union : '', regime: view.regime ?? '', sharesOfCouple: community ? yesNo(view.sharesOfCouple) : '',
+    partnerSharesOfCouple: community && isPartner(company, spouse.who) ? yesNo(view.partnerSharesOfCouple) : '', spouse,
     children: of('child'), parents: of('parent'), siblings: of('sibling'), giftBetweenSpouses: yesNo(view.giftBetweenSpouses),
     gifts: [], will: 'no', willTo: '', willLink: '', willOther: newRelative('will'), willPercent: '',
     assets: view.otherAssets != null || outside ? 'typed' : 'known', otherAssets: toFieldAmount(view.otherAssets ?? ''),
