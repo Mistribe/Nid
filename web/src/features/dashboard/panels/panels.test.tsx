@@ -129,6 +129,16 @@ describe('key figure panels', () => {
     expect(router.state.location.pathname).toBe('/routine');
   });
 
+  it.each(['assets', 'companies'])('does not send a stale value the routine does not hold there (%s)', async (module) => {
+    serve(dashboard({ staleEnvelopes: 1, envelopeSplit: [envelope({ module, name: 'Tableau', stale: true })] }));
+    await renderApp('/dashboard?panel=net_worth');
+
+    const panel = await dialog('Patrimoine net');
+    expect(panel).toHaveTextContent('1 valeur à mettre à jour');
+    expect(within(panel).queryByRole('link', { name: '1 valeur à mettre à jour' })).toBeNull();
+    expect(within(panel).getByRole('link', { name: 'Tableau' })).toBeInTheDocument();
+  });
+
   it('says « inconnue » for an envelope whose rate is missing and keeps its own amount', async () => {
     serve(dashboard({
       envelopeSplit: [envelope({ name: 'Dollars', value: { amount: '100.00', currency: 'USD' }, converted: null, missingCurrency: 'USD' })],

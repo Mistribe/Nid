@@ -149,8 +149,8 @@ public sealed partial class CoreNotificationSource(
         var signals = new List<Signal>();
         if (view!.PeopleMissingCurrency is { Length: > 0 } currency)
             signals.Add(new Signal(SignalKeys.Household(FxRateMissing, currency), FxRateMissing, [], null, new Dictionary<string, string> { ["currency"] = currency }));
-        // The routine is the web's: only the values to update count (web/src/features/dashboard/todo.ts), not the income gap nor an SCI, updated on its own page.
-        if (view.Todo.Any(t => t.Kind is "stale_value" or "no_value" && t.Module != "companies"))
+        // The routine is the web's: only the values to update count (web/src/features/dashboard/todo.ts), not the income gap nor an SCI or an other asset, updated on their own page.
+        if (view.Todo.Any(t => t.Kind is "stale_value" or "no_value" && t.Module is not ("companies" or "assets")))
             signals.Add(new Signal(SignalKeys.Household(RoutineDue, $"{today:yyyy-MM}"), RoutineDue, [], null, NoParams));
 
         // Issue #415: « Depuis le mois dernier » once a month, in the digest; nothing in the first month or when nothing moved.

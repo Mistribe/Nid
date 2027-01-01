@@ -65,6 +65,24 @@ public class CoreSourceTests(PostgresFixture fixture) : IClassFixture<PostgresFi
     }
 
     [Fact]
+    public async Task A_stale_other_asset_is_not_the_routine_s()
+    {
+        await using var app = await NidApp.StartAsync(fixture);
+        // An old purchase price alone is a value to update (#778).
+        var created = await app.RawAsync(app.AdultA, HttpMethod.Post, "/api/v1/assets", new
+        {
+            name = "Tableau", kind = "art", purchasePrice = "8000", purchasedOn = "2020-03-01", visibility = "shared",
+            owners = new[] { new { personId = app.AdultA.Value, shareBp = 10_000 } },
+        });
+        Assert.True(created.IsSuccessStatusCode, await created.Content.ReadAsStringAsync(TestContext.Current.CancellationToken));
+        var dashboard = JsonDocument.Parse(await app.GetRawAsync(app.AdultA, "/api/v1/dashboard?scope=me")).RootElement;
+        Assert.Contains(dashboard.GetProperty("todo").EnumerateArray(),
+            t => (t.GetProperty("kind").GetString(), t.GetProperty("module").GetString()) == ("stale_value", "assets"));
+
+        Assert.Empty(await SignalsAsync(app, app.AdultA));
+    }
+
+    [Fact]
     public async Task An_envelope_without_value_counts_too()
     {
         await using var app = await NidApp.StartAsync(fixture);
