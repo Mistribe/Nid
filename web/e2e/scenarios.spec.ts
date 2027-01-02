@@ -36,7 +36,9 @@ test('alice simulates a primary home purchase, reads its payment and projection,
   await alice.getByRole('button', { name: 'Ajouter un apport' }).click();
   await pick(alice, 'Enveloppe', envelope);
   await alice.getByLabel('Montant de l’apport').fill('20000');
+  await expect(alice.getByText('Total de l’apport').locator('..')).toContainText(/20\s000,00\s€/);
   await alice.getByRole('button', { name: 'Continuer' }).click();
+  await expect(alice.getByText('À emprunter').locator('..')).toContainText(/195\s000,00\s€/);
 
   await alice.getByLabel('Montant emprunté').fill('195000');
   await alice.getByLabel('Taux (%)', { exact: true }).fill('3,5');

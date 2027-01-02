@@ -9,6 +9,7 @@ public static class ScenarioRules
     public const int MaxLoans = 4;
     public const int MinLoanMonths = 12;
     public const int MaxLoanMonths = 420;
+    public const int MaxHorizonYears = 30;
 
     /// <summary>The pre-filled annual rates per class, as fractions: the household's defaults.</summary>
     public static IReadOnlyDictionary<string, decimal> Defaults => ProjectionDefaults.ClassRates;
@@ -62,7 +63,7 @@ public static class ScenarioRules
         }
 
         var a = doc.Assumptions;
-        if (a.HorizonYears is < 1 or > 30) Refuse("assumptions.horizonYears", "Must be from 1 to 30.");
+        if (a.HorizonYears is < 1 or > MaxHorizonYears) Refuse("assumptions.horizonYears", $"Must be from 1 to {MaxHorizonYears}.");
         NotNegative("assumptions.monthlySavings", a.MonthlySavings);
         if (!AllocationClasses.All.Contains(a.SavingsClass)) Refuse("assumptions.savingsClass", "Unknown asset class.");
         foreach (var key in a.ClassRates.Keys.Where(k => !AllocationClasses.All.Contains(k)))
@@ -78,7 +79,7 @@ public static class ScenarioRules
     public static IReadOnlyList<(string Field, string Message)> Check(SaleScenario doc, LocalDate today)
     {
         var errors = Amounts(doc.Price, doc.AgencyFees, doc.Penalties);
-        if (doc.HorizonYears is < 1 or > 30) errors.Add(("horizonYears", "Must be from 1 to 30."));
+        if (doc.HorizonYears is < 1 or > MaxHorizonYears) errors.Add(("horizonYears", $"Must be from 1 to {MaxHorizonYears}."));
         else if (doc.SaleOn > today.PlusYears(doc.HorizonYears)) errors.Add(("saleOn", "Must fall within the horizon."));
         return errors;
     }
@@ -105,7 +106,19 @@ public static class ScenarioRules
     }
 
     /// <summary>What the purchase takes of the sale's <paramref name="netSeller"/>: what the envelopes and the loans leave to pay; the rest is savings.</summary>
-    public static decimal FromSale(PropertyPurchase doc, decimal netSeller) => Math.Clamp(Unfunded(doc), 0m, Math.Max(netSeller, 0m));
+    public static decimal FromSale(PropertyPurchase doc, decimal netSeller) => TakenFromSale(Unfunded(doc), netSeller);
+
+    /// <summary>
+    /// The down payment before any loan is known: the envelopes, then what the purchase still needs of the sale's <paramref name="netSeller"/>;
+    /// <c>ToBorrow</c> is the rest of the cost, 0 when the down payment covers it.
+    /// </summary>
+    public static (decimal Total, decimal FromSale, decimal ToBorrow) DownPayment(decimal cost, decimal envelopes, decimal netSeller)
+    {
+        var fromSale = TakenFromSale(cost - envelopes, netSeller);
+        return (envelopes + fromSale, fromSale, Math.Max(cost - envelopes - fromSale, 0m));
+    }
+
+    private static decimal TakenFromSale(decimal unfunded, decimal netSeller) => Math.Clamp(unfunded, 0m, Math.Max(netSeller, 0m));
 
     /// <summary>The purchase's cost less its envelopes and loans, before any sale.</summary>
     private static decimal Unfunded(PropertyPurchase doc)
