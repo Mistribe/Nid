@@ -13,6 +13,9 @@ export const TAX = '/api/v1/tax' as const;
 /** The estimate starts with the 2025 incomes: the server refuses an earlier year, which shows its notices only. */
 export const FIRST_ESTIMATE_YEAR = 2020;
 export const TAX_PROFILE = '/api/v1/tax/profile/{year}' as const;
+/** The withholding rates really applied in a year, sent whole. */
+export const TAX_WITHHOLDING = '/api/v1/tax/withholding/{year}' as const;
+export type WithholdingRateChange = components['schemas']['WithholdingRateChangeView'];
 export const TAX_SIMULATE = '/api/v1/tax/simulate' as const;
 /** Issue #410: what changed since the year before, line by line. */
 export const TAX_CHANGES = '/api/v1/tax/changes' as const;

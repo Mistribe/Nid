@@ -66,6 +66,26 @@ internal sealed class SaveTaxProfileValidator : IRequestValidator<SaveTaxProfile
 }
 
 [Validator]
+internal sealed class SaveWithholdingRatesValidator : IRequestValidator<SaveWithholdingRatesCommand>
+{
+    public ValueTask<Result> ValidateAsync(SaveWithholdingRatesCommand request, CancellationToken cancellationToken = default)
+    {
+        var errors = new List<FieldError>();
+        for (var i = 0; i < request.Changes.Count; i++)
+        {
+            var change = request.Changes[i];
+            if (change.FromMonth is < 1 or > 12)
+                errors.Add(new FieldError($"changes[{i}].fromMonth", "request.month", "A month is a number from 1 to 12."));
+            foreach (var (person, rate) in change.Rates)
+                if (!TaxChecks.WithholdingRateOk(rate))
+                    errors.Add(new FieldError($"changes[{i}].rates.{person}", "request.rate", "A withholding rate is a percent between 0 and 60, with one decimal."));
+            TaxBounds.Amount(errors, change.RentalMonthly, $"changes[{i}].rentalMonthly");
+        }
+        return ValueTask.FromResult(TaxBounds.Answer(errors));
+    }
+}
+
+[Validator]
 internal sealed class SimulateTaxValidator : IRequestValidator<SimulateTaxQuery>
 {
     public ValueTask<Result> ValidateAsync(SimulateTaxQuery request, CancellationToken cancellationToken = default)

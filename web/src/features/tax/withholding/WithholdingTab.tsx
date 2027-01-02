@@ -14,13 +14,14 @@ import { toPlot } from '@/lib/plot';
 import { balanceWords } from '../balance';
 import { percentText, tipText, ZERO } from '../format';
 import { eur, eurUnsigned, resultText, Term } from '../ResultTable';
+import { AppliedRates } from './AppliedRates';
 import '@/locales/tax';
 
 /** The balance in words, then its amount without a sign; the words alone when there is nothing to settle. */
 const gapText = (t: TFunction, balance: string, year: number) => (ZERO.test(balance)
   ? balanceWords(t, balance, year) : t('tax.withholding.gap', { words: balanceWords(t, balance, year), amount: eurUnsigned(balance) }));
 
-/** #717: the months of the year a rate asked today still reaches, the rest of the cut being next year's; nothing for a whole year. */
+/** #717: the months of the year a rate asked today still reaches, a modulation stopping on 31 December; nothing for a whole year. */
 const lessHint = (t: TFunction, months: number, year: number) => (months >= 12 ? undefined
   : months === 0 ? t('tax.withholding.cut.less_next_year', { next: year + 1 })
     : t('tax.withholding.cut.less_months', { count: months, next: year + 1 }));
@@ -66,7 +67,7 @@ export function withheldBars(t: TFunction, estimate: TaxEstimate) {
  * Tax estimate spec §4bis: « Est-ce que je suis assez (ou trop) prélevé ? » answered with the rate and monthly amounts, the year's
  * withholding against the tax due, then what to type on impots.gouv.fr and the safe cut. Every figure is the server's; `toPlot` only sizes bars.
  */
-export function WithholdingTab({ estimate }: { estimate: TaxEstimate }) {
+export function WithholdingTab({ estimate, scope }: { estimate: TaxEstimate; scope: 'me' | 'household' }) {
   const { t } = useTranslation();
   const [asTable, setAsTable] = useState(false);
   const w = estimate.result.withholding;
@@ -91,9 +92,10 @@ export function WithholdingTab({ estimate }: { estimate: TaxEstimate }) {
       <h2 className="text-title">{t('tax.withholding.question')}</h2>
       <StatLine items={[
         { label: t('tax.withholding.rate'), value: percentText(t, w.rate), tip: tipText(t, 'withholding_rate') },
-        ...w.declarants.map((d) => ({ label: t('tax.withholding.monthly', { name: d.name }), value: eur(d.monthly) })),
+        ...w.declarants.map((d) => ({ label: t('tax.withholding.monthly', { name: d.name }), value: eur(d.monthly), hint: d.rate == null ? undefined : t('tax.applied.at_rate', { rate: percentText(t, d.rate) }) })),
         ...(rental ? [{ label: t('tax.withholding.rental_monthly'), value: eur(w.rentalMonthly), hint: t('tax.withholding.rental_monthly_hint'), tip: tipText(t, 'rental_instalment') }] : []),
       ]} />
+      <AppliedRates estimate={estimate} scope={scope} />
       <SectionCard title={t('tax.withholding.expected')} actions={<TableToggle asTable={asTable} onToggle={() => setAsTable((v) => !v)} />} className="space-y-3">
         {asTable ? (
           <Table aria-label={t('tax.withholding.chart')}>

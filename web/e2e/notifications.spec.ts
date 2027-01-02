@@ -37,7 +37,8 @@ test('alice sees a lease ending in 80 days, snoozes it and finds it under Report
     await page.goto('/notifications');
     await expect(row).toHaveCount(1, { timeout: 3_000 });
   }).toPass({ timeout: 30_000, intervals: [2_000, 3_000, 5_000] });
-  await expect(page.getByRole('button', { name: /^Notifications, \d+ non lues?$/ })).toBeVisible();
+  // Another journey may have left an important one: the label then ends with « , dont 1 importante ».
+  await expect(page.getByRole('button', { name: /^Notifications, \d+ non lues?(, dont \d+ importantes?)?$/ })).toBeVisible();
 
   await row.getByRole('button', { name: 'Actions' }).click();
   await page.getByRole('menuitem', { name: 'Reporter' }).click();

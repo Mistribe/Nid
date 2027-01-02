@@ -13,14 +13,15 @@ namespace Nid.Tax.Application;
 /// year's own notice against the estimate (null: no notice for these adults). <c>RentalDeficitEstimated</c>: the rental deficit last
 /// year's estimate leaves for this one, a suggestion for the profile's field when no notice of last year prints one (null: none).
 /// Issue #233: <c>Declaration</c> the 2042 boxes the estimate fills. #630: <c>ProfileVersion</c> the version of the year's own profile, to send
-/// back with <c>PUT /tax/profile/{year}</c>; null when the year has none.
+/// back with <c>PUT /tax/profile/{year}</c>; null when the year has none. <c>AppliedRates</c>: the withholding rates really applied.
 /// </summary>
 public sealed record TaxEstimateView(
     int Year, TaxProfileView Profile, int? ProfileFrom, TaxInputsView Inputs, TaxResultView Result, IReadOnlyList<TaxNoticeView> Notices,
     IReadOnlyList<TaxAdultView> Adults, int Dependents, IReadOnlyList<TaxPropertyView> RentalProperties,
     IReadOnlyList<TaxSalaryDetailView> SalaryDetail, IReadOnlyDictionary<Guid, string> ObservedRates,
     TaxCarryView? CarriedFrom = null, TaxGapsView? Gaps = null, string? RentalDeficitEstimated = null, TaxDeclarationView? Declaration = null,
-    TaxPreviousView? Previous = null, IReadOnlyList<TaxYearView>? History = null, uint? ProfileVersion = null) : IExposesItems
+    TaxPreviousView? Previous = null, IReadOnlyList<TaxYearView>? History = null, uint? ProfileVersion = null,
+    AppliedRatesView? AppliedRates = null) : IExposesItems
 {
     public IEnumerable<ItemId> ExposedItems() => Notices.Select(n => n.Item).Concat(RentalProperties.Select(p => p.Id)).Concat(SalaryDetail.Select(d => d.Item));
 }
@@ -280,8 +281,30 @@ public sealed record TaxResultView(
     internal static string Rate(decimal rate) => (rate * 100).ToString("0.##", System.Globalization.CultureInfo.InvariantCulture);
 }
 
-/// <summary><c>Pensions</c>: the pensions to declare beside the salaries, both withheld at the rate.</summary>
-public sealed record DeclarantWithholdingView(string Name, string Salaries, string Monthly, string Pensions = "0.00");
+/// <summary>
+/// <c>Pensions</c>: the pensions to declare beside the salaries, both withheld at the rate. <c>Rate</c>: the person's recorded rate in
+/// force, the one <c>Monthly</c> is at; null when the household recorded none (the household rate applies).
+/// </summary>
+public sealed record DeclarantWithholdingView(string Name, string Salaries, string Monthly, string Pensions = "0.00", string? Rate = null);
+
+/// <summary>A change of rate (<see cref="WithholdingRateChange"/>): the rates in percent, to the tenth.</summary>
+public sealed record WithholdingRateChangeView(int FromMonth, string Origin, IReadOnlyDictionary<Guid, string> Rates, string? RentalMonthly);
+
+/// <summary>
+/// The year's recorded rates in month order, to send back whole with <c>PUT /tax/withholding/{year}</c> and their <c>Version</c> (null:
+/// none yet). <c>RenewalDue</c>: in December, the year's last rate is a modulation, which stops on the 31st.
+/// </summary>
+public sealed record AppliedRatesView(IReadOnlyList<WithholdingRateChangeView> Changes, uint? Version, bool RenewalDue)
+{
+    public static AppliedRatesView Of(StoredWithholding? stored, int year, NodaTime.LocalDate today)
+    {
+        var changes = stored?.Changes ?? [];
+        return new AppliedRatesView(
+            changes.Select(c => new WithholdingRateChangeView(c.FromMonth, c.Origin,
+                c.Rates.ToDictionary(r => r.Key, r => WithholdingView.TenthRate(r.Value)), c.RentalMonthly is { } rental ? Amount(rental) : null)).ToList(),
+            stored?.Version, today.Year == year && today.Month == 12 && changes.Count > 0 && changes[^1].Origin == WithholdingOrigins.Modulation);
+    }
+}
 
 /// <summary>Spec §4bis. <c>Rate</c> in percent, to the tenth (<c>"4.5"</c>).</summary>
 public sealed record WithholdingView(
@@ -293,10 +316,10 @@ public sealed record WithholdingView(
         Amount(w.RentalDeclared), Amount(w.RentalMonthly), Amount(w.Annual), Amount(w.LeftOut), Amount(w.Balance),
         w.Cut is { } c ? new WithholdingCutView(TenthRate(c.Rate), DeclarantViews(c.Declarants), Amount(c.RentalMonthly), Amount(c.Annual), Amount(c.Less), Amount(c.Balance), c.Months) : null);
 
-    private static string TenthRate(decimal rate) => rate.ToString("0.0", System.Globalization.CultureInfo.InvariantCulture);
+    internal static string TenthRate(decimal rate) => rate.ToString("0.0", System.Globalization.CultureInfo.InvariantCulture);
 
     private static List<DeclarantWithholdingView> DeclarantViews(IReadOnlyList<DeclarantWithholding> declarants)
-        => declarants.Select(d => new DeclarantWithholdingView(d.Name, Amount(d.Salaries), Amount(d.Monthly), Amount(d.Pensions))).ToList();
+        => declarants.Select(d => new DeclarantWithholdingView(d.Name, Amount(d.Salaries), Amount(d.Monthly), Amount(d.Pensions), d.Rate is { } rate ? TenthRate(rate) : null)).ToList();
 }
 
 /// <summary>

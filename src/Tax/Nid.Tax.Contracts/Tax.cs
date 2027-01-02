@@ -190,6 +190,21 @@ public sealed record TaxProfile(
     public static readonly TaxProfile Empty = new(new Dictionary<Guid, string>(), null, 0, null, [], 0m, 0m, 0m, 0m);
 }
 
+/// <summary>
+/// A withholding rate really applied from the first pay of <c>FromMonth</c> (1 to 12) of its year until the next change: <c>Rates</c>
+/// maps an adult to their rate in percent (one left out keeps the rate they had), <c>RentalMonthly</c> is the income tax part of the
+/// monthly rental instalment (null: computed). <c>Origin</c> is one of <see cref="WithholdingOrigins"/>.
+/// </summary>
+public sealed record WithholdingRateChange(int FromMonth, string Origin, IReadOnlyDictionary<Guid, decimal> Rates, decimal? RentalMonthly = null);
+
+public static class WithholdingOrigins
+{
+    /// <summary>The rate the tax office computed: January's, or the one a declaration changes in September.</summary>
+    public const string Administration = "administration";
+    /// <summary>A rate the household asked for; it stops on 31 December.</summary>
+    public const string Modulation = "modulation";
+}
+
 /// <summary>Property return spec §5: the household estimate's marginal rate (null without one), the rental social rate, the property's Pinel.</summary>
 public sealed record RentalTaxOutlook(decimal? MarginalRate, decimal RentalSocialRate, PinelOutlook? Pinel);
 
@@ -204,8 +219,8 @@ public interface IRentalTaxOutlook
 }
 
 /// <summary>
-/// Income #408: a declarant's withholding against the year's household estimate, rates in percent. <c>Rate</c> is the household's
-/// (individualised rates are not computed), <c>RealRate</c> the income tax over the same income, <c>MonthlyGap</c> what the rate
+/// Income #408: a declarant's withholding against the year's household estimate, rates in percent. <c>Rate</c> is the person's
+/// recorded rate in force, else the household's computed one (individualised rates are not computed), <c>RealRate</c> the income tax over the same income, <c>MonthlyGap</c> what the rate
 /// withholds each month on the declarant's salaries beyond the real rate (negative: short).
 /// </summary>
 public sealed record DeclarantWithholdingRates(PersonId Person, string Name, decimal Rate, decimal RealRate, decimal MonthlyGap);

@@ -118,7 +118,7 @@ export function TaxPage() {
         <DetailTabs value={tab} onChange={setTab} tabs={[
           { id: 'overview', label: t('tax.tab.overview'), content: <OverviewTab estimate={estimate} onTab={setTab} /> },
           { id: 'detail', label: t('tax.tab.detail'), content: <DetailTab estimate={estimate} onTab={setTab} /> },
-          { id: 'withholding', label: t('tax.tab.withholding'), content: <WithholdingTab estimate={estimate} /> },
+          { id: 'withholding', label: t('tax.tab.withholding'), content: <WithholdingTab estimate={estimate} scope={scope} /> },
           ...(notices.length ? [{ id: 'assessment' as const, label: t('tax.tab.assessment'), content: assessmentTab }] : []),
           { id: 'evolution', label: t('tax.tab.evolution'),
             content: <EvolutionTab year={year} scope={scope} history={estimate.history} /> },

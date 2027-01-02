@@ -539,6 +539,7 @@ public static class RequestCatalogue
         new(typeof(GetRental2044Query), false, (_, _) => new GetRental2044Query(2025, VisibilityScope.Me)),
         new(typeof(GetSaleTaxQuery), true, (_, item) => new GetSaleTaxQuery(VisibilityScope.Me, item)),
         new(typeof(SaveTaxProfileCommand), false, (_, _) => new SaveTaxProfileCommand(2025, TaxProfile.Empty, VisibilityScope.Me)),
+        new(typeof(SaveWithholdingRatesCommand), false, (_, _) => new SaveWithholdingRatesCommand(2025, [], VisibilityScope.Me)),
         // Tax assessments spec §6: the notices are the declarants' own, no item involved.
         new(typeof(ListTaxAssessmentsQuery), false, (_, _) => new ListTaxAssessmentsQuery(VisibilityScope.Me, null)),
         new(typeof(GetTaxAssessmentQuery), false, (_, _) => new GetTaxAssessmentQuery(Guid.NewGuid())) { BuildOn = (_, id) => new GetTaxAssessmentQuery(id) },

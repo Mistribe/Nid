@@ -13,7 +13,8 @@ public sealed record TaxComputation(TaxResult Result, bool HasData);
 
 /// <summary>Spec §6 and §7: reads every module's lines, applies the profile, computes.</summary>
 public sealed partial class TaxEstimates(
-    IEnumerable<ITaxContribution> contributions, ITaxProfileStore store, ITaxAssessmentStore assessments, IPersonRegistry persons, IActorAccessor actor)
+    IEnumerable<ITaxContribution> contributions, ITaxProfileStore store, ITaxAssessmentStore assessments, IPersonRegistry persons, IActorAccessor actor,
+    ITaxWithholdingStore withholding)
 {
     public async Task<Result<TaxEstimateView>> EstimateAsync(int year, VisibilityScope scope, NodaTime.LocalDate today, CancellationToken ct)
     {
@@ -23,7 +24,8 @@ public sealed partial class TaxEstimates(
         var (lines, stored, people, previous) = (r!.Lines, r.Stored, r.People, r.PreviousYearIncome);
         var (inputs, notices, columns) = Assemble(year, lines, r.Effective, people, previous, r.ReferenceBefore, r.RetirementCapWaived);
         var adults = Adults(people);
-        var result = TaxCalculator.Compute(inputs);
+        var applied = await withholding.FindAsync(year, ct);
+        var result = AppliedWithholding.Apply(TaxCalculator.Compute(inputs), applied?.Changes ?? [], today);
         // The history below asks for this very year: hand it the figure instead of reading every module again.
         computed[(actor.Current!.PersonId!.Value, year, scope, today)] = new TaxComputation(result, lines.Count > 0 || stored?.Year == year);
         var declaration = Declaration(year, lines, inputs, result, columns, notices);
@@ -66,7 +68,8 @@ public sealed partial class TaxEstimates(
             adults.Select(a => (a.Id.Value, Rate: ObservedRate.Of(lines, a.Id))).Where(x => x.Rate is not null)
                 .ToDictionary(x => x.Value, x => Percent(x.Rate!.Value)),
             r.Carry is { } carry ? TaxCarryView.Of(carry) : null, GapsOf(r.YearNotices, result, adults.Select(a => a.Id.Value).ToList()), deficitEstimated,
-            declaration, previousYear, history, stored is { } own && own.Year == year ? own.Version : null));
+            declaration, previousYear, history, stored is { } own && own.Year == year ? own.Version : null,
+            AppliedRatesView.Of(applied, year, today)));
     }
 
     /// <summary>
@@ -163,10 +166,15 @@ public sealed partial class TaxEstimates(
         if (read.TryGetFailure(out var failure)) return Result.Failure<TaxComputation>(failure!);
         read.TryGetValue(out var r);
         var (inputs, _, _) = Assemble(year, r!.Lines, r.Effective, r.People, r.PreviousYearIncome, r.ReferenceBefore, r.RetirementCapWaived);
-        return Result.Success(computed[key] = new TaxComputation(TaxCalculator.Compute(inputs), r.Lines.Count > 0 || r.Stored?.Year == year));
+        var result = await AppliedAsync(TaxCalculator.Compute(inputs), today, ct);
+        return Result.Success(computed[key] = new TaxComputation(result, r.Lines.Count > 0 || r.Stored?.Year == year));
     }
 
     private readonly Dictionary<(PersonId Reader, int Year, VisibilityScope Scope, NodaTime.LocalDate Today), TaxComputation> computed = [];
+
+    /// <summary><paramref name="result"/> withheld at the rates the household recorded for its year, if any.</summary>
+    internal async Task<TaxResult> AppliedAsync(TaxResult result, NodaTime.LocalDate today, CancellationToken ct)
+        => AppliedWithholding.Apply(result, (await withholding.FindAsync(result.Year, ct))?.Changes ?? [], today);
 
     /// <summary>
     /// Rental 2044 spec §4–§5: the form from the estimate's own lines and calculation, so the two never differ; the regime is the

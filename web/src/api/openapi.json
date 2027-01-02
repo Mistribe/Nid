@@ -37490,6 +37490,113 @@
         }
       }
     },
+    "/api/v1/tax/withholding/{year}": {
+      "put": {
+        "tags": [
+          "Nid.Host"
+        ],
+        "parameters": [
+          {
+            "name": "year",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "format": "int32"
+            }
+          },
+          {
+            "name": "scope",
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/WithholdingRatesBody"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TaxEstimateView"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Unauthorized",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not Found",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Conflict",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Unprocessable Entity",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/v1/tax/simulate": {
       "post": {
         "tags": [
@@ -45369,6 +45476,31 @@
         },
         "additionalProperties": false
       },
+      "AppliedRatesView": {
+        "required": [
+          "changes",
+          "renewalDue"
+        ],
+        "type": "object",
+        "properties": {
+          "changes": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/WithholdingRateChangeView"
+            }
+          },
+          "version": {
+            "type": [
+              "null",
+              "integer"
+            ],
+            "format": "uint32"
+          },
+          "renewalDue": {
+            "type": "boolean"
+          }
+        }
+      },
       "ApproveProposalBody": {
         "required": [
           "version"
@@ -53204,6 +53336,12 @@
           "pensions": {
             "type": "string",
             "default": "0.00"
+          },
+          "rate": {
+            "type": [
+              "null",
+              "string"
+            ]
           }
         }
       },
@@ -78865,6 +79003,16 @@
               "integer"
             ],
             "format": "uint32"
+          },
+          "appliedRates": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/AppliedRatesView"
+              }
+            ]
           }
         }
       },
@@ -81114,6 +81262,89 @@
             "type": "integer",
             "format": "int32",
             "default": 12
+          }
+        }
+      },
+      "WithholdingRateChangeBody": {
+        "required": [
+          "fromMonth"
+        ],
+        "type": "object",
+        "properties": {
+          "fromMonth": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "origin": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "rates": {
+            "type": [
+              "null",
+              "object"
+            ],
+            "additionalProperties": {
+              "type": "string"
+            }
+          },
+          "rentalMonthly": {
+            "type": [
+              "null",
+              "string"
+            ]
+          }
+        }
+      },
+      "WithholdingRateChangeView": {
+        "required": [
+          "fromMonth",
+          "origin",
+          "rates"
+        ],
+        "type": "object",
+        "properties": {
+          "fromMonth": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "origin": {
+            "type": "string"
+          },
+          "rates": {
+            "type": "object",
+            "additionalProperties": {
+              "type": "string"
+            }
+          },
+          "rentalMonthly": {
+            "type": [
+              "null",
+              "string"
+            ]
+          }
+        }
+      },
+      "WithholdingRatesBody": {
+        "type": "object",
+        "properties": {
+          "changes": {
+            "type": [
+              "null",
+              "array"
+            ],
+            "items": {
+              "$ref": "#/components/schemas/WithholdingRateChangeBody"
+            }
+          },
+          "version": {
+            "type": [
+              "null",
+              "integer"
+            ],
+            "format": "uint32"
           }
         }
       },

@@ -17,14 +17,14 @@ partial class TaxDbContextModelSnapshot : ModelSnapshot
     // If you encounter a merge conflict in the line below, it means you need to
     // discard one of the migration branches and recreate its migrations on top of
     // the other branch. See https://aka.ms/efcore-docs-migrations-conflicts for more info.
-    public override string LastMigrationId => "20261124205538_TaxProfileVersion630";
+    public override string LastMigrationId => "20270101194339_TaxWithholding";
 
     protected override void BuildModel(ModelBuilder modelBuilder)
     {
 #pragma warning disable 612, 618
         modelBuilder
             .HasDefaultSchema("tax")
-            .HasAnnotation("ProductVersion", "11.0.0")
+            .HasAnnotation("ProductVersion", "11.0.1")
             .HasAnnotation("Relational:MaxIdentifierLength", 63);
 
         NpgsqlModelBuilderExtensions.UseIdentityByDefaultColumns(modelBuilder);
@@ -221,6 +221,32 @@ partial class TaxDbContextModelSnapshot : ModelSnapshot
                 b.ToTable("tax_profile", "tax", t =>
                     {
                         t.HasCheckConstraint("ck_tax_profile_year", "year between 2025 and 2100");
+                    });
+            });
+
+        modelBuilder.Entity("Nid.Tax.Infrastructure.Persistence.TaxWithholdingRow", b =>
+            {
+                b.Property<int>("Year")
+                    .HasColumnType("integer")
+                    .HasColumnName("year");
+
+                b.Property<string>("Data")
+                    .IsRequired()
+                    .HasColumnType("jsonb")
+                    .HasColumnName("data");
+
+                b.Property<uint>("Version")
+                    .IsConcurrencyToken()
+                    .ValueGeneratedOnAddOrUpdate()
+                    .HasColumnType("xid")
+                    .HasColumnName("xmin");
+
+                b.HasKey("Year")
+                    .HasName("pk_tax_withholding");
+
+                b.ToTable("tax_withholding", "tax", t =>
+                    {
+                        t.HasCheckConstraint("ck_tax_withholding_year", "year between 2000 and 2100");
                     });
             });
 

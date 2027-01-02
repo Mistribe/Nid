@@ -27,6 +27,9 @@ public class TaxSchemaMigrationTests(PostgresFixture fixture) : IClassFixture<Po
     private static readonly string[] InTax =
         ["tax.tax_assessment BASE TABLE", "tax.tax_assessment_declarant BASE TABLE", "tax.tax_profile BASE TABLE"];
 
+    /// <summary>Every migration applied: the year's applied withholding rates came after the move.</summary>
+    private static readonly string[] Latest = [.. InTax, "tax.tax_withholding BASE TABLE"];
+
     private static readonly string[] Moved =
         ["core.tax_assessment VIEW", "core.tax_assessment_declarant VIEW", "core.tax_profile VIEW", .. InTax];
 
@@ -48,7 +51,7 @@ public class TaxSchemaMigrationTests(PostgresFixture fixture) : IClassFixture<Po
         Assert.Equal((Notice, 2024), (notice.Id, notice.Year));
         var declarant = await tax.TaxAssessmentDeclarants.SingleAsync(ct);
         Assert.Equal((Notice, Adult, 2024, 1), (declarant.AssessmentId, declarant.PersonId, declarant.Year, declarant.Rank));
-        Assert.Equal(InTax, await RelationsAsync(connectionString, ct));
+        Assert.Equal(Latest, await RelationsAsync(connectionString, ct));
         Assert.Empty(await PersonKeysAsync(connectionString, ct));
         Assert.False(tax.Database.HasPendingModelChanges());
     }
@@ -59,7 +62,7 @@ public class TaxSchemaMigrationTests(PostgresFixture fixture) : IClassFixture<Po
         var ct = TestContext.Current.CancellationToken;
         var connectionString = await fixture.NewConnectionStringAsync();
 
-        Assert.Equal(InTax, await RelationsAsync(connectionString, ct));
+        Assert.Equal(Latest, await RelationsAsync(connectionString, ct));
         Assert.Empty(await PersonKeysAsync(connectionString, ct));
     }
 
