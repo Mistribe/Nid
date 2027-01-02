@@ -102,59 +102,71 @@ public sealed partial class AuditedAccessViolations(
 /// <see cref="IExposesItems"/> may only carry items inside <see cref="VisibilityScope.Me"/> — the widest set
 /// the actor may legitimately see. Anything else is refused with no payload. It fails closed: if the visible
 /// set cannot be determined, the response does not go out.
+/// An item deleted while a query read it is no leak: the query is read again, and the new response checked the same way.
 /// </summary>
 public sealed class OutputGuardBehavior<TRequest, TResponse>(
-    IActorAccessor accessor, IVisibleItems visible, IAccessViolations violations)
+    IActorAccessor accessor, IVisibleItems visible, IItemRegistry items, IAccessViolations violations)
     : IRequestPipelineBehavior<TRequest, TResponse>, IOrderedPipelineBehavior
     where TRequest : IRequest<TResponse>
     where TResponse : notnull
 {
+    /// <summary>Several deletions may follow each other; past this, the response is withheld as any other.</summary>
+    private const int MaxReads = 3;
+
     public uint Order => PipelineOrder.OutputGuard;
 
     public async ValueTask<Result<TResponse>> HandleAsync(
         TRequest request, RequestHandlerDelegate<TRequest, TResponse> next, CancellationToken cancellationToken = default)
     {
-        var result = await next(request, cancellationToken);
-
-        if (!result.TryGetValue(out var response) || response is not IExposesItems exposing)
-            return result;
-
-        var exposed = exposing.ExposedItems().ToList();
-        if (exposed.Count == 0)
-            return result;
-
-        // A system actor has no PersonId, so it has no visible-item set to prove a response carrying items is
-        // legitimate. Uncertainty is a refusal here too, not a pass — the same principle as the lookup throwing
-        // below. (No system-actor request exposes items today: Actor.System is set only on the OIDC callback,
-        // which returns PersonInfo. But the pass-through would silently bypass the guard the day one does.)
-        if (accessor.Current?.PersonId is not { } actor)
+        for (var read = 1; ; read++)
         {
-            await violations.RecordAsync(typeof(TRequest).Name, default, exposed, new AccessViolationCause(AccessViolationReasons.NoActor), cancellationToken);
+            var result = await next(request, cancellationToken);
+
+            if (!result.TryGetValue(out var response) || response is not IExposesItems exposing)
+                return result;
+
+            var exposed = exposing.ExposedItems().ToList();
+            if (exposed.Count == 0)
+                return result;
+
+            // A system actor has no PersonId, so it has no visible-item set to prove a response carrying items is
+            // legitimate. Uncertainty is a refusal here too, not a pass — the same principle as the lookup throwing
+            // below. (No system-actor request exposes items today: Actor.System is set only on the OIDC callback,
+            // which returns PersonInfo. But the pass-through would silently bypass the guard the day one does.)
+            if (accessor.Current?.PersonId is not { } actor)
+            {
+                await violations.RecordAsync(typeof(TRequest).Name, default, exposed, new AccessViolationCause(AccessViolationReasons.NoActor), cancellationToken);
+                return Violation();
+            }
+
+            List<ItemId> leaked;
+            bool deleted;
+            try
+            {
+                var allowed = await visible.ForAsync(actor, VisibilityScope.Me, includeArchived: true, cancellationToken);
+                leaked = exposed.Where(id => !allowed.Contains(id)).ToList();
+                if (leaked.Count == 0)
+                    return result;
+                // Only a query: running a command again would write twice.
+                deleted = read < MaxReads && request is IQuery<TResponse> && (await items.FindManyAsync(leaked, cancellationToken)).Count == 0;
+            }
+            // The client dropped the request: nothing goes out either way, and it is not an incident to tell every adult about.
+            catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
+            {
+                throw;
+            }
+            catch (Exception e)
+            {
+                await violations.RecordAsync(typeof(TRequest).Name, actor, exposed, new AccessViolationCause(AccessViolationReasons.VisibilityLookupFailed, e), cancellationToken);
+                return Violation();
+            }
+
+            if (deleted)
+                continue;
+
+            await violations.RecordAsync(typeof(TRequest).Name, actor, leaked, new AccessViolationCause(AccessViolationReasons.OutsideVisibleSet), cancellationToken);
             return Violation();
         }
-
-        IReadOnlySet<ItemId> allowed;
-        try
-        {
-            allowed = await visible.ForAsync(actor, VisibilityScope.Me, includeArchived: true, cancellationToken);
-        }
-        // The client dropped the request: nothing goes out either way, and it is not an incident to tell every adult about.
-        catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
-        {
-            throw;
-        }
-        catch (Exception e)
-        {
-            await violations.RecordAsync(typeof(TRequest).Name, actor, exposed, new AccessViolationCause(AccessViolationReasons.VisibilityLookupFailed, e), cancellationToken);
-            return Violation();
-        }
-
-        var leaked = exposed.Where(id => !allowed.Contains(id)).ToList();
-        if (leaked.Count == 0)
-            return result;
-
-        await violations.RecordAsync(typeof(TRequest).Name, actor, leaked, new AccessViolationCause(AccessViolationReasons.OutsideVisibleSet), cancellationToken);
-        return Violation();
     }
 
     private static Result<TResponse> Violation()

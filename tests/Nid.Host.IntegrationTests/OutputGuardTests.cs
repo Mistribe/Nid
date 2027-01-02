@@ -19,6 +19,8 @@ public class OutputGuardTests
 
     private sealed record AnyQuery : IQuery<LeakyResponse>;
 
+    private sealed record AnyCommand : ICommand<LeakyResponse>;
+
     private sealed record HarmlessQuery : IQuery<HarmlessResponse>;
 
     private sealed class FixedVisibleItems(params ItemId[] visible) : IVisibleItems
@@ -65,7 +67,7 @@ public class OutputGuardTests
         var visible = new ItemId(Guid.CreateVersion7());
         var leaked = new ItemId(Guid.CreateVersion7());
         var guard = new OutputGuardBehavior<AnyQuery, LeakyResponse>(
-            new Accessor(new PersonId(Guid.CreateVersion7())), new FixedVisibleItems(visible), NullViolations.Instance);
+            new Accessor(new PersonId(Guid.CreateVersion7())), new FixedVisibleItems(visible), Registry.Holding(everything: true), NullViolations.Instance);
 
         var result = await guard.HandleAsync(new AnyQuery(),
             (_, _) => ValueTask.FromResult(Result.Success(new LeakyResponse([visible, leaked]))), TestContext.Current.CancellationToken);
@@ -75,12 +77,84 @@ public class OutputGuardTests
         Assert.False(result.TryGetValue(out _));
     }
 
+    private static (OutputGuardBehavior<TRequest, LeakyResponse> Guard, RecordingViolations Recorder) GuardOver<TRequest>(IItemRegistry items, params ItemId[] visible)
+        where TRequest : IRequest<LeakyResponse>
+    {
+        var recorder = new RecordingViolations();
+        return (new OutputGuardBehavior<TRequest, LeakyResponse>(new Accessor(new PersonId(Guid.CreateVersion7())), new FixedVisibleItems(visible), items, recorder), recorder);
+    }
+
+    /// <summary>The handler's successive answers, the last one repeated.</summary>
+    private static RequestHandlerDelegate<TRequest, LeakyResponse> Answers<TRequest>(params LeakyResponse[] answers) where TRequest : IRequest<LeakyResponse>
+    {
+        var read = 0;
+        return (_, _) => ValueTask.FromResult(Result.Success(answers[Math.Min(read++, answers.Length - 1)]));
+    }
+
+    [Fact]
+    public async Task An_item_deleted_during_a_read_has_it_read_again_without_an_alert()
+    {
+        var (visible, deleted) = (new ItemId(Guid.CreateVersion7()), new ItemId(Guid.CreateVersion7()));
+        var (guard, recorder) = GuardOver<AnyQuery>(Registry.Holding(everything: false, visible), visible);
+
+        var result = await guard.HandleAsync(new AnyQuery(), Answers<AnyQuery>(new([visible, deleted]), new([visible])), TestContext.Current.CancellationToken);
+
+        Assert.Equal([visible], result.Ok().Items);
+        Assert.Empty(recorder.Recorded);
+    }
+
+    [Fact]
+    public async Task An_item_that_still_exists_is_refused_even_beside_a_deleted_one()
+    {
+        var (hidden, deleted) = (new ItemId(Guid.CreateVersion7()), new ItemId(Guid.CreateVersion7()));
+        var (guard, recorder) = GuardOver<AnyQuery>(Registry.Holding(everything: false, hidden));
+
+        var result = await guard.HandleAsync(new AnyQuery(), Answers<AnyQuery>(new([hidden, deleted]), new([])), TestContext.Current.CancellationToken);
+
+        Assert.Equal("core.access_violation", result.FailureCode());
+        Assert.Single(recorder.Recorded);
+    }
+
+    [Fact]
+    public async Task The_second_read_is_checked_like_the_first()
+    {
+        var (hidden, deleted) = (new ItemId(Guid.CreateVersion7()), new ItemId(Guid.CreateVersion7()));
+        var (guard, recorder) = GuardOver<AnyQuery>(Registry.Holding(everything: false, hidden));
+
+        var result = await guard.HandleAsync(new AnyQuery(), Answers<AnyQuery>(new([deleted]), new([hidden])), TestContext.Current.CancellationToken);
+
+        Assert.Equal("core.access_violation", result.FailureCode());
+        Assert.Single(recorder.Recorded);
+    }
+
+    [Fact]
+    public async Task A_read_that_keeps_exposing_an_unknown_item_ends_refused()
+    {
+        var (guard, recorder) = GuardOver<AnyQuery>(Registry.Holding(everything: false));
+
+        var result = await guard.HandleAsync(new AnyQuery(), Answers<AnyQuery>(new LeakyResponse([new ItemId(Guid.CreateVersion7())])), TestContext.Current.CancellationToken);
+
+        Assert.Equal("core.access_violation", result.FailureCode());
+        Assert.Single(recorder.Recorded);
+    }
+
+    [Fact]
+    public async Task A_command_is_never_run_twice()
+    {
+        var (guard, recorder) = GuardOver<AnyCommand>(Registry.Holding(everything: false));
+
+        var result = await guard.HandleAsync(new AnyCommand(), Answers<AnyCommand>(new([new ItemId(Guid.CreateVersion7())]), new([])), TestContext.Current.CancellationToken);
+
+        Assert.Equal("core.access_violation", result.FailureCode());
+        Assert.Single(recorder.Recorded);
+    }
+
     [Fact]
     public async Task A_response_within_the_visible_set_passes_untouched()
     {
         var visible = new ItemId(Guid.CreateVersion7());
         var guard = new OutputGuardBehavior<AnyQuery, LeakyResponse>(
-            new Accessor(new PersonId(Guid.CreateVersion7())), new FixedVisibleItems(visible), NullViolations.Instance);
+            new Accessor(new PersonId(Guid.CreateVersion7())), new FixedVisibleItems(visible), Registry.Holding(everything: true), NullViolations.Instance);
 
         var result = await guard.HandleAsync(new AnyQuery(),
             (_, _) => ValueTask.FromResult(Result.Success(new LeakyResponse([visible]))), TestContext.Current.CancellationToken);
@@ -92,7 +166,7 @@ public class OutputGuardTests
     public async Task A_response_exposing_no_items_is_not_inspected()
     {
         var guard = new OutputGuardBehavior<HarmlessQuery, HarmlessResponse>(
-            new Accessor(new PersonId(Guid.CreateVersion7())), new ThrowingVisibleItems(), NullViolations.Instance);
+            new Accessor(new PersonId(Guid.CreateVersion7())), new ThrowingVisibleItems(), Registry.Holding(everything: true), NullViolations.Instance);
 
         var result = await guard.HandleAsync(new HarmlessQuery(),
             (_, _) => ValueTask.FromResult(Result.Success(new HarmlessResponse("nothing item-scoped"))), TestContext.Current.CancellationToken);
@@ -104,7 +178,7 @@ public class OutputGuardTests
     public async Task The_guard_fails_closed_when_it_cannot_determine_what_is_visible()
     {
         var guard = new OutputGuardBehavior<AnyQuery, LeakyResponse>(
-            new Accessor(new PersonId(Guid.CreateVersion7())), new ThrowingVisibleItems(), NullViolations.Instance);
+            new Accessor(new PersonId(Guid.CreateVersion7())), new ThrowingVisibleItems(), Registry.Holding(everything: true), NullViolations.Instance);
 
         var result = await guard.HandleAsync(new AnyQuery(),
             (_, _) => ValueTask.FromResult(Result.Success(new LeakyResponse([new ItemId(Guid.CreateVersion7())]))), TestContext.Current.CancellationToken);
@@ -118,7 +192,7 @@ public class OutputGuardTests
     {
         var recorder = new RecordingViolations();
         var guard = new OutputGuardBehavior<AnyQuery, LeakyResponse>(
-            new Accessor(new PersonId(Guid.CreateVersion7())), new FixedVisibleItems(), recorder);
+            new Accessor(new PersonId(Guid.CreateVersion7())), new FixedVisibleItems(), Registry.Holding(everything: true), recorder);
 
         await guard.HandleAsync(new AnyQuery(),
             (_, _) => ValueTask.FromResult(Result.Success(new LeakyResponse([new ItemId(Guid.CreateVersion7())]))), TestContext.Current.CancellationToken);
@@ -130,7 +204,7 @@ public class OutputGuardTests
     public async Task A_refusal_without_an_actor_says_so()
     {
         var recorder = new RecordingViolations();
-        var guard = new OutputGuardBehavior<AnyQuery, LeakyResponse>(new SystemAccessor(), new FixedVisibleItems(), recorder);
+        var guard = new OutputGuardBehavior<AnyQuery, LeakyResponse>(new SystemAccessor(), new FixedVisibleItems(), Registry.Holding(everything: true), recorder);
 
         await guard.HandleAsync(new AnyQuery(),
             (_, _) => ValueTask.FromResult(Result.Success(new LeakyResponse([new ItemId(Guid.CreateVersion7())]))), TestContext.Current.CancellationToken);
@@ -143,7 +217,7 @@ public class OutputGuardTests
     {
         var recorder = new RecordingViolations();
         var guard = new OutputGuardBehavior<AnyQuery, LeakyResponse>(
-            new Accessor(new PersonId(Guid.CreateVersion7())), new ThrowingVisibleItems(), recorder);
+            new Accessor(new PersonId(Guid.CreateVersion7())), new ThrowingVisibleItems(), Registry.Holding(everything: true), recorder);
 
         await guard.HandleAsync(new AnyQuery(),
             (_, _) => ValueTask.FromResult(Result.Success(new LeakyResponse([new ItemId(Guid.CreateVersion7())]))), TestContext.Current.CancellationToken);
@@ -158,7 +232,7 @@ public class OutputGuardTests
     {
         var recorder = new RecordingViolations();
         var guard = new OutputGuardBehavior<AnyQuery, LeakyResponse>(
-            new Accessor(new PersonId(Guid.CreateVersion7())), new CancelledVisibleItems(), recorder);
+            new Accessor(new PersonId(Guid.CreateVersion7())), new CancelledVisibleItems(), Registry.Holding(everything: true), recorder);
         using var aborted = new CancellationTokenSource();
         await aborted.CancelAsync();
 
@@ -185,7 +259,7 @@ public class OutputGuardTests
     public async Task A_system_actor_response_exposing_an_item_is_refused_and_carries_no_data()
     {
         var guard = new OutputGuardBehavior<AnyQuery, LeakyResponse>(
-            new SystemAccessor(), new ThrowingVisibleItems(), NullViolations.Instance);
+            new SystemAccessor(), new ThrowingVisibleItems(), Registry.Holding(everything: true), NullViolations.Instance);
 
         var result = await guard.HandleAsync(new AnyQuery(),
             (_, _) => ValueTask.FromResult(Result.Success(new LeakyResponse([new ItemId(Guid.CreateVersion7())]))), TestContext.Current.CancellationToken);
@@ -200,12 +274,30 @@ public class OutputGuardTests
     public async Task A_system_actor_response_exposing_nothing_passes_untouched()
     {
         var guard = new OutputGuardBehavior<HarmlessQuery, HarmlessResponse>(
-            new SystemAccessor(), new ThrowingVisibleItems(), NullViolations.Instance);
+            new SystemAccessor(), new ThrowingVisibleItems(), Registry.Holding(everything: true), NullViolations.Instance);
 
         var result = await guard.HandleAsync(new HarmlessQuery(),
             (_, _) => ValueTask.FromResult(Result.Success(new HarmlessResponse("nothing item-scoped"))), TestContext.Current.CancellationToken);
 
         Assert.Equal("nothing item-scoped", result.Ok().Text);
+    }
+
+    /// <summary>The one registry read the guard makes: which ids still exist.</summary>
+    public class Registry : System.Reflection.DispatchProxy
+    {
+        private Func<ItemId, bool> exists = _ => false;
+
+        public static IItemRegistry Holding(bool everything, params ItemId[] items)
+        {
+            var registry = Create<IItemRegistry, Registry>();
+            ((Registry)(object)registry).exists = id => everything || items.Contains(id);
+            return registry;
+        }
+
+        protected override object? Invoke(System.Reflection.MethodInfo? method, object?[]? args)
+            => method!.Name == nameof(IItemRegistry.FindManyAsync)
+                ? Task.FromResult<IReadOnlyDictionary<ItemId, ItemAccess>>(((IReadOnlyCollection<ItemId>)args![0]!).Where(exists).ToDictionary(id => id, _ => (ItemAccess)null!))
+                : throw new NotSupportedException(method.Name);
     }
 
     private sealed class RecordingViolations : IAccessViolations

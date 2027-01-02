@@ -110,6 +110,7 @@ Un élément `private` n'a pas de niveau (il est stocké `view`). Le niveau ne c
 
 - Les réponses de requêtes implémentent `IExposesItems` (liste des `ItemId` renvoyés). Un comportement vérifie qu'ils appartiennent tous à l'ensemble visible.
 - Si l'un n'y est pas : **aucune donnée n'est renvoyée**, la requête échoue en `500`, un événement `access_violation` est journalisé et un email « critique » part aux deux adultes.
+- Un élément **supprimé pendant la lecture** n'est pas une fuite : si aucun des éléments en trop n'existe encore, la réponse n'est pas envoyée et la requête (jamais une commande) est relue, trois lectures au plus, chacune contrôlée de la même façon. Un seul élément qui existe encore suffit à refuser.
 - C'est une **seconde barrière**, pas la première : le contrôle de l'étape 4 et le filtrage des listes restent la règle.
 
 ## 8. Autres vecteurs de fuite
