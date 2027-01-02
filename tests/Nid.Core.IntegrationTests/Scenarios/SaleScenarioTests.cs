@@ -232,6 +232,53 @@ public class SaleScenarioTests(PostgresFixture fixture) : IClassFixture<Postgres
         Assert.Equal(JsonValueKind.Null, removed.GetProperty("document").GetProperty("sale").ValueKind);
     }
 
+    private static object Funding(Guid? sold = null, string saleOn = "2026-10-01", string price = "320000", string envelope = "20000") => new
+    {
+        scope = "household", costs = new[] { "300000", "20000", "1000" }, envelopes = new[] { envelope, "5000" },
+        sale = sold is { } property ? new { property, saleOn, price, agencyFees = "10000", penalties = "2000" } : null,
+    };
+
+    [Fact]
+    public async Task The_down_payment_is_told_before_any_loan_and_nets_the_sale_as_the_scenario_does()
+    {
+        await using var app = await NidApp.StartAsync(fixture);
+        var (home, _) = await RentalWithLoanAsync(app);
+        async Task<JsonElement> SummaryAsync(object body, PersonId reader)
+        {
+            var response = await app.RawAsync(reader, HttpMethod.Post, "/api/v1/scenarios/funding", body);
+            Assert.Equal(HttpStatusCode.OK, response.StatusCode);
+            return await JsonOf(response);
+        }
+        static (string?, string?, string?, string?) Figures(JsonElement e) => (Of(e, "cost"), Of(e, "downPayment"), Of(e, "fromSale"), Of(e, "toBorrow"));
+
+        Assert.Equal(("321000.00", "25000.00", "0.00", "296000.00"), Figures(await SummaryAsync(Funding(), app.AdultA)));
+
+        var alone = (await JsonOf(await app.RawAsync(app.AdultA, HttpMethod.Post, $"{Url}/simulate", new { scope = "household", document = Document(home) }))).GetProperty("sale");
+        var net = D(Of(alone, "netSeller")!);
+        Assert.InRange(net, 1m, 295_999m);
+        var paid = await SummaryAsync(Funding(home), app.AdultA);
+        Assert.Equal((net, 25_000m + net, 296_000m - net), (D(Of(paid, "fromSale")!), D(Of(paid, "downPayment")!), D(Of(paid, "toBorrow")!)));
+
+        // Agency fees above the price, and another adult's private home: no down payment, and nothing told.
+        Assert.Equal("0.00", Of(await SummaryAsync(Funding(home, price: "9000"), app.AdultA), "fromSale"));
+        var (hidden, _) = await RentalWithLoanAsync(app, visibility: "private", owner: app.AdultB);
+        Assert.Equal("0.00", Of(await SummaryAsync(Funding(hidden), app.AdultA), "fromSale"));
+    }
+
+    [Theory]
+    [InlineData("2026-10-01", "-1", "envelopes[0]", "request.amount")]
+    [InlineData("2026-10-01", "abc", "envelopes[0]", "request.amount")]
+    [InlineData("2099-10-01", "20000", "sale.saleOn", "scenario.invalid_field")]
+    public async Task A_down_payment_is_refused_at_its_field(string saleOn, string envelope, string field, string code)
+    {
+        await using var app = await NidApp.StartAsync(fixture);
+        var (home, _) = await RentalWithLoanAsync(app);
+
+        var refused = await app.RawAsync(app.AdultA, HttpMethod.Post, "/api/v1/scenarios/funding", Funding(home, saleOn, envelope: envelope));
+
+        Assert.Equal((HttpStatusCode.UnprocessableEntity, code, field), await RefusalAsync(refused));
+    }
+
     [Theory]
     [InlineData("2026-11-02", "320000", "sale.saleOn", "scenario.invalid_field")]
     [InlineData("2026-10-01", "1000000000000", "sale.price", "request.amount")]

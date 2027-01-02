@@ -39,12 +39,7 @@ internal static class ScenarioChecks
         if (a.PropertyGrowth is { } growth) Rate(errors, growth, "assumptions.propertyGrowth", GrowthFloor);
         Amount(errors, a.MonthlySavings, "assumptions.monthlySavings");
 
-        if (doc.Sale is { } sale)
-        {
-            Amount(errors, sale.Price, "sale.price");
-            Amount(errors, sale.AgencyFees, "sale.agencyFees");
-            Amount(errors, sale.Penalties, "sale.penalties");
-        }
+        if (doc.Sale is { } sale) Sale(errors, sale);
 
         Amount(errors, doc.Price, "price");
         Amount(errors, doc.NotaryFees, "notaryFees");
@@ -54,6 +49,22 @@ internal static class ScenarioChecks
         Amount(errors, doc.CurrentRent, "currentRent");
         Amount(errors, doc.ExpectedRent, "expectedRent");
         return Answer(errors);
+    }
+
+    public static Result Check(SummarizeFundingQuery query)
+    {
+        var errors = new List<FieldError>();
+        for (var i = 0; i < query.Costs.Count; i++) Amount(errors, query.Costs[i], $"costs[{i}]");
+        for (var i = 0; i < query.Envelopes.Count; i++) Amount(errors, query.Envelopes[i], $"envelopes[{i}]");
+        if (query.Sale is { } sale) Sale(errors, sale);
+        return Answer(errors);
+    }
+
+    private static void Sale(List<FieldError> errors, PurchaseSale sale)
+    {
+        Amount(errors, sale.Price, "sale.price");
+        Amount(errors, sale.AgencyFees, "sale.agencyFees");
+        Amount(errors, sale.Penalties, "sale.penalties");
     }
 
     public static Result Check(SaleScenario doc)
@@ -100,6 +111,13 @@ internal sealed class SimulateScenarioValidator : IRequestValidator<SimulateScen
 {
     public ValueTask<Result> ValidateAsync(SimulateScenarioQuery request, CancellationToken cancellationToken = default)
         => ValueTask.FromResult(ScenarioChecks.Check(request.Document));
+}
+
+[Validator]
+internal sealed class SummarizeFundingValidator : IRequestValidator<SummarizeFundingQuery>
+{
+    public ValueTask<Result> ValidateAsync(SummarizeFundingQuery request, CancellationToken cancellationToken = default)
+        => ValueTask.FromResult(ScenarioChecks.Check(request));
 }
 
 [Validator]

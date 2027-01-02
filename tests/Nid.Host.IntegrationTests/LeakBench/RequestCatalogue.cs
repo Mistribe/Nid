@@ -557,6 +557,7 @@ public static class RequestCatalogue
         // ScenarioUseCaseTests checks its funding refusals. Delete archives its twin, so it comes after the other twin requests.
         new(typeof(ListScenariosQuery), false, (_, _) => new ListScenariosQuery(VisibilityScope.Me)),
         new(typeof(SimulateScenarioQuery), false, (_, _) => new SimulateScenarioQuery(VisibilityScope.Me, BenchScenario([]))),
+        new(typeof(SummarizeFundingQuery), false, (_, _) => new SummarizeFundingQuery(VisibilityScope.Me, [200_000m], [20_000m], null)),
         new(typeof(GetScenarioDefaultsQuery), false, (_, _) => new GetScenarioDefaultsQuery(VisibilityScope.Me)),
         new(typeof(CreateScenarioCommand), false, (d, _) => new CreateScenarioCommand("bench", Visibility.Shared,
             [new OwnerShare(d.App.AdultA, 10_000)], VisibilityScope.Me, BenchScenario([]))),

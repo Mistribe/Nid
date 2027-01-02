@@ -40,6 +40,16 @@ public static class ScenarioEndpoints
             })
             .Returns<ScenarioResultView>();
 
+        // The down payment and what is left to borrow, before the loans a simulation needs are typed.
+        api.MapPost("/funding", async (FundingSummaryBody body, IInvoker invoker, CancellationToken ct) =>
+            {
+                var reader = new FieldReader();
+                var query = new SummarizeFundingQuery(
+                    reader.Scope(body.Scope), Amounts(reader, body.Costs, "costs"), Amounts(reader, body.Envelopes, "envelopes"), ReadPurchaseSale(body.Sale, reader));
+                return !reader.Ok ? reader.Problem() : (await invoker.InvokeAsync(query, ct)).ToHttp(view => view);
+            })
+            .Returns<FundingSummaryView>();
+
         api.MapGet("/defaults", async (string? scope, IInvoker invoker, CancellationToken ct)
             => await FieldReader.Run(invoker, r => new GetScenarioDefaultsQuery(r.Scope(scope)), view => view, ct))
             .Returns<ScenarioDefaultsView>();
@@ -190,6 +200,22 @@ public static class ScenarioEndpoints
 
     public sealed record SimulateBody(string? Scope, PropertyPurchaseView? Document);
 
+    /// <summary><c>Costs</c>: the price, its fees and the loans' fees; <c>Envelopes</c>: what each one gives.</summary>
+    public sealed record FundingSummaryBody(string? Scope, IReadOnlyList<string>? Costs, IReadOnlyList<string>? Envelopes, PurchaseSaleView? Sale);
+
+    private static List<decimal> Amounts(FieldReader reader, IReadOnlyList<string>? values, string path)
+        => (values ?? []).Select((v, i) => Amount(reader, v, $"{path}[{i}]")).ToList();
+
+    private static PurchaseSale? ReadPurchaseSale(PurchaseSaleView? sold, FieldReader reader)
+    {
+        if (sold is null) return null;
+        if (sold.Property is null) reader.Add("sale.property", "request.required", "A property is required.");
+        if (sold.SaleOn == default) reader.Add("sale.saleOn", "request.required", "A sale date is required.");
+        return new PurchaseSale(
+            sold.Property ?? default, sold.SaleOn, Amount(reader, sold.Price, "sale.price"), Amount(reader, sold.AgencyFees, "sale.agencyFees"),
+            Amount(reader, sold.Penalties, "sale.penalties"));
+    }
+
     private static PropertyPurchase? ReadDocument(PropertyPurchaseView? body, FieldReader reader)
     {
         if (body is null) { reader.Add("document", "request.required", "A document is required."); return null; }
@@ -234,23 +260,13 @@ public static class ScenarioEndpoints
                 a.PropertyGrowth is null ? null : Rate(reader, a.PropertyGrowth, "assumptions.propertyGrowth"),
                 Amount(reader, a.MonthlySavings, "assumptions.monthlySavings"), a.SavingsClass ?? "");
 
-        PurchaseSale? sale = null;
-        if (body.Sale is { } sold)
-        {
-            if (sold.Property is null) reader.Add("sale.property", "request.required", "A property is required.");
-            if (sold.SaleOn == default) reader.Add("sale.saleOn", "request.required", "A sale date is required.");
-            sale = new PurchaseSale(
-                sold.Property ?? default, sold.SaleOn, Amount(reader, sold.Price, "sale.price"), Amount(reader, sold.AgencyFees, "sale.agencyFees"),
-                Amount(reader, sold.Penalties, "sale.penalties"));
-        }
-
         var document = new PropertyPurchase(
             body.Version, use, body.PurchaseOn, Amount(reader, body.Price, "price"), Amount(reader, body.NotaryFees, "notaryFees"),
             Amount(reader, body.AgencyFees, "agencyFees"), Amount(reader, body.OtherCosts, "otherCosts"),
             Amount(reader, body.MonthlyCharges, "monthlyCharges"), Amount(reader, body.CurrentRent, "currentRent"),
             Amount(reader, body.ExpectedRent, "expectedRent"), body.VacancyMonths, body.RentalRegime, funding, loans, assumptions!)
         {
-            Sale = sale,
+            Sale = ReadPurchaseSale(body.Sale, reader),
         };
         return reader.Ok ? document : null;
     }

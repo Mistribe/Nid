@@ -17,6 +17,7 @@ import { CLASSES, useClassName } from '@/features/dashboard/panels/allocationNam
 import { Folded } from '@/components/form/Folded';
 import { ISO_DATE, toFieldAmount, toWireAmount } from '@/lib/amount';
 import type { PropertyPurchaseDoc, Scenario, ScenarioDefaults } from '../api';
+import { DownPayment } from './DownPayment';
 import '@/locales/forms';
 import '@/locales/scenarios';
 
@@ -147,8 +148,8 @@ export const firstStepOf = (names: string[]) =>
 export function ScenarioFields({ step, holdings, scope, currency }: { step: ScenarioStep; holdings: Holding[]; scope: 'me' | 'household'; currency: string }) {
   switch (step) {
     case 'property': return <PropertyStep />;
-    case 'funding': return <><FundingStep holdings={holdings} /><SaleBlock scope={scope} currency={currency} /></>;
-    case 'loans': return <LoansStep />;
+    case 'funding': return <><FundingStep holdings={holdings} /><SaleBlock scope={scope} currency={currency} /><DownPayment scope={scope} /></>;
+    case 'loans': return <><DownPayment scope={scope} toBorrow /><LoansStep /></>;
     case 'assumptions': return <AssumptionsStep />;
   }
 }

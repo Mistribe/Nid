@@ -135,8 +135,8 @@ public sealed class ScenarioFactsReader(
         if (sold is not null && taxed is { Seen: true })
         {
             var soldOn = Max(sold.SaleOn, today.Date);
-            var without = await realEstate.ProjectAsync(Reader, scope, today.Date, months, doc.Assumptions.ClassRates.GetValueOrDefault(AllocationClasses.RealEstate),
-                new RealEstateEvents([], [new ProjectedSale(Guid.CreateVersion7(), sold.Property, soldOn, sold.Price, ScenarioCalculator.SaleCosts(sold, taxed.Amount))]), ct);
+            var without = await ProjectSoldAsync(sold with { SaleOn = soldOn }, taxed.Amount, scope, today.Date, months,
+                doc.Assumptions.ClassRates.GetValueOrDefault(AllocationClasses.RealEstate), ct);
             if (without.TryGetFailure(out failure)) return Result.Failure<ScenarioReading>(failure!);
             without.TryGetValue(out var kept);
             if (kept!.Sales.FirstOrDefault() is { } outcome) saleFacts = new PurchaseSaleFacts(soldOn, taxed.Amount, outcome, kept.Months);
@@ -152,6 +152,36 @@ public sealed class ScenarioFactsReader(
         {
             HiddenSale = taxed is { Seen: false }, SaleTaxUnavailable = taxed is { TaxUnavailable: true },
         });
+    }
+
+    /// <summary>The household's real estate over <paramref name="months"/>, the property leaving it on its sale's date.</summary>
+    private Task<Result<RealEstateProjection>> ProjectSoldAsync(
+        SaleScenario sold, decimal tax, VisibilityScope scope, LocalDate today, int months, decimal growth, CancellationToken ct)
+        => realEstate.ProjectAsync(Reader, scope, today, months, growth,
+            new RealEstateEvents([], [new ProjectedSale(Guid.CreateVersion7(), sold.Property, sold.SaleOn, sold.Price, ScenarioCalculator.SaleCosts(sold, tax))]), ct);
+
+    /// <summary>
+    /// What a purchase's sale leaves its seller, as <see cref="ReadAsync"/> nets it, without the rest of the scenario; 0 for a property
+    /// out of sight or a price its agency fees take whole.
+    /// </summary>
+    public async Task<Result<decimal>> NetSellerAsync(PurchaseSale sale, VisibilityScope scope, CancellationToken ct)
+    {
+        var today = await calendar.TodayAsync(ct);
+        if (sale.SaleOn > today.PlusYears(ScenarioRules.MaxHorizonYears))
+            return Result.Failure<decimal>(FieldErrors.At(
+                new Failure(ScenarioCodes.InvalidField, $"Must fall within {ScenarioRules.MaxHorizonYears} years.", null), "sale.saleOn"));
+        if (sale.Price <= sale.AgencyFees) return Result.Success(0m);
+
+        var on = Max(sale.SaleOn, today);
+        var sold = new SaleScenario(1, sale.Property, on, sale.Price, sale.AgencyFees, sale.Penalties, ScenarioRules.MaxHorizonYears);
+        var taxed = await properties.TaxAsync(sold, scope, today, ct);
+        if (!taxed.Seen) return Result.Success(0m);
+        // Up to the sale's month; the growth moves values, never the sale's own price or its loans' balance.
+        var months = (on.Year - today.Year) * 12 + on.Month - today.Month + 1;
+        var projected = await ProjectSoldAsync(sold, taxed.Amount, scope, today, months, 0m, ct);
+        if (projected.TryGetFailure(out var failure)) return Result.Failure<decimal>(failure!);
+        projected.TryGetValue(out var without);
+        return Result.Success(without!.Sales.FirstOrDefault()?.Proceeds ?? 0m);
     }
 
     internal static SaleScenario AsScenario(PurchaseSale sale, PropertyPurchase doc)
