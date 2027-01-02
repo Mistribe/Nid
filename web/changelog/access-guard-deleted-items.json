@@ -1,0 +1,4 @@
+{
+  "en": "Deleting an item while a page loads no longer makes that page fail or raises a false security alert.",
+  "fr": "Supprimer un élément pendant qu’une page se charge ne la fait plus échouer et ne déclenche plus de fausse alerte de sécurité."
+}
