@@ -47,6 +47,16 @@ public class PurchaseSaleTests
     public void The_purchase_takes_what_it_needs_of_the_net_seller(decimal netSeller, decimal expected)
         => Assert.Equal(expected, ScenarioRules.FromSale(Doc(Sale()), netSeller));
 
+    [Theory]
+    [InlineData(30_000, 0, 30_000, 0, 190_000)]
+    [InlineData(30_000, 100_000, 130_000, 100_000, 90_000)]
+    [InlineData(30_000, 500_000, 220_000, 190_000, 0)]  // the sale's surplus is no down payment
+    [InlineData(30_000, -5_000, 30_000, 0, 190_000)]    // nor is its shortfall
+    [InlineData(250_000, 100_000, 250_000, 0, 0)]       // the envelopes alone are enough
+    public void The_down_payment_adds_the_envelopes_and_the_sale_and_leaves_the_rest_to_borrow(
+        decimal envelopes, decimal netSeller, decimal total, decimal fromSale, decimal toBorrow)
+        => Assert.Equal((total, fromSale, toBorrow), ScenarioRules.DownPayment(220_000m, envelopes, netSeller));
+
     [Fact]
     public void A_sale_closes_the_gap_and_a_surplus_opens_none()
     {

@@ -34,7 +34,17 @@ const result: ScenarioResult = {
 function serve() {
   const simulated: { document: Record<string, unknown> }[] = [];
   const created: unknown[] = [];
+  const funded: unknown[] = [];
   server.use(
+    // The figures are the server's: told apart by what it was sent, never added up here.
+    http.post('*/api/v1/scenarios/funding', async ({ request }) => {
+      const body = await request.json() as { envelopes: string[]; sale: object | null };
+      funded.push(body);
+      const [downPayment, toBorrow] = body.envelopes.includes('5000') ? ['25000.00', '319000.00'] : body.envelopes.includes('20000') ? ['20000.00', '324000.00'] : ['0.00', '344000.00'];
+      return HttpResponse.json({
+        cost: eur('344000.00'), downPayment: eur(downPayment), toBorrow: eur(toBorrow), fromSale: eur(body.sale ? '34000.00' : '0.00'),
+      });
+    }),
     http.get('*/api/v1/scenarios/defaults', () => HttpResponse.json(defaults)),
     http.post('*/api/v1/scenarios/simulate', async ({ request }) => {
       simulated.push(await request.json() as { document: Record<string, unknown> });
@@ -42,7 +52,7 @@ function serve() {
     }),
     http.post('*/api/v1/scenarios', async ({ request }) => { created.push(await request.json()); return HttpResponse.json({ id: CREATED }, { status: 201 }); }),
   );
-  return { simulated, created };
+  return { simulated, created, funded };
 }
 
 type User = Awaited<ReturnType<typeof renderApp>>['user'];
@@ -152,6 +162,7 @@ describe('NewScenarioPage', () => {
     expect(screen.getByLabelText('Prix de vente')).toHaveValue('180000,00');
     await waitFor(() => expect(simulated.at(-1)?.document.sale).toEqual(
       { property: HOME, saleOn: '2027-03-01', price: '180000.00', agencyFees: '0', penalties: '0' }));
+    expect(await screen.findByText('dont 34 000,00 € de la vente')).toBeInTheDocument();
     const summary = screen.getByRole('complementary', { name: 'Résumé' });
     expect((await within(summary).findByText('Part de la vente dans l’achat')).nextSibling).toHaveTextContent('34 000,00 €');
     expect(within(summary).getByText(/ne couvre pas ses frais et ses prêts \(-5 000,00 €\)/)).toBeInTheDocument();
@@ -164,6 +175,35 @@ describe('NewScenarioPage', () => {
     await next(user);
     expect(step()).toHaveTextContent('Prêts');
     await waitFor(() => expect(within(summary).queryByText('Part de la vente dans l’achat')).not.toBeInTheDocument());
+  });
+
+  it('adds up the down payment while it is typed, and recalls it at the loans with what is left to borrow', async () => {
+    const { funded } = serve();
+    const { user } = await renderApp('/scenarios/new');
+    await property(user);
+
+    const total = () => screen.getByText('Total de l’apport').closest('dl')!;
+    await waitFor(() => expect(total()).toHaveTextContent('0,00 €'));
+    expect(screen.queryByText('À emprunter')).not.toBeInTheDocument();
+
+    await user.click(screen.getByRole('button', { name: 'Ajouter un apport' }));
+    await pick(user, 'Enveloppe', /Livret A/);
+    await user.type(screen.getByLabelText('Montant de l’apport'), '20 000');
+    await waitFor(() => expect(total()).toHaveTextContent('20 000,00 €'));
+
+    // A second line counts as soon as its amount is typed, its envelope still to pick; an unreadable one counts for nothing.
+    await user.click(screen.getByRole('button', { name: 'Ajouter un apport' }));
+    await user.type(screen.getAllByLabelText('Montant de l’apport')[1]!, '5000');
+    await waitFor(() => expect(total()).toHaveTextContent('25 000,00 €'));
+    expect(funded.at(-1)).toEqual({ scope: 'household', costs: ['320000', '24000', '0', '0', '0', '0'], envelopes: ['20000', '5000'], sale: null });
+    await user.type(screen.getAllByLabelText('Montant de l’apport')[1]!, ',');
+    await waitFor(() => expect(funded.at(-1)).toMatchObject({ envelopes: ['20000', '0'] }));
+    await user.click(screen.getByRole('button', { name: 'Retirer l’apport 2' }));
+    await waitFor(() => expect(total()).toHaveTextContent('20 000,00 €'));
+
+    await next(user);
+    expect(step()).toHaveTextContent('Prêts');
+    await waitFor(() => expect(total()).toHaveTextContent(/Coût de l’achat344 000,00 €.*Total de l’apport20 000,00 €À emprunter324 000,00 €/));
   });
 
   it('lists a locked envelope with its reason, but it cannot be picked', async () => {
