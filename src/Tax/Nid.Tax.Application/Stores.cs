@@ -19,6 +19,18 @@ public interface ITaxProfileStore
     Task<bool> SaveAsync(int year, TaxProfile profile, uint? version, CancellationToken ct);
 }
 
+/// <summary>A year's recorded withholding rates and their version (<c>xmin</c>).</summary>
+public sealed record StoredWithholding(IReadOnlyList<WithholdingRateChange> Changes, uint Version);
+
+public interface ITaxWithholdingStore
+{
+    /// <summary>The rates of <paramref name="year"/> itself: a modulation stops on 31 December, so no earlier year stands in.</summary>
+    Task<StoredWithholding?> FindAsync(int year, CancellationToken ct);
+
+    /// <summary>False when the year's row is no longer at <paramref name="version"/> (null: it had none), as <see cref="ITaxProfileStore.SaveAsync"/>.</summary>
+    Task<bool> SaveAsync(int year, IReadOnlyList<WithholdingRateChange> changes, uint? version, CancellationToken ct);
+}
+
 /// <summary>A stored notice: its id and its version (optimistic concurrency).</summary>
 public sealed record StoredTaxAssessment(Guid Id, uint Version, TaxAssessment Assessment);
 

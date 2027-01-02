@@ -126,23 +126,31 @@ public sealed record TaxResult(
     IReadOnlyList<TaxStep>? Steps = null, TaxBracketPosition? Bracket = null)
 {
     /// <summary>#717, #759: the safe cut as asked on <paramref name="today"/>, over the months of the year it still reaches.</summary>
-    public TaxResult CutFrom(LocalDate today) => this with { Withholding = Withholding with { Cut = Withholding.Cut?.AppliedFrom(today, Year) } };
+    public TaxResult CutFrom(LocalDate today) => this with
+    {
+        Withholding = Withholding with
+        {
+            Cut = Withholding.Months is { } months ? AppliedWithholding.Cut(Withholding, months, today, Year) : Withholding.Cut?.AppliedFrom(today, Year),
+        },
+    };
 }
 
 /// <summary>
 /// Spec §4bis: the withholding rate the year's income gives, and what « Actualiser suite à une hausse ou une baisse de vos revenus »
 /// asks per declarant. <c>Rate</c> in percent, to the tenth; <c>Balance</c> is the income tax minus what the rate withholds
-/// (negative: paid back the year after, the reductions and credits the rate leaves out).
+/// (negative: paid back the year after, the reductions and credits the rate leaves out). <c>Months</c>: what each month withholds
+/// once the household recorded the rates really applied (<see cref="AppliedWithholding"/>), null at the computed rate all year.
 /// </summary>
 public sealed record Withholding(
     decimal Rate, decimal TaxBase, decimal Income, IReadOnlyList<DeclarantWithholding> Declarants,
-    decimal RentalDeclared, decimal RentalMonthly, decimal Annual, decimal LeftOut, decimal Balance, WithholdingCut? Cut = null);
+    decimal RentalDeclared, decimal RentalMonthly, decimal Annual, decimal LeftOut, decimal Balance, WithholdingCut? Cut = null,
+    IReadOnlyList<decimal>? Months = null);
 
 /// <summary>
 /// A declarant's salaries and pensions to declare (net taxable, before the 10 % allowances) and the monthly amount withheld on both
-/// at the household rate.
+/// at the household rate, or at <c>Rate</c>, the person's recorded rate in force (percent).
 /// </summary>
-public sealed record DeclarantWithholding(string Name, decimal Salaries, decimal Monthly, Guid? Person = null, decimal Pensions = 0m);
+public sealed record DeclarantWithholding(string Name, decimal Salaries, decimal Monthly, Guid? Person = null, decimal Pensions = 0m, decimal? Rate = null);
 
 /// <summary>
 /// Spec §4bis, the « baisse sans risque »: the salaries to enter (<c>Declarants[i].Salaries</c>) for the rate <c>Rate</c>, and the
@@ -159,10 +167,15 @@ public sealed record WithholdingCut(
     /// </summary>
     public WithholdingCut AppliedFrom(LocalDate today, int year)
     {
-        var first = new LocalDate(today.Year, today.Month, 1).PlusMonths(2);
-        var months = first.Year < year ? 12 : first.Year > year ? 0 : 13 - first.Month;
+        var months = MonthsLeft(today, year);
         var less = Math.Round(Less * months / 12, 2, MidpointRounding.AwayFromZero);
         return this with { Less = less, Balance = Balance - Less + less, Months = months };
+    }
+
+    internal static int MonthsLeft(LocalDate today, int year)
+    {
+        var first = new LocalDate(today.Year, today.Month, 1).PlusMonths(2);
+        return first.Year < year ? 12 : first.Year > year ? 0 : 13 - first.Month;
     }
 }
 

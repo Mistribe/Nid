@@ -19,17 +19,24 @@ public sealed class SimulateTaxHandler(IHouseholdCalendar calendar, TaxEstimates
         var today = await calendar.TodayAsync(ct);
         if ((TaxEstimates.CheckYear(inputs.Year, today) ?? TaxEstimates.CheckInputs(inputs)) is { } failure)
             return Result.Failure<TaxResultView>(failure);
+        var simulated = TaxCalculator.Compute(inputs);
         // #759: the safe cut over the months a rate asked today still reaches, as the estimate's « Baisse sans risque ».
-        var simulated = TaxCalculator.Compute(inputs).CutFrom(today);
-        var view = TaxResultView.Of(simulated);
-        if (query.Scope is not { } scope) return Result.Success(view);
+        if (query.Scope is not { } scope) return Result.Success(TaxResultView.Of(simulated.CutFrom(today)));
         var estimate = await estimates.ComputeAsync(inputs.Year, scope, today, ct);
         if (estimate.TryGetFailure(out var estimateFailure)) return Result.Failure<TaxResultView>(estimateFailure!);
         estimate.TryGetValue(out var before);
-        return Result.Success(view with
+        // The recorded rates are the same people's, in the estimate's order: the simulated balance compares like with like.
+        var people = before!.Withholding.Declarants;
+        if (people.Count == simulated.Withholding.Declarants.Count)
+            simulated = simulated with
+            {
+                Withholding = simulated.Withholding with { Declarants = simulated.Withholding.Declarants.Select((d, i) => d with { Person = people[i].Person }).ToList() },
+            };
+        simulated = (await estimates.AppliedAsync(simulated, today, ct)).CutFrom(today);
+        return Result.Success(TaxResultView.Of(simulated) with
         {
             Differences = new TaxDifferencesView(
-                TaxEstimates.Amount(simulated.TotalTax - before!.TotalTax), TaxEstimates.Amount(simulated.NetAfterTaxMonthly - before.NetAfterTaxMonthly),
+                TaxEstimates.Amount(simulated.TotalTax - before.TotalTax), TaxEstimates.Amount(simulated.NetAfterTaxMonthly - before.NetAfterTaxMonthly),
                 TaxEstimates.Amount(simulated.Withholding.Balance - before.Withholding.Balance)),
         });
     }

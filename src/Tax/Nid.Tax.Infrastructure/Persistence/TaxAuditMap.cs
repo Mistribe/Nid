@@ -8,6 +8,7 @@ public sealed class TaxAuditMap : IAuditMap
     public IReadOnlyDictionary<Type, AuditRule> Audited { get; } = new Dictionary<Type, AuditRule>
     {
         [typeof(TaxProfileRow)] = AuditRule.NoItem,
+        [typeof(TaxWithholdingRow)] = AuditRule.NoItem,
         [typeof(TaxAssessmentRow)] = AuditRule.NoItem,
         [typeof(TaxAssessmentDeclarantRow)] = AuditRule.NoItem,
     };

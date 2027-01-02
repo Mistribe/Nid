@@ -16,6 +16,7 @@ namespace Nid.Host.Api.Json;
 [JsonSerializable(typeof(TaxInputsView))]
 [JsonSerializable(typeof(TaxResultView))]
 [JsonSerializable(typeof(TaxEndpoints.TaxProfileBody))]
+[JsonSerializable(typeof(TaxEndpoints.WithholdingRatesBody))]
 [JsonSerializable(typeof(TaxEndpoints.AddTaxAssessmentBody))]
 [JsonSerializable(typeof(TaxEndpoints.CorrectTaxAssessmentBody))]
 [JsonSerializable(typeof(TaxAssessmentView))]

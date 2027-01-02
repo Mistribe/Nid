@@ -18,6 +18,16 @@ public static class TaxChecks
     /// <summary>A gain or a loss (#234): below ten million euros either way.</summary>
     public static bool SignedAmountOk(decimal amount) => amount is > -AmountCeiling and < AmountCeiling;
 
+    /// <summary>A withholding rate in percent, to the tenth as the administration gives it.</summary>
+    public static bool WithholdingRateOk(decimal percent) => percent is >= 0m and <= 60m && decimal.Round(percent, 1) == percent;
+
+    /// <summary>A year's recorded rates: one change a month, each with a known origin and at least a rate or a rental instalment.</summary>
+    public static bool WithholdingOk(IReadOnlyList<WithholdingRateChange> changes)
+        => changes.Select(c => c.FromMonth).Distinct().Count() == changes.Count
+           && changes.All(c => c.FromMonth is >= 1 and <= 12 && c.Origin is (WithholdingOrigins.Administration or WithholdingOrigins.Modulation)
+                               && (c.Rates.Count > 0 || c.RentalMonthly is not null)
+                               && c.Rates.Values.All(WithholdingRateOk) && (c.RentalMonthly is not { } rental || AmountOk(rental)));
+
     private const decimal AmountCeiling = 10_000_000m;
 
     public static bool ProfileOk(TaxProfile p)
